@@ -9,6 +9,7 @@ var fx := Fx.new()
 var sound := Sound.new()
 var life := Wildlife.new()
 var hud := Hud.new()
+var nav := Navigator.new()
 var found := {}
 var target := ""
 var played := 0.0
@@ -27,10 +28,10 @@ var probe_lit := -99.0
 var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 
 func _ready() -> void:
-	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
+	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
 	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(1)
-	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); hud.game = self; add_child(hud); hud.build()
-	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
+	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
+	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe)
 	_next(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
@@ -38,7 +39,7 @@ func _ready() -> void:
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
 
 func _keys() -> void:
-	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B]}
+	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F]}
 	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
 	for k: String in m:
 		InputMap.add_action(k, .12)
@@ -59,7 +60,7 @@ func go(k: String) -> void:
 	var p := world.poi(k); world.stream(p, 1 << 30); world.collide(p); var yaw := 0.0; var best := 1e9
 	for t in world.info.trails: # face along the nearest trail
 		for i in range(0, t.size() - 1): var d := Vector2(t[i][0] - p.x, t[i][1] - p.z).length(); if d < best: best = d; yaw = atan2(t[i + 1][0] - t[i][0], t[i + 1][1] - t[i][1])
-	car.place(p, yaw); _snap()
+	car.place(p, yaw); _snap(); nav.plan(Vector2(p.x, p.z))
 
 func _snap() -> void: cam_yaw = heading(); cam_pos = Vector3.ZERO; orbit = Vector2.ZERO
 
@@ -90,6 +91,11 @@ func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save(
 func _next() -> void:
 	target = ""; var b := 1e9
 	for k: String in Hud.NAMES: if not found.has(k): var d := world.poi(k).distance_to(car.global_position); if d < b: b = d; target = k
+	if not nav.chosen: # lead the way to the nearest new place unless the player picked something
+		if target == "": nav.clear()
+		elif nav.place != target: guide(target, false)
+
+func guide(k: String, by_player := true) -> void: var p: Array = world.info.poi[k]; nav.set_goal(Vector2(p[0], p[2]), k, by_player, Vector2(car.global_position.x, car.global_position.z))
 
 func _rumble(a: float, t: float) -> void: for j in Input.get_connected_joypads(): Input.start_joy_vibration(j, a * .6, a, t)
 
@@ -99,11 +105,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		if hud.map.visible: hud.toggle_map()
 		else: hud.toggle_menu(); save()
 	elif e.is_action_pressed("map"): hud.toggle_map()
-	elif e.is_action_pressed("cam"): mode = (mode + 1) % 5; cine = Vector3.ZERO
+	elif e.is_action_pressed("cam"): mode = (mode + 1) % 6; car.clear_glass(mode == 5); cine = Vector3.ZERO
 	elif e.is_action_pressed("light"): car.set_lights(not car.lights_on)
 	elif e.is_action_pressed("low"):
 		if absf(car.speed) < 8: car.low_range = not car.low_range; sound.once("clunk", .3) 
 	elif e.is_action_pressed("lock"): car.lock = not car.lock; sound.once("clunk", .3)
+	elif e.is_action_pressed("drive2"): car.rear_only = not car.rear_only; sound.once("clunk", .3); hud.toast("2H" if car.rear_only else "4H", "Orqa g'ildiraklar tortadi" if car.rear_only else "To'rttala g'ildirak tortadi")
+	elif e.is_action_pressed("tyres"):
+		if absf(car.speed) < 3: car.aired = not car.aired; hud.toast("Shina: 15 PSI" if car.aired else "Shina: 35 PSI", "Qum, qor va loyda yaxshi tishlaydi" if car.aired else "Qattiq yo'l uchun")
+		else: hud.toast("Avval to'xtang", "Shina bosimi faqat turganda o'zgaradi")
+	elif e.is_action_pressed("winch"): var w := car.toggle_winch(); sound.once("clunk", .4); hud.toast("Lebyodka" if w != "" else "Lebyodka yechildi", "Tortyapti: %s" % w if w != "" else "")
 	elif e.is_action_pressed("hide"): hud.root.visible = not hud.root.visible
 	elif e.is_action_pressed("fps"): hud.fps.visible = not hud.fps.visible
 	elif e.is_action_pressed("reset"): to_trail()
@@ -115,10 +126,12 @@ func _physics_process(dt: float) -> void:
 		if hud.menu.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
 		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
-	if stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "R — eng yaqin yo'lga qaytish")
+	if stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F — lebyodka bilan tortish     R — yo'lga qaytish")
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
 	if maxf(absf(p.x), absf(p.z)) > 2036 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
+	var here := Vector2(p.x, p.z); nav.update(here, dt)
+	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "") if nav.place == "" or found.has(nav.place) else ""); nav.clear(); _next()
 	if target != "" and Engine.get_physics_frames() % 30 == 0:
 		for k: String in Hud.NAMES:
 			if not found.has(k) and Vector2(world.info.poi[k][0] - p.x, world.info.poi[k][2] - p.z).length() < 24: found[k] = true; hud.toast(Hud.NAMES[k], "Yangi joy topildi — %d / %d" % [found.size(), Hud.NAMES.size()]); sound.once("discover", .5, 1.0); save()
@@ -140,7 +153,7 @@ func _camera(dt: float) -> void:
 	var t := car.get_global_transform_interpolated(); var v := car.linear_velocity; var sp := v.length(); orbit_t -= dt
 	if Input.get_connected_joypads().size() > 0: var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if s.length() > .2: orbit = Vector2(-s.x * 2.4, s.y * .6); orbit_t = .4
 	if orbit_t < 0 and sp > 2: orbit = orbit.lerp(Vector2.ZERO, 1.0 - exp(-dt * 2.2))
-	var tm := Time.get_ticks_msec() * .001; var sh := Vector3(sin(tm * 47), sin(tm * 59 + 1), sin(tm * 41 + 2)) * (jolt * .10 + minf(car.shake * .0011, .012)); cam.fov = lerpf(cam.fov, [60, 62, 72, 62, 34][mode] + minf(sp * .42, 15) * (0.0 if mode == 4 else 1.0), 1.0 - exp(-dt * 3))
+	var tm := Time.get_ticks_msec() * .001; var sh := Vector3(sin(tm * 47), sin(tm * 59 + 1), sin(tm * 41 + 2)) * (jolt * .10 + minf(car.shake * .0011, .012)); cam.fov = lerpf(cam.fov, [60, 62, 72, 62, 34, 74][mode] + minf(sp * .42, 15) * (0.0 if mode == 4 else 1.0), 1.0 - exp(-dt * 3))
 	match mode:
 		0, 1:
 			var h := atan2(v.x, v.z) if sp > 3.0 and car.speed > 0 else atan2(t.basis.z.x, t.basis.z.z); h = lerp_angle(atan2(t.basis.z.x, t.basis.z.z), h, .35); cam_yaw = lerp_angle(cam_yaw, h, 1.0 - exp(-dt * (3.2 + sp * .05))); var d := (6.4 if mode == 0 else 4.7) + minf(sp * .045, 1.3); var pit := .20 + orbit.y * .9; var y := cam_yaw + orbit.x
@@ -154,3 +167,4 @@ func _camera(dt: float) -> void:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
 				var f := v.normalized() if sp > 2 else t.basis.z; cine = t.origin + f * 34 + f.cross(Vector3.UP).normalized() * randf_range(6, 11) * [-1, 1].pick_random(); cine.y = maxf(world.height(cine.x, cine.z), world.water(cine.x, cine.z)) + randf_range(1.0, 3.6)
 			cam.look_at_from_position(cine, t.origin + Vector3(0, 1.0, 0)); cam.fov = clampf(560.0 / maxf(cine.distance_to(t.origin), 8), 16, 58)
+		5: var b := t * car.cockpit.eye; cam.look_at_from_position(b + sh * .4, b + sh * .4 + t.basis * Vector3(sin(orbit.x), -.12 - orbit.y * .6, cos(orbit.x)), t.basis.y)

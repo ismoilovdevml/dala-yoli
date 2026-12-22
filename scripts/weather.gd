@@ -16,6 +16,7 @@ var storm := 0.0
 var fog := 0.0
 var wind := 1.0
 var drift := Vector2.ZERO
+var world: World
 var flow := false           # time passes on its own only if the player asks for it
 var night := 0.0
 var sun := DirectionalLight3D.new()
@@ -127,6 +128,7 @@ func _process(dt: float) -> void:
 	env.volumetric_fog_density = .0004 + fog * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
 	snow_glare = lerpf(snow_glare, maxf(snow, smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
 	if storm > .85 and randf() < dt * .09: flash = 1.0 + randf(); thunder.emit(randf_range(.4, 3.0))
+	if world: world.wind = wind
 	_twist(dt); var lf := World.ss(1.9, 3.4, wind) * (1.0 - snow) * (.35 if season == 1 else 1.0)
 	for f in [[rain_fx, rain], [snow_fx, snowfall], [leaf_fx, lf]]: f[0].emitting = f[1] > .03; f[0].amount_ratio = clampf(f[1], .02, 1); f[0].global_position = eye + Vector3(0, 7.5, 0)
 	var tw := twister.global_position; RenderingServer.global_shader_parameter_set("twister_at", Vector4(tw.x, tw.z, twist if twister.visible else 0.0, 0))

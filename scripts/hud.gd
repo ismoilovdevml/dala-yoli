@@ -19,6 +19,8 @@ var menu := PanelContainer.new()
 var map := Control.new()
 var compass := Control.new()
 var tacho := Control.new()
+var minimap := Control.new()     # round map in the corner, heading up
+var mini_face := Control.new()
 var hint := Label.new()
 var toast_t := 0.0
 var root := Control.new()
@@ -36,14 +38,16 @@ func build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); bold = SystemFont.new(); bold.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "sans-serif"]); bold.font_weight = 600
 	_at(tacho, Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -250, 210, 210)); tacho.mouse_filter = Control.MOUSE_FILTER_IGNORE; tacho.draw.connect(_draw_tacho)
 	_at(_text(speed, 58, Color.WHITE, 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -188, 210, 70)); speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_at(_text(gear, 20, Color(1, .78, .42), 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -112, 210, 24)); gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_at(_text(info, 20, Color(.93, .95, .96)), Control.PRESET_BOTTOM_LEFT, Rect2(40, -128, 800, 64))
+	_at(_text(gear, 20, Color(1, .78, .42), 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -120, 210, 24)); gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(info, 20, Color(.93, .95, .96)), Control.PRESET_BOTTOM_LEFT, Rect2(290, -124, 800, 64))
+	_at(minimap, Control.PRESET_BOTTOM_LEFT, Rect2(40, -260, 220, 220)); minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE; minimap.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW; minimap.draw.connect(func() -> void: minimap.draw_circle(Vector2(110, 110), 110, Color(.05, .06, .07, 1), true, -1, true))
+	mini_face.size = Vector2(220, 220); mini_face.mouse_filter = Control.MOUSE_FILTER_IGNORE; minimap.add_child(mini_face); mini_face.draw.connect(_draw_mini)
 	_at(compass, Control.PRESET_CENTER_TOP, Rect2(-260, 22, 520, 46)); compass.mouse_filter = Control.MOUSE_FILTER_IGNORE; compass.draw.connect(_draw_compass)
 	_at(_text(goal, 20, Color(1, .86, .6)), Control.PRESET_CENTER_TOP, Rect2(-300, 72, 600, 24)); goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(toast_l, 44, Color.WHITE, 600), Control.PRESET_CENTER_TOP, Rect2(-600, 150, 1200, 60)); toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(sub, 24, Color(1, .88, .68)), Control.PRESET_CENTER_TOP, Rect2(-600, 208, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
-	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -52, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — past uzatma    E — blokirovka    M — xarita    Esc — menyu"
+	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    M — xarita    Esc — menyu"
 	_map(); _menu()
 
 func _btn(t: String, f: Callable) -> Button:
@@ -73,36 +77,61 @@ func toggle_menu() -> void:
 func _map() -> void:
 	_at(map, Control.PRESET_CENTER, Rect2(-380, -380, 760, 760)); map.visible = false; map.draw.connect(_draw_map); map.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			for k: String in NAMES: if game.found.has(k) and (_mp(game.world.info.poi[k][0], game.world.info.poi[k][2]) - e.position).length() < 16: travel.emit(k); return)
+			var here := Vector2(game.car.global_position.x, game.car.global_position.z)
+			for k: String in NAMES:
+				if (_mp(game.world.info.poi[k][0], game.world.info.poi[k][2]) - e.position).length() < 16:
+					if e.double_click and game.found.has(k): travel.emit(k)
+					else: game.guide(k)
+					return
+			var q: Vector2 = e.position / 760.0 * 4096.0 - Vector2(2048, 2048); if absf(q.x) < 2030 and absf(q.y) < 2030: game.nav.set_goal(q, "", true, here)
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: game.nav.clear(); game._next())
 func toggle_map() -> void: map.visible = not map.visible; menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map.visible else Input.MOUSE_MODE_CAPTURED
 func _mp(x: float, z: float) -> Vector2: return Vector2((x + 2048) / 4096, (z + 2048) / 4096) * 760
 var map_tex: Texture2D
 func _draw_map() -> void:
 	if map_tex == null: map_tex = load("res://assets/world/map.jpg")
 	map.draw_rect(Rect2(-10, -10, 780, 780), Color(.05, .06, .07, .9)); map.draw_texture_rect(map_tex, Rect2(0, 0, 760, 760), false)
+	var rt: PackedVector2Array = game.nav.route; var ln := PackedVector2Array(); for i in range(game.nav.at, rt.size()): ln.append(_mp(rt[i].x, rt[i].y))
+	if ln.size() > 1: map.draw_polyline(ln, Color(0, 0, 0, .55), 8, true); map.draw_polyline(ln, Color(.25, .70, 1.0), 4, true)
+	if game.nav.goal != Vector2.INF: var gp := _mp(game.nav.goal.x, game.nav.goal.y); map.draw_circle(gp, 11, Color(.25, .70, 1.0), false, 3, true)
 	for k: String in NAMES:
 		var p := _mp(game.world.info.poi[k][0], game.world.info.poi[k][2]); var f: bool = game.found.has(k); map.draw_circle(p, 7, Color(0, 0, 0, .6)); map.draw_circle(p, 5, Color(1, .78, .4) if f else Color(1, 1, 1, .55)); map.draw_string_outline(bold, p + Vector2(10, 5), NAMES[k] if f else "?", 0, -1, 14, 5, Color(0, 0, 0, .7)); map.draw_string(bold, p + Vector2(10, 5), NAMES[k] if f else "?", 0, -1, 14)
 	var c: Vehicle = game.car; var q := _mp(c.global_position.x, c.global_position.z); var d := Vector2(c.global_basis.z.x, c.global_basis.z.z).normalized(); var n := Vector2(-d.y, d.x); map.draw_colored_polygon(PackedVector2Array([q + d * 14, q - d * 8 + n * 8, q - d * 4, q - d * 8 - n * 8]), Color(.95, .25, .12))
-	map.draw_string(bold, Vector2(12, 750), "Topilgan joyni bosing — o'sha yerga ko'chasiz", 0, -1, 14, Color(1, 1, 1, .8))
+	map.draw_string(bold, Vector2(12, 750), "Bosing: yo'l ko'rsatadi     Topilgan joyga ikki marta bosing: ko'chasiz     O'ng tugma: bekor", 0, -1, 14, Color(1, 1, 1, .8))
+
+## 440 m of map around the car, turned so that the way ahead is up.
+func _draw_mini() -> void:
+	if map_tex == null: map_tex = load("res://assets/world/map.jpg")
+	var c: Vehicle = game.car; var o := Vector2(c.global_position.x, c.global_position.z); var f := Vector2(c.global_basis.z.x, c.global_basis.z.z); var rot := -PI / 2 - f.angle(); var k := .5; var mid := Vector2(110, 130)
+	mini_face.draw_set_transform_matrix(Transform2D(rot, Vector2(k, k), 0, mid) * Transform2D(0, -o)); mini_face.draw_texture_rect(map_tex, Rect2(-2048, -2048, 4096, 4096), false, Color(1.15, 1.15, 1.15))
+	var nv: Navigator = game.nav; var ln := PackedVector2Array(); for i in range(nv.at, clampi(nv.at + 90, 0, nv.route.size())): ln.append(nv.route[i])
+	if ln.size() > 0: ln.insert(0, o); mini_face.draw_polyline(ln, Color(0, 0, 0, .6), 15); mini_face.draw_polyline(ln, Color(.25, .70, 1.0), 9)
+	mini_face.draw_set_transform_matrix(Transform2D.IDENTITY); var at := func(p: Vector2) -> Vector2: var v := (p - o).rotated(rot) * k; var lim := (mid + v - Vector2(110, 110)); return Vector2(110, 110) + lim.limit_length(98)
+	for n: String in NAMES: var q := Vector2(game.world.info.poi[n][0], game.world.info.poi[n][2]); if q.distance_to(o) < 260: mini_face.draw_circle(at.call(q), 5, Color(1, .78, .4) if game.found.has(n) else Color(1, 1, 1, .8), true, -1, true)
+	if nv.goal != Vector2.INF: var q: Vector2 = at.call(nv.goal); mini_face.draw_circle(q, 7, Color(.25, .70, 1.0), true, -1, true); mini_face.draw_circle(q, 3, Color.WHITE, true, -1, true)
+	mini_face.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -12), mid + Vector2(8, 9), mid + Vector2(0, 4), mid + Vector2(-8, 9)]), Color(.98, .28, .14)); mini_face.draw_arc(Vector2(110, 110), 108, 0, TAU, 72, Color(1, 1, 1, .55), 3, true)
 
 func _draw_tacho() -> void:
-	var c := Vector2(105, 105); var a0 := PI * .78; var a1 := PI * 2.22; var r: float = clampf(game.car.engine * 9.549 / 6000.0, 0, 1); tacho.draw_arc(c, 92, a0, a1, 64, Color(0, 0, 0, .35), 9, true); tacho.draw_arc(c, 92, a0, a1, 64, Color(1, 1, 1, .22), 4, true); tacho.draw_arc(c, 92, lerpf(a0, a1, .87), a1, 16, Color(1, .25, .15, .6), 4, true); tacho.draw_arc(c, 92, a0, lerpf(a0, a1, r), 64, Color(1, .8, .45) if r < .87 else Color(1, .3, .2), 5, true)
+	var c := Vector2(105, 105); var a0 := PI * .78; var a1 := PI * 2.22; var r: float = clampf(game.car.engine * 9.549 / (game.car.motor.red * 1.11), 0, 1); tacho.draw_arc(c, 92, a0, a1, 64, Color(0, 0, 0, .35), 9, true); tacho.draw_arc(c, 92, a0, a1, 64, Color(1, 1, 1, .22), 4, true); tacho.draw_arc(c, 92, lerpf(a0, a1, .87), a1, 16, Color(1, .25, .15, .6), 4, true); tacho.draw_arc(c, 92, a0, lerpf(a0, a1, r), 64, Color(1, .8, .45) if r < .87 else Color(1, .3, .2), 5, true)
 	for i in 4: # wheel state: load and slip
-		var w: Vehicle.Wheel = game.car.wheels[i]; var p := c + Vector2(-9 if w.left else 9, 56 + (0 if w.front else 17)); tacho.draw_rect(Rect2(p - Vector2(3.5, 6), Vector2(7, 12)), Color(1, 1, 1, .25) if not w.contact else (Color(1, .35, .2) if w.slip > 3 else Color(.6, .9, .55)))
+		var w: Vehicle.Wheel = game.car.wheels[i]; var p := c + Vector2(-9 if w.left else 9, 66 + (0 if w.front else 16)); tacho.draw_rect(Rect2(p - Vector2(3.5, 6), Vector2(7, 12)), Color(1, 1, 1, .25) if not w.contact else (Color(1, .35, .2) if w.slip > 3 else Color(.6, .9, .55)))
 
 func _draw_compass() -> void:
 	var f: Vector3 = -game.cam.global_basis.z; var h := atan2(f.x, -f.z); var w := 520.0; compass.draw_rect(Rect2(0, 42, w, 1), Color(1, 1, 1, .35))
 	var put := func(b: float, t: String, c: Color, s: int) -> void: var d := wrapf(b - h, -PI, PI); if absf(d) < 1.05: var x := w * .5 + d / 1.05 * w * .5; var al := 1.0 - pow(absf(d) / 1.05, 3); var sz := bold.get_string_size(t, 0, -1, s); var cc := Color(c, c.a * al); compass.draw_string_outline(bold, Vector2(x - sz.x * .5, 34), t, 0, -1, s, 4, Color(0, 0, 0, .4 * al)); compass.draw_string(bold, Vector2(x - sz.x * .5, 34), t, 0, -1, s, cc)
 	for q in [["Shim", 0.0], ["Sharq", PI / 2], ["Jan", PI], ["G'arb", -PI / 2]]: put.call(q[1], q[0], Color.WHITE, 17)
 	for i in 24: if i % 6 != 0: put.call(i * TAU / 24, "·", Color(1, 1, 1, .6), 17)
-	if game.target != "": var p: Array = game.world.info.poi[game.target]; var c: Vector3 = game.car.global_position; put.call(atan2(p[0] - c.x, -(p[2] - c.z)), "◆", Color(1, .75, .3), 22)
+	if game.nav.goal != Vector2.INF: var p: Vector2 = game.nav.goal; var c: Vector3 = game.car.global_position; put.call(atan2(p.x - c.x, -(p.y - c.z)), "◆", Color(1, .75, .3), 22)
 
 func toast(t: String, s: String) -> void: toast_l.text = t; sub.text = s; toast_t = 5.0
 
 func _process(dt: float) -> void:
-	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else "4H", "   BLOK" if c.lock else ""]
+	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else ("2H" if c.rear_only else "4H"), ("   BLOK" if c.lock else "") + ("   15 PSI" if c.aired else "")]
 	info.text = "%s\n%s   ·   balandlik %d m   ·   qiyalik %d°" % [Vehicle.SPECS[c.kind].title, game.weather.label(), int(c.global_position.y), int(rad_to_deg(acos(clampf(c.global_basis.y.y, -1, 1))))]
-	if game.target != "": var p: Array = game.world.info.poi[game.target]; goal.text = "◆ Yangi joy: %d m      Topildi: %d / %d" % [int(Vector2(p[0] - c.global_position.x, p[2] - c.global_position.z).length()), game.found.size(), NAMES.size()]
-	else: goal.text = "Barcha joylar topildi!"
-	fps.text = "%d FPS" % Engine.get_frames_per_second(); tacho.queue_redraw(); compass.queue_redraw(); if map.visible: map.queue_redraw()
+	var nv: Navigator = game.nav
+	if nv.goal != Vector2.INF:
+		var nm: String = NAMES[nv.place] if game.found.has(nv.place) else ("Belgilangan joy" if nv.place == "" else "Yangi joy"); var dist := "%.1f km" % (nv.left / 1000.0) if nv.left > 950 else "%d m" % (int(nv.left / 10) * 10)
+		goal.text = "◆ %s: %s    %s    Topildi: %d / %d" % [nm, dist, "↑ to'g'ri" if nv.turn == 0 else "%s %d m" % ["← chapga" if nv.turn < 0 else "→ o'ngga", int(nv.turn_in / 10) * 10], game.found.size(), NAMES.size()]
+	else: goal.text = "Barcha joylar topildi!" if game.target == "" else ""
+	fps.text = "%d FPS" % Engine.get_frames_per_second(); tacho.queue_redraw(); mini_face.queue_redraw(); compass.queue_redraw(); if map.visible: map.queue_redraw()
 	hint.modulate.a = move_toward(hint.modulate.a, 0.0 if game.played > 14.0 else 1.0, dt)

@@ -9,6 +9,7 @@ uniform float cut = .42;
 uniform vec2 lod = vec2(-1.0, 1e6); // visible between these camera distances
 uniform float sway = 1.0;
 uniform float conifer = 0.0;
+uniform float yield_ = 0.0;          // bushes and ferns are pushed over by the car
 uniform bool grown = true;          // uses vertex colour ao/wind authored by gen_plants.py
 varying vec3 vc; varying flat float rnd; varying flat float fade; varying vec3 org; varying vec3 wp;
 void vertex() {
@@ -17,7 +18,9 @@ void vertex() {
 	vc = grown ? COLOR.rgb : vec3(UV.y, 1.0, 0.0);
 	float h = max(VERTEX.y - org.y, 0.0);
 	vec3 g = tree_lean(org.xz, h, TIME) + sway * vec3(sin(TIME * 3.1 + VERTEX.x * 1.7 + VERTEX.y), sin(TIME * 2.3 + VERTEX.z * 2.1) * .6, cos(TIME * 2.7 + VERTEX.y * 1.3)) * .035 * vc.r * wind;
-	VERTEX += g; wp = VERTEX;
+	VERTEX += g;
+	if (yield_ > 0.0) { vec2 away = VERTEX.xz - car_pos.xz; float k = smoothstep(2.5, 1.0, length(away)) * smoothstep(2.6, 1.6, abs(car_pos.y - org.y)); VERTEX.xz += normalize(away + .001) * k * h * .8; VERTEX.y -= k * h * .7; }
+	wp = VERTEX;
 	if (fade <= 0.0) VERTEX = org;
 }
 void fragment() {

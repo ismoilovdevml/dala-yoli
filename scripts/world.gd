@@ -68,6 +68,32 @@ var shore_b := PackedByteArray()
 func shore_at(x: float, z: float) -> Vector2:
 	var k := (clampi(int((z + HALF) * .25), 0, 1023) * 1024 + clampi(int((x + HALF) * .25), 0, 1023)) * 4; return Vector2(shore_b.decode_half(k), shore_b.decode_half(k + 2))
 
+## Height of the ocean over its rest level and the speed of its water: a copy of sea() in shaders/sea.gdshader, so the waves you see are the waves you feel.
+func wave(x: float, z: float) -> Vector3: # height, push towards the land m/s, 1 where the sea has swell
+	var sh := shore_at(x, z); var off := -sh.x; var ex := sh.y
+	if ex < .05 or off < -30.0: return Vector3.ZERO
+	var w := .55 + .45 * wind; var t := clock; var n := _vn(x * .010, z * .010); var n2 := _vn(x * .031 + 40.0, z * .031 + 40.0); var ph := off / 27.0 + t / 7.5 + n * 1.9; var id := floorf(ph); var f := ph - id
+	var amp := ex * w * (.30 + .85 * ss(.25, .75, _vn(id * 7.3 + x * .006, z * .006) * .7 + n2 * .4)); var open := ex * ss(30, 260, off) * w
+	var o := sin(x * .079 + z * .017 + t * .88) * .40 + sin(x * .120 - z * .052 + t * 1.13 + n * 5.0) * .24 + sin(x * .205 + z * .110 + t * 1.5) * .11 + sin(x * .33 - z * .25 + t * 2.0 + n2 * 6.0) * .06
+	var face := ss(0, .15, f); var back := 1.0 - ss(.12, .85, f); back *= back; var a := .85 * (1.0 - ss(48, 150, off)) * lerpf(.10, 1.0, ss(0, 34, off))
+	var f0 := fposmod(t / 7.5 + n * 1.9, 1.0); var run := ss(0, .28, f0) * (1.0 - ss(.30, 1.0, f0)); var near := 1.0 - ss(2, 38, off)
+	return Vector3(open * o + amp * a * face * back + (.36 * amp * run - .05 * ex) * near, amp * (face * back * 4.2 - .9) * (1.0 - ss(70, 130, off)), 1.0)
+
+## What the water does around p: [plane (height at p, slope x, slope z), current, true at the sea].
+func water_plane(p: Vector3) -> Array:
+	var v := wave(p.x, p.z)
+	if v.z > 0:
+		var g := Vector2(shore_at(p.x + 6, p.z).x - shore_at(p.x - 6, p.z).x, shore_at(p.x, p.z + 6).x - shore_at(p.x, p.z - 6).x).normalized()
+		return [Vector3(v.x, (wave(p.x + 1.5, p.z).x - wave(p.x - 1.5, p.z).x) / 3.0, (wave(p.x, p.z + 1.5).x - wave(p.x, p.z - 1.5).x) / 3.0), Vector3(g.x, 0, g.y) * v.y, true]
+	return [Vector3.ZERO, current.get(Vector2i(floori(p.x / 4), floori(p.z / 4)), Vector3.ZERO), false]
+
+var wind := 1.0
+var current := {} # 4 m cells of the rivers -> speed of the water
+var noise_b := PackedFloat32Array()
+func _vn(x: float, z: float) -> float: # vnoise() of the shaders
+	var i := floori(x); var j := floori(z); var fx := x - i; var fz := z - j; fx = fx * fx * (3.0 - 2.0 * fx); fz = fz * fz * (3.0 - 2.0 * fz); var a := (j & 255) * 256; var b := ((j + 1) & 255) * 256; var k := i & 255; var l := (i + 1) & 255
+	return lerpf(lerpf(noise_b[a + k], noise_b[a + l], fx), lerpf(noise_b[b + k], noise_b[b + l], fx), fz)
+
 func poi(n: String) -> Vector3:
 	var p: Array = info.poi[n]
 	return Vector3(p[0], height(p[0], p[2]), p[2])
@@ -86,6 +112,7 @@ func build() -> void:
 	_global("track_tex", track_tex)
 	_global("mask2_tex", _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, _bytes("mask2.bin")))); var rn := RandomNumberGenerator.new(); rn.seed = 5; var nb := PackedFloat32Array(); nb.resize(65536)
 	for i in 65536: nb[i] = rn.randf()
+	noise_b = nb
 	var nm := Image.create_from_data(256, 256, false, Image.FORMAT_RF, nb.to_byte_array()); nm.convert(Image.FORMAT_RH); _global("noise_tex", ImageTexture.create_from_image(nm))
 	alb = load("res://assets/ground/albedo_h.webp"); nra = load("res://assets/ground/normal_ra.webp")
 	_terrain(); _backdrop(); _water(); _plants(); _grass(); _landmarks(); _iceland()
@@ -139,6 +166,11 @@ func _terrain() -> void:
 				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(o)
 
+	fine_mat = mat("terrain", {alb = alb, nra = nra, fine = true}); coarse_mat = m; fine_node = _still(_grid(160, 20.0, false), fine_mat); fine_node.custom_aabb = AABB(Vector3(0, -100, 0), Vector3(20, 700, 20))
+var fine_node: MeshInstance3D # 20 x 20 m of dense ground that follows the car, so that tracks are real grooves
+var fine_mat: ShaderMaterial
+var coarse_mat: ShaderMaterial
+
 func _backdrop() -> void:
 	var fi := Image.create_from_data(2048, 2048, false, Image.FORMAT_RF, _bytes("far.bin"))
 	var m := mat("far", {far_tex = ImageTexture.create_from_image(fi), alb = alb}); var g := _grid(128, 2048.0, false)
@@ -163,6 +195,10 @@ func _water() -> void:
 		var a := _bytes("river%d.bin" % r).to_float32_array(); var cols := int(info.river_cols); var rows := int(info.river_rows[r])
 		var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var nn := PackedVector3Array()
 		for k in rows * cols: v.append(Vector3(a[k * 6], a[k * 6 + 1], a[k * 6 + 2])); uv.append(Vector2(a[k * 6 + 3], a[k * 6 + 4])); c.append(Color(a[k * 6 + 5], 0, 0)); nn.append(Vector3.UP)
+		for j in rows - 1: # faster where it is steep, slower along the banks
+			for i in cols:
+				var d := v[(j + 1) * cols + i] - v[j * cols + i]; var run := Vector2(d.x, d.z).length(); if run < .01: continue
+				current[Vector2i(floori(v[j * cols + i].x / 4), floori(v[j * cols + i].z / 4))] = Vector3(d.x, 0, d.z) / run * clampf(1.1 + sqrt(maxf(-d.y / run, 0)) * 7.0, 1.0, 2.6) * (1.0 - .7 * pow(absf(i * 2.0 / (cols - 1) - 1.0), 3))
 		for j in rows - 1:
 			for i in cols - 1: var q := j * cols + i; ix.append_array([q, q + cols, q + 1, q + 1, q + cols, q + cols + 1])
 		var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_COLOR] = c; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_INDEX] = ix
@@ -222,11 +258,11 @@ func _plants() -> void:
 		_layer("palms", "palms:%d" % lod, ms, 0.0 if lod == 0 else 100.0, 124.0 if lod == 0 else 905.0)
 	var s := meshes_of(P + "small.glb"); var bm: Array[Mesh] = []
 	for k in 2:
-		var m: Mesh = s["bush%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + ("leaf_ash.png" if k == 0 else "leaf_oak.png")), lod = Vector2(-20, 110), tint = Color(1.1, 1.15, .9), hue = .5})); bm.append(m)
+		var m: Mesh = s["bush%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + ("leaf_ash.png" if k == 0 else "leaf_oak.png")), lod = Vector2(-20, 110), tint = Color(1.1, 1.15, .9), hue = .5})); bm.append(m); (m.surface_get_material(0) as ShaderMaterial).set_shader_parameter("yield_", 1.0)
 	_layer("bushes", "bushes:0", bm, 0, 112)
 	var fl := meshes_of(P + "floor.glb"); var fm: Array[Mesh] = []
 	for k in 4:
-		var m: Mesh = fl["fern%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + "fern.png"), lod = Vector2(-20, 62), grown = false, sway = .5, tint = Color(1.2, 1.25, 1), cut = .35})); fm.append(m)
+		var m: Mesh = fl["fern%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + "fern.png"), lod = Vector2(-20, 62), grown = false, sway = .5, tint = Color(1.2, 1.25, 1), cut = .35, yield_ = 1.0})); fm.append(m)
 	_layer("ferns", "ferns:0", fm, 0, 64, false)
 	var lg: Array[Mesh] = []
 	for n in ["log", "stump"]:
@@ -415,7 +451,12 @@ func stamp(p: Vector3, amount: float, width: float, dir := Vector2(0, 1), along 
 			if track_img.get_pixel(m, n).r < d: track_img.set_pixel(m, n, Color(d, 0, 0))
 	track_dirty = true
 
+## How deeply the ground is pressed in at a point, 0..1.
+func track(x: float, z: float) -> float: return track_img.get_pixel(posmod(floori(x * TPX), TN), posmod(floori(z * TPX), TN)).r
+
 func tracks_update(at: Vector3) -> void:
+	var o := Vector3(roundf(at.x), 0, roundf(at.z)) - Vector3(10, 0, 10)
+	if fine_node.position != o: fine_node.position = o; for q: ShaderMaterial in [fine_mat, coarse_mat]: q.set_shader_parameter("patch_at", Vector3(o.x + 10, o.z + 10, 10))
 	var cw := TN / 32; var cm := cw / TPX; var c := Vector2i(floori(at.x / cm), floori(at.z / cm))
 	if c != track_cell: # clear the strip that is about to wrap around in front of the car
 		track_img.fill_rect(Rect2i(posmod(c.x + 16, 32) * cw, 0, cw, TN), Color.BLACK); track_img.fill_rect(Rect2i(0, posmod(c.y + 16, 32) * cw, TN, cw), Color.BLACK)

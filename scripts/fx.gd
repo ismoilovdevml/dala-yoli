@@ -44,12 +44,27 @@ var odo := [0.0, 0.0, 0.0, 0.0]
 func _water(p: GPUParticles3D, t: Texture2D) -> GPUParticles3D:
 	(((p.draw_pass_1 as QuadMesh).material) as StandardMaterial3D).albedo_texture = t; return p
 
+## Mud and stones are small solid lumps that tumble and fall, not a cloud.
+func _clod() -> ArrayMesh:
+	var b := SphereMesh.new(); b.radius = .017; b.height = .028; b.radial_segments = 9; b.rings = 5; var a := b.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in v.size(): var d := n[i]; v[i] *= 1.0 + .34 * sin(d.x * 5.1 + 1.3) * sin(d.y * 4.3 + .4) + .24 * sin(d.z * 7.7 + d.x * 3.0)
+	a[Mesh.ARRAY_VERTEX] = v; var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return out
+
+func _lumps(p: GPUParticles3D) -> GPUParticles3D:
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = .7; var s := _clod(); s.surface_set_material(0, m); p.draw_pass_1 = s
+	(p.process_material as ParticleProcessMaterial).particle_flag_rotate_y = true; return p
+
+## Drops of water drawn out along their flight.
+func _streaks(p: GPUParticles3D) -> GPUParticles3D:
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var q := p.draw_pass_1 as QuadMesh; q.size = Vector2(.030, .24); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .15; m.metallic_specular = .6
+	var pm := p.process_material as ParticleProcessMaterial; pm.angle_min = 0; pm.angle_max = 0; return p
+
 func build() -> void:
 	var sp := _spatter()
 	for i in 4:
-		dust.append(_emitter(130, 3.0, .60, true, Vector2(1.0, 7.5), .25, 26)); clods.append(_emitter(170, 1.25, .075, false, Vector2(1, .8), -9.8, 24)); var cm := clods[i].process_material as ParticleProcessMaterial; cm.scale_min = .25; cm.scale_max = 1.7
-		var sh := _water(_emitter(150, 1.0, .46, true, Vector2(.6, 2.3), -9.8, 17), sp); sheet.append(sh); var sm := sh.process_material as ParticleProcessMaterial; sm.turbulence_enabled = false; sm.damping_min = .3; sm.damping_max = .9; ((sh.draw_pass_1 as QuadMesh).material as StandardMaterial3D).backlight_enabled = false
-		spray.append(_water(_emitter(190, .85, .42, true, Vector2(.7, 2.6), -9.8, 24), sp))
+		dust.append(_emitter(130, 2.4, .42, true, Vector2(1.0, 4.6), .12, 22)); clods.append(_lumps(_emitter(200, 1.3, .06, false, Vector2(1, .9), -9.8, 20))); var cm := clods[i].process_material as ParticleProcessMaterial; cm.scale_min = .25; cm.scale_max = 1.7
+		var sh := _water(_emitter(140, .8, .24, true, Vector2(.7, 1.9), -9.8, 15), sp); sheet.append(sh); var sm := sh.process_material as ParticleProcessMaterial; sm.turbulence_enabled = false; sm.damping_min = .3; sm.damping_max = .9; ((sh.draw_pass_1 as QuadMesh).material as StandardMaterial3D).backlight_enabled = false
+		spray.append(_streaks(_emitter(240, .9, .3, false, Vector2(1, .8), -9.8, 22)))
 	for i in 6: var b := _water(_emitter(170, 1.1, .5, true, Vector2(.7, 3.2), -9.8, 62), sp); b.one_shot = true; b.explosiveness = .9; (b.process_material as ParticleProcessMaterial).direction = Vector3(0, 1, .4); (b.process_material as ParticleProcessMaterial).emission_sphere_radius = .5; burst.append(b)
 	exhaust = _emitter(40, 1.2, .16, true, Vector2(1, 4), .5, 10)
 	car.splash.connect(func(at: Vector3, k: float) -> void:
@@ -62,7 +77,7 @@ func _physics_process(_dt: float) -> void:
 	if car.wheels.is_empty(): return
 	var f := car.global_basis.z
 	for i in 4:
-		var w := car.wheels[i]; var at := w.point if w.contact else w.node.global_position - Vector3(0, w.r, 0); var back := -f * signf(w.w + .01); var spin := absf(w.w * w.r); var slip := w.slip; var sf: Array = Vehicle.SURF[w.surf]; var col: Color = sf[4]; var dry := 1.0 - weather.wetness; var dst := 0.0; var cl := 0.0; var on := w.contact and w.water < .12
+		var w := car.wheels[i]; var at := w.point if w.contact else w.node.global_position - Vector3(0, w.r, 0); var back := -f.rotated(car.global_basis.y, w.turn) * signf(w.w + .01); var spin := absf(w.w * w.r); var slip := w.slip; var sf: Array = Vehicle.SURF[w.surf]; var col: Color = sf[4]; var dry := 1.0 - weather.wetness; var dst := 0.0; var cl := 0.0; var on := w.contact and w.water < .12
 		if on:
 			match w.surf:
 				"dirt", "gravel": dst = (clampf((spin - 3.0) / 16.0, 0, 1) * .75 + clampf(slip / 6.0, 0, 1) * .5) * dry; cl = clampf(slip / 6.0, 0, 1) * .6 + clampf((spin - 9) / 25.0, 0, .25)
@@ -79,11 +94,12 @@ func _physics_process(_dt: float) -> void:
 				odo[i] += gone; last[i] = w.point
 		var dig := clampf(slip / 5.0, 0, 1) * float({"mud": 1.0, "sand": .9, "snow": .9, "riverbed": .6, "dirt": .55 + .45 * weather.wetness, "forest": .6, "grass": .5, "gravel": .25, "rock": 0.0}[w.surf]) if on else 0.0
 		if on and w.surf == "mud": dig = maxf(dig, clampf((spin - 4.0) / 14.0, 0, .7)) # mud also comes off a rolling tyre
-		var sc := col * (.8 if w.surf in ["mud", "dirt"] else .95); sc.a = .92; _put(sheet[i], dig, at + Vector3(0, .05, 0) + back * w.r * .45, back + Vector3(0, .75 + .25 * dig, 0), 2.2 + maxf(spin, slip) * .46, sc)
+		var sc := col * (.8 if w.surf in ["mud", "dirt"] else .95); sc.a = .62 if w.surf != "snow" else .75; var veil := clampf(w.water * 4.0, 0, 1) * clampf(spin / 8.0, 0, 1); if veil > .05: dig = veil; sc = Color(.84, .89, .92, .34); at.y = maxf(at.y, world.water(at.x, at.z))
+		_put(sheet[i], dig, at + Vector3(0, .05, 0) + back * w.r * .45, back + Vector3(0, .75 + .25 * dig, 0), 2.2 + maxf(spin, slip) * .46, sc)
 		if w.water > .02 and w.water < .98:
 			rung[i] += car.linear_velocity.length() * _dt + slip * _dt * .3
 			if rung[i] > .55: rung[i] = 0.0; world.ripple(at, clampf(.25 + car.linear_velocity.length() * .10, 0, 1))
-		col.a = .34 if w.surf != "snow" else .45
+		col.a = .17 if w.surf != "snow" else .26
 		_put(dust[i], dst, at + Vector3(0, .1, 0), back + Vector3(0, .45, 0), 1.0 + spin * .10, col); var cc := col * .75; cc.a = 1; _put(clods[i], cl, at + Vector3(0, .06, 0) + back * w.r * .6, back + Vector3(0, .85, 0), 2.0 + maxf(spin, slip) * .42, cc)
-		var wet := clampf(w.water * 5.0, 0, 1) if w.water > .02 else (.45 * weather.wetness if on and w.surf in ["mud", "dirt", "riverbed"] else 0.0); _put(spray[i], wet * clampf(spin / 7.0, 0, 1), Vector3(at.x, maxf(at.y, world.water(at.x, at.z)) + .05, at.z), back * .7 + Vector3(0, .8, 0) + car.global_basis.x * (.55 if w.left else -.55), 1.5 + spin * .36, Color(.82, .87, .90, .75) if w.water > .02 else Color(.55, .50, .43, .4))
+		var wet := clampf(w.water * 5.0, 0, 1) if w.water > .02 else (.45 * weather.wetness if on and w.surf in ["mud", "dirt", "riverbed"] else 0.0); _put(spray[i], wet * clampf(spin / 7.0, 0, 1), Vector3(at.x, maxf(at.y, world.water(at.x, at.z)) + .05, at.z), back * .7 + Vector3(0, .8, 0) + car.global_basis.x * (.55 if w.left else -.55), 1.5 + spin * .36, Color(.88, .92, .95, .62) if w.water > .02 else Color(.55, .50, .43, .4))
 	_put(exhaust, .12 + car.throttle * .5, car.global_transform * Vector3(.55, .5, -2.3), -f, 1.2 + car.throttle * 1.5, Color(.5, .5, .52, .05 + .10 * car.throttle + (.12 if weather.season == 3 else 0.0)))

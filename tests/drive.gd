@@ -25,6 +25,30 @@ func _run(k: String) -> void:
 				n += 1; var p0 := Vector3(x, 0, z); w.collide(p0); c.place(p0, atan2(-nn.x, -nn.z)); c.drive(0, 1, 0, 1); await _wait(1.5); var p := c.global_position; await _wait(4); var held := p.distance_to(c.global_position); p = c.global_position; c.low_range = true
 				for i in 6 * 120: c.drive(.9, 0, 0, 0); await get_tree().physics_frame
 				c.low_range = false; print("KM slope %.0f deg on %s: brake drift %.2f m in 4 s; low range climbed %.1f m up, tilt %.0f" % [a, c.wheels[0].surf, held, c.global_position.y - p.y, _tilt()])
+		"descent": # engine braking: rolls down a 15-20 degree slope in 4L with both feet off the pedals
+			var r := RandomNumberGenerator.new(); r.seed = 5; var n := 0
+			while n < 2:
+				var x := r.randf_range(-1300, 900); var z := r.randf_range(-1200, 1200); var nn := w.normal(x, z); var a := rad_to_deg(acos(nn.y)); var m := w.surface(x, z); var e := Vector3(x, 0, z) + Vector3(nn.x, 0, nn.z).normalized() * 30.0
+				if a < 15 or a > 20 or m.b > .1 or w.water(x, z) > -900 or w.height(x, z) > 230 or rad_to_deg(acos(w.normal(e.x, e.z).y)) < 13: continue
+				n += 1; var p0 := Vector3(x, 0, z); w.collide(p0); c.place(p0, atan2(nn.x, nn.z)); c.low_range = true; var top := 0.0
+				for i in 5 * 120: c.drive(0, 0, 0, 0); await get_tree().physics_frame; top = maxf(top, c.speed)
+				print("KM descent %.0f deg %s: top %.1f km/h in 5 s, gear %d, low range" % [a, c.kind, top * 3.6, c.gear])
+		"river": # parks in the river sideways to the stream, brakes off, and measures what the water does
+			var best := Vector3.ZERO; var bk := Vector2i.ZERO
+			for q: Vector2i in w.current: var p := Vector3(q.x * 4 + 2, 0, q.y * 4 + 2); var d := w.water(p.x, p.z) - w.height(p.x, p.z); if d > .55 and d < 1.0 and w.current[q].length() > best.length(): best = w.current[q]; bk = q
+			var at := Vector3(bk.x * 4 + 2, 0, bk.y * 4 + 2); w.collide(at); c.place(at, atan2(best.x, best.z) + PI / 2); var h0 := atan2(c.global_basis.z.x, c.global_basis.z.z); var p0 := c.global_position
+			for i in 6 * 120: c.drive(0, 0, 0, 0); await get_tree().physics_frame
+			var mv := c.global_position - p0; print("KM river current %.1f m/s, depth %.2f: moved %.1f m, downstream %.1f, turned %.0f deg" % [best.length(), w.water(at.x, at.z) - w.height(at.x, at.z), mv.length(), mv.dot(best.normalized()), rad_to_deg(wrapf(atan2(c.global_basis.z.x, c.global_basis.z.z) - h0, -PI, PI))])
+		"surf": # stands axle-deep in the breakers
+			var s := w.poi("surf"); var at := s
+			for i in 60: var h := w.height(s.x + i * 2, s.z); if h < -.5: at = Vector3(s.x + i * 2, 0, s.z); break
+			w.collide(at); c.place(at, .3); var p0 := c.global_position; var lo := 1e9; var hi := -1e9; var far := 0.0; var wh := 0.0; var t := 0.0
+			while t < 14: w.clock += 0.0; c.drive(0, 0, 0, 0); await get_tree().physics_frame; t += 1 / 120.0; lo = minf(lo, c.global_position.y); hi = maxf(hi, c.global_position.y); far = maxf(far, p0.distance_to(c.global_position)); wh = maxf(wh, w.wave(c.global_position.x, c.global_position.z).x)
+			print("KM surf at depth %.2f: waves up to %.2f m, car lifted %.2f m, carried up to %.1f m" % [-w.height(at.x, at.z), wh, hi - lo, far])
+		"winch": # stuck across a slope: the cable alone has to bring the car up
+			var t: Array = tr[4]; c.place(Vector3(t[3][0], 0, t[3][1]), 0.0); await _wait(1); var got := c.toggle_winch(); var p0 := c.global_position; var d0 := p0.distance_to(c.anchor)
+			for i in 10 * 120: c.drive(0, 0, 0, 0); await get_tree().physics_frame
+			print("KM winch to %s: %.1f m away, %.1f m after 10 s" % [got, d0, c.global_position.distance_to(c.anchor)])
 		"accel":
 			var L: Array = tr[int(OS.get_environment("TRAIL"))]; c.place(Vector3(L[2][0], 0, L[2][1]), atan2(L[3][0] - L[2][0], L[3][1] - L[2][1])); await _wait(1); var t := 0.0; var t50 := -1.0; var i := 3; var top := 0.0; var p := c.global_position
 			while t < 14 and i < L.size() - 1:

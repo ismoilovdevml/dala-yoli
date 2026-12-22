@@ -4,10 +4,25 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nra : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wp;
+uniform bool fine = false;       // the dense patch around the car, whose vertices sink into the tyre tracks
+uniform vec3 patch_at = vec3(1e6, 1e6, 0.0); // centre of that patch and half its size
+
+// Depth of a full-strength track here, m. Matches RUT in scripts/vehicle.gd.
+float rut_depth(vec2 p, float h) {
+	vec4 m = textureLod(mask_tex, map_uv(p), 0.0); float sn = max(smoothstep(.45, .8, snow_cover), smoothstep(-10.0, 15.0, h - SNOW_LINE));
+	float d = mix(.022, mix(.03, .16, smoothstep(.45, .62, m.g + rain_wet * .45)), smoothstep(.3, .5, m.r));
+	return mix(max(d, .09 * smoothstep(3.8, 3.0, h)), .14, sn);
+}
+float pressed(vec2 p) { return textureLod(track_tex, p / TRACK, 0.0).r; }
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wp.y = ground(wp.xz) - COLOR.r * 6.0;
+	wp.y = ground(wp.xz) - COLOR.r * 6.0; vec2 in_patch = abs(wp.xz - patch_at.xy);
+	if (fine) {
+		vec2 p = wp.xz; float e = .07, w = .27, t = (pressed(p) * 2.0 + pressed(p + vec2(e, 0)) + pressed(p - vec2(e, 0)) + pressed(p + vec2(0, e)) + pressed(p - vec2(0, e))) / 6.0;
+		float side = max(max(pressed(p + vec2(w, 0)), pressed(p - vec2(w, 0))), max(pressed(p + vec2(0, w)), pressed(p - vec2(0, w)))); // pushed-up soil along the edges
+		float edge = smoothstep(patch_at.z, patch_at.z - 1.5, max(in_patch.x, in_patch.y)); wp.y += (max(side - t, 0.0) * .38 * (.6 + .8 * vnoise(p * 6.0)) - t) * rut_depth(p, wp.y) * edge;
+	} else if (max(in_patch.x, in_patch.y) < patch_at.z - .5) wp.y -= .6; // hidden under the patch
 	VERTEX.y = wp.y - MODEL_MATRIX[3].y;
 	NORMAL = ground_normal(wp.xz);
 	TANGENT = vec3(1, 0, 0); BINORMAL = vec3(0, 0, 1);
@@ -84,7 +99,7 @@ void fragment() {
 	if (near > 0.0) {
 		vec2 tu = p / TRACK; float e = 1.0 / 2048.0, t = texture(track_tex, tu).r * near;
 		vec2 tg = vec2(texture(track_tex, tu + vec2(e, 0)).r - texture(track_tex, tu - vec2(e, 0)).r, texture(track_tex, tu + vec2(0, e)).r - texture(track_tex, tu - vec2(0, e)).r) * near;
-		float soft = 1.0 - rock; nd += vec3(tg.x, 0, tg.y) * .75 * soft; ao *= 1.0 - t * .35 * soft;
+		float soft = 1.0 - rock; nd += vec3(tg.x, 0, tg.y) * (.45 + 5.0 * rut_depth(p, wp.y)) * soft; ao *= 1.0 - t * .35 * soft;
 		col *= 1.0 - t * soft * mix(.34, .20, snow); ro = mix(ro, ro * .75, t * m.g);
 	}
 	float hd = ground(p) - .25 * (ground(p + vec2(2.2, 0)) + ground(p - vec2(2.2, 0)) + ground(p + vec2(0, 2.2)) + ground(p - vec2(0, 2.2)));

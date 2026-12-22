@@ -39,8 +39,11 @@ All pictures are taken in the game.
 
 - A 4 x 4 km map with 35 trails: Iceland (lava, basalt, glacier, icebergs, waterfall), Alaska (spruce forest,
   snowy ranges), a fjord and a palm beach
-- 14 off-road vehicles with simulated suspension, tyres, low range and a differential lock; wheels leave
-  tracks, dig into soft ground and throw mud, sand, snow and water
+- 14 off-road vehicles, each with its own engine and gearbox character, simulated suspension and tyres,
+  2H / 4H / 4L, a differential lock, tyre pressure and a winch
+- Wheels press real ruts into soft ground and throw mud, sand, snow and water; the car gets dirty from the
+  sills up and rivers wash it clean; currents and surf push it
+- A navigator: minimap, route along the trails and turn hints
 - Four seasons, any time of day, and seven kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale, tornado
 - Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds
 - Recorded sounds of wind, sea, rain, thunder, birds and night
@@ -83,13 +86,16 @@ To open the project in the editor: `godot -e --path .`
 | Steer | A / D or arrows | Left stick |
 | Handbrake | Space | A |
 | Look around | Mouse | Right stick |
-| Camera (far, near, bonnet, wheel, cinematic) | C | Y |
+| Camera (far, near, bonnet, wheel, cinematic, cabin) | C | Y |
 | Low range (below 30 km/h) | Q | LB |
 | Differential lock | E | RB |
+| Two or four driven wheels (2H / 4H) | G | |
+| Tyre pressure, 35 or 15 psi (when stopped) | P | |
+| Winch to a tree, rock or ground anchor | F | |
 | Headlights | L | D-pad up |
 | Back to the nearest trail | R | X |
 | Move time forward (it stands still otherwise; the menu can let it run) | T (hold) | |
-| Map (click a discovered place to travel) | M | Back |
+| Map: click sets a route, double click on a discovered place travels there, right click clears | M | Back |
 | Garage, season, weather, time, graphics | Esc | Start |
 | Hide HUD / FPS counter / photo | H / F3 / F12 | |
 
@@ -97,7 +103,7 @@ Progress is saved to `user://save.json`.
 
 ## Layout
 
-- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `world` (terrain,
+- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `cockpit`, `navigator`, `world` (terrain,
   streaming, collision, tyre tracks), `weather`, `fx`, `sound`, `wildlife`, `hud`
 - `shaders/` - terrain, sea, rivers, sky with ray-marched clouds, grass, foliage, rock, ice, tornado
 - `tools/` - generators for the files in `assets/`. The world and the vehicles can be built on a Linux server:
