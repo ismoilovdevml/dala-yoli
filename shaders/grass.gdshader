@@ -5,7 +5,7 @@ render_mode cull_disabled, world_vertex_coords, diffuse_lambert_wrap;
 uniform float period = 44.0;
 uniform vec2 ring = vec2(0.0, 22.0);
 uniform float spacing = .5;
-uniform int kind = 0;            // 0 grass, 1 lupine, 2 small flowers, 3 pampas
+uniform int kind = 0;            // 0 grass, 1 lupine, 2 small flowers, 3 pampas, 4 lavender rows, 5 tulip rows
 uniform float seed = 0.0;
 uniform float patch_scale = .02;
 uniform vec2 patch = vec2(.6, .75);
@@ -14,16 +14,18 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; vec3 v = VERTEX - o; v.y = VERTEX.y;
 	vec2 p = o.xz; // world.gd moves whole tiles so that the carpet follows the camera
 	vec2 r = hash22(p * 1.37 + seed); p += (r - .5) * spacing * 1.2;
+	if (kind >= 4) { p.y = (floor(p.y / ROWS) + .5) * ROWS + (r.y - .5) * (kind == 4 ? .5 : .6); if ((p.y < FIELD_Z) != (kind == 4)) p.x = 1e5; }
 	float d = distance(p, cam_pos.xz);
 	float fit = smoothstep(ring.x - 5.0, ring.x + 4.0, d + r.x * 5.0) * (1.0 - smoothstep(ring.y - ring.y * .28, ring.y, d + r.y * 3.0));
 	if (fit < .04) { VERTEX = vec3(p.x, -500.0, p.y); } // outside the ring: skip all the lookups below
 	else {
 	float h = ground(p); vec3 N = ground_normal(p); vec4 m = textureLod(mask_tex, map_uv(p), 0.0);
-	float ok = smoothstep(.55, .15, m.r) * smoothstep(.22, .12, 1.0 - N.y) * smoothstep(.45, .1, m.a) * smoothstep(SNOW_LINE + 5.0, SNOW_LINE - 60.0, h) * smoothstep(2.6, 5.0, h);
-	vec4 m2 = textureLod(mask2_tex, map_uv(p), 0.0); ok *= step(max(abs(p.x), abs(p.y)), 2040.0) * (1.0 - .93 * smoothstep(.25, .6, m2.r)) * (1.0 - m2.g);
+	float ok = smoothstep(.55, .15, m.r) * smoothstep(.22, .12, 1.0 - N.y) * smoothstep(.45, .1, m.a) * smoothstep(snow_line(p) + 5.0, snow_line(p) - 60.0, h) * smoothstep(2.6, 5.0, h);
+	vec4 m2 = textureLod(mask2_tex, map_uv(p), 0.0); ok *= step(max(abs(p.x), abs(p.y)), 2040.0) * (1.0 - .93 * smoothstep(.25, .6, m2.r)) * (1.0 - m2.g); vec4 m3 = textureLod(mask3_tex, map_uv(p), 0.0); ok *= (1.0 - smoothstep(.12, .5, m3.r)) * (1.0 - smoothstep(.08, .25, m3.g)) * (1.0 - smoothstep(.1, .5, m3.b)) * (1.0 - step(.5, m2.b));
 	ok *= 1.0 - smoothstep(.35, .9, snow_cover) * (kind == 0 ? .75 : 1.0); if (kind == 1 || kind == 2) ok *= 1.0 - max(autumn * .8, winter); if (kind == 2) ok *= 1.0 + spring * .6;
 	float big = vnoise(p * .13 + 5.0), s = ok * fit;
-	if (kind == 0) s *= mix(.62, 1.35, big) * mix(1.0, .42, smoothstep(.2, .8, m.b)) * step(r.x * .9, .35 + ok);
+	if (kind >= 4) s = fit * step(.6, m3.b) * smoothstep(.45, .2, m.r) * (1.0 - snow_cover * .5) * mix(.8, 1.2, r.x) * (kind == 4 ? 1.0 : 1.35 * in_bloom());
+	else if (kind == 0) s *= mix(.62, 1.35, big) * mix(1.0, .42, smoothstep(.2, .8, m.b)) * step(r.x * .9, .35 + ok);
 	else { float pn = fbm3(p * patch_scale + seed * 3.1); s *= smoothstep(patch.x, patch.y, pn + (r.x - .5) * .16) * smoothstep(.55, .25, m.b) * mix(.75, 1.2, r.y); s *= step(.25, s); }
 	if (s < .06) { VERTEX = vec3(p.x, h - 5.0, p.y); }
 	else {
@@ -42,7 +44,7 @@ void vertex() {
 	if (kind == 0) {
 		vec3 g = meadow(p, h, m.b); float dry = step(.86, COLOR.b);
 		col = mix(g * mix(.80, 1.28, COLOR.b), vec3(.26, .21, .10), dry * .5); shade = mix(COLOR.g, 1.0, smoothstep(20.0, 90.0, d) * .6); col = mix(col, col * vec3(1.45, 1.25, .95), UV.y * .5);
-	} else { col = COLOR.rgb; shade = mix(.45, 1.0, smoothstep(0.0, .35, UV.y)); }
+	} else { col = COLOR.rgb; if (kind == 4) col = mix(vec3(.075, .10, .055), mix(bloom(p), vec3(.30, .20, .52), r.y * .6) * 1.25, smoothstep(.30, .55, UV.y) * in_bloom()); if (kind == 5) { float fl = smoothstep(.02, .12, max(col.r, col.b) - col.g); col = mix(vec3(.06, .13, .035), bloom(p) * mix(.8, 1.2, r.x), fl); } shade = mix(.45, 1.0, smoothstep(0.0, .35, UV.y)); }
 	col = mix(col, vec3(.72, .76, .82), snow_cover * smoothstep(.1, .8, UV.y) * .8); tipv = UV.y; col *= shade_at(p);
 	}
 }

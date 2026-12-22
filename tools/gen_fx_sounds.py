@@ -1,4 +1,4 @@
-"""Synthesises the wiper stroke, the crack of a breaking trunk and the fall of a tree.
+"""Synthesises the wiper stroke, the crack of a breaking trunk, the fall of a tree, the geyser and the lava lake.
   python gen_fx_sounds.py ../assets/audio"""
 import sys
 import numpy as np, soundfile
@@ -29,3 +29,17 @@ ts = np.concatenate([[0, .02, .045], np.sort(g.uniform(.05, 1.1, 26))]); n = np.
 save('crack', snaps(1.6, ts, np.concatenate([[3, 2.4, 1.8], g.uniform(.2, 1, 26) * np.exp(-ts[3:] * 1.6)])) + 2.2 * np.sin(2 * np.pi * 75 * n) * np.exp(-n * 14), .85)
 n = np.arange(int(2.2 * SR)) / SR; sw = nz(2.2, 900, 7000) * np.exp(-n * 2.6) * .8
 save('fall', sw + 5 * np.sin(2 * np.pi * 48 * n * (1 - .1 * n)) * np.exp(-n * 8) + nz(2.2, 40, 220) * np.exp(-n * 7) * 1.8 + snaps(2.2, np.sort(g.uniform(.02, .9, 18)), g.uniform(.2, .8, 18)), .85)
+
+
+def loop(x, sec=1.0): k = int(sec * SR); w = np.linspace(0, 1, k); y = x[:-k].copy(); y[:k] = y[:k] * np.sqrt(w) + x[-k:] * np.sqrt(1 - w); return y   # the end flows into the start
+
+
+def seamless(n, x, peak): x = loop(x); soundfile.write(f'{out}/{n}.wav', x / abs(x).max() * peak, SR, subtype='PCM_16')
+
+
+sec = 9.0; n = np.arange(int(sec * SR)) / SR; sl = np.repeat(g.uniform(.5, 1, 40), len(n) // 40 + 1)[:len(n)]; sl = np.convolve(sl, np.ones(9000) / 9000, 'same')
+seamless('geyser', nz(sec, 500, 6500) * sl + nz(sec, 60, 400) * .8 * sl[::-1], .5)
+x = nz(sec, 22, 90) * (.6 + .4 * sl) + nz(sec, 90, 500) * .18
+for _ in range(46):                                      # slow, fat bubbles bursting
+    i = int(g.uniform(0, sec - .5) * SR); q = np.arange(int(.35 * SR)) / SR; x[i:i + len(q)] += g.uniform(.5, 2.2) * np.sin(2 * np.pi * (g.uniform(45, 95) * q + 60 * q ** 2)) * np.exp(-q * 13) * np.clip(q * 90, 0, 1)
+seamless('lava', x, .6)

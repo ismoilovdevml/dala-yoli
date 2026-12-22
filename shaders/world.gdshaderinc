@@ -3,7 +3,8 @@ global uniform sampler2D height_tex : filter_linear, repeat_disable;
 global uniform sampler2D normal_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D mask_tex : filter_linear_mipmap, repeat_disable; // r trail, g wet, b forest, a pebbles
 global uniform sampler2D track_tex : filter_linear, repeat_enable;
-global uniform sampler2D mask2_tex : filter_linear_mipmap, repeat_disable; // r mossy lava, g glacier ice, b coast
+global uniform sampler2D mask2_tex : filter_linear_mipmap, repeat_disable; // r mossy lava, g glacier ice, b molten lava, a golden sand in the south, asphalt in the north
+global uniform sampler2D mask3_tex : filter_linear_mipmap, repeat_disable; // r volcanic ash, g hot spring crust, b flower field, a autumn birches
 global uniform sampler2D noise_tex : filter_linear, repeat_enable; // 256x256 white noise behind vnoise()
 global uniform vec3 cam_pos;
 global uniform vec3 car_pos;
@@ -18,6 +19,7 @@ global uniform float winter;
 global uniform vec4 cloud_shade; // xy = drift, m; z = strength of cloud shadows; w = how much of the sky is covered
 
 const float SNOW_LINE = 262.0;
+float snow_line(vec2 p) { return SNOW_LINE + 60.0 * smoothstep(520.0, 330.0, length(p + vec2(1400.0, 730.0))); }
 const float TRACK = 102.4;     // metres covered by the tyre-track window
 
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -45,11 +47,11 @@ vec3 meadow(vec2 p, float h, float forest) {
 	c = mix(c, mix(vec3(.070, .135, .022), vec3(.115, .175, .030), b), spring * .8);
 	c = mix(c, mix(vec3(.185, .070, .022), vec3(.230, .140, .038), b), autumn * .75);
 	c = mix(c, vec3(.135, .115, .070), winter * .8);
-	c = mix(c, vec3(.120, .118, .045), smoothstep(130.0, 240.0, h + 60.0 * a) * .85);
+	c = mix(c, mix(vec3(.120, .118, .045), mix(vec3(.140, .085, .038), vec3(.170, .125, .055), b), smoothstep(200.0, 255.0, h)), smoothstep(130.0, 240.0, h + 60.0 * a) * .9);
 	return mix(c, vec3(.042, .066, .017), forest * .55);
 }
 float snow_on(vec3 p, vec3 n, float jit) {
-	float alt = smoothstep(-25.0, 30.0, p.y - SNOW_LINE + jit * 60.0 + n.z * -40.0);
+	float alt = smoothstep(-25.0, 30.0, p.y - snow_line(p.xz) + jit * 60.0 + n.z * -40.0);
 	return max(alt, smoothstep(.0, .55, snow_cover * 1.5 - .5 + jit * .9) * step(.01, snow_cover)) * smoothstep(.5, .74, n.y + jit * .1);
 }
 // colour a leaf by season; r is a per-tree random
@@ -78,6 +80,14 @@ vec3 tree_lean(vec2 root, float h, float t) {
 	vec3 g = gust(root, t); float a = length(g), q = hash12(root) * 6.283;
 	return lean(g * (1.0 + smoothstep(1.5, 6.0, a) * (.30 * sin(t * (1.7 + .12 * q) + q) + .12 * sin(t * 4.3 + q * 2.0))) * (1.0 + smoothstep(2.5, 9.0, a) * 1.5) * .0034 * h * h, h);
 }
+
+// The flower fields: rows along x, 1.5 m apart; lavender north of the track, bands of tulips south of it.
+const float ROWS = 1.5, FIELD_Z = 1430.0;
+vec3 bloom(vec2 p) {
+	if (p.y < FIELD_Z) return vec3(.150, .075, .36);
+	float k = mod(floor((p.y - FIELD_Z) / ROWS / 7.0), 5.0); return k < .5 ? vec3(.62, .020, .018) : k < 1.5 ? vec3(.75, .42, .015) : k < 2.5 ? vec3(.62, .10, .22) : k < 3.5 ? vec3(.68, .64, .55) : vec3(.24, .02, .17);
+}
+float in_bloom() { return clamp(1.0 - autumn * .55 - winter, 0.0, 1.0); }
 
 // Woolly fringe moss: glows yellow-green when dry, deep green when wet or shaded.
 vec3 moss_col(vec2 p) { float a = fbm3(p * .05), b = fbm3(p * .6); vec3 c = mix(vec3(.046, .060, .022), vec3(.092, .106, .040), smoothstep(.3, .7, a * .6 + b * .4)); c = mix(c, vec3(.135, .125, .055), autumn * .5 + winter * .5); return mix(c, c * vec3(.55, .75, .5), rain_wet * .6); }

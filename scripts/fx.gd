@@ -97,13 +97,13 @@ func _physics_process(_dt: float) -> void:
 				"snow": dst = clampf((spin - 2.0) / 12.0, 0, 1) * .8 + clampf(slip / 5.0, 0, 1) * .6; cl = clampf(slip / 4.0, 0, 1) * .8
 				"grass", "forest": cl = clampf((slip - .8) / 5.0, 0, 1) * .7; dst = clampf((slip - 2) / 10.0, 0, .3) * dry
 				"rock": dst = clampf((slip - 2) / 8.0, 0, .4) * dry
-			var amt := clampf(w.dig * 3.0 + {"mud": .95, "snow": .95, "sand": .85, "dirt": .5, "forest": .55, "grass": .62, "gravel": .3, "riverbed": .3, "rock": .0}[w.surf] + slip * .05, 0, 1); var gone := last[i].distance_to(w.point); var fd := Vector2(f.x, f.z).normalized()
+			var amt := clampf(w.dig * 3.0 + {"mud": .95, "snow": .95, "sand": .85, "dirt": .5, "forest": .55, "grass": .62, "gravel": .3, "riverbed": .3, "ash": .7, "packed": .6, "asphalt": 0.0, "rock": .0}[w.surf] + slip * .05, 0, 1); var gone := last[i].distance_to(w.point); var fd := Vector2(f.x, f.z).normalized()
 			if gone > .05 and amt > 0: # stamp every 12 cm along the path since the last frame
 				if gone > 4.0: last[i] = w.point; gone = 0.0
 				var steps := clampi(ceili(gone / .12), 1, 12)
 				for k in steps: world.stamp(last[i].lerp(w.point, (k + 1.0) / steps), amt, .29, fd, odo[i] + gone * (k + 1.0) / steps)
 				odo[i] += gone; last[i] = w.point
-		var dig := clampf(slip / 5.0, 0, 1) * float({"mud": 1.0, "sand": .9, "snow": .9, "riverbed": .6, "dirt": .55 + .45 * weather.wetness, "forest": .6, "grass": .5, "gravel": .25, "rock": 0.0}[w.surf]) if on else 0.0
+		var dig := clampf(slip / 5.0, 0, 1) * float({"mud": 1.0, "sand": .9, "snow": .9, "riverbed": .6, "ash": .8, "packed": .5, "asphalt": 0.0, "dirt": .55 + .45 * weather.wetness, "forest": .6, "grass": .5, "gravel": .25, "rock": 0.0}[w.surf]) if on else 0.0
 		if on and w.surf == "mud": dig = maxf(dig, clampf((spin - 4.0) / 14.0, 0, .7)) # mud also comes off a rolling tyre
 		var sc := col * (.8 if w.surf in ["mud", "dirt"] else .95); sc.a = .62 if w.surf != "snow" else .75; var veil := clampf(w.water * 4.0, 0, 1) * clampf(spin / 8.0, 0, 1); if veil > .05: dig = veil; sc = Color(.84, .89, .92, .34); at.y = maxf(at.y, world.water(at.x, at.z))
 		_put(sheet[i], dig, at + Vector3(0, .05, 0) + back * w.r * .45, back + Vector3(0, .75 + .25 * dig, 0), 2.2 + maxf(spin, slip) * .46, sc)

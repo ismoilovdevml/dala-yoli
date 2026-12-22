@@ -10,6 +10,7 @@ var sound := Sound.new()
 var life := Wildlife.new()
 var hud := Hud.new()
 var nav := Navigator.new()
+var places := Places.new()
 var found := {}
 var target := ""
 var played := 0.0
@@ -30,7 +31,7 @@ var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 func _ready() -> void:
 	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
 	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(1)
-	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
+	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
 	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe)
@@ -129,6 +130,7 @@ func _physics_process(dt: float) -> void:
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
 	if stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F — lebyodka bilan tortish     R — yo'lga qaytish")
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
+	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq — mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
 	if maxf(absf(p.x), absf(p.z)) > 2036 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
 	var here := Vector2(p.x, p.z); nav.update(here, dt)

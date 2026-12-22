@@ -68,11 +68,12 @@ func _process(dt: float) -> void:
 		if not w.contact: continue
 		var k := absf(w.w * w.r) * .25
 		match w.surf:
-			"dirt", "gravel", "riverbed", "sand", "rock": g += k * (1.0 if w.surf in ["gravel", "riverbed"] else .5)
+			"dirt", "gravel", "riverbed", "ash", "sand", "rock": g += k * (1.0 if w.surf in ["gravel", "riverbed", "ash"] else .5)
 			"mud": m += k + w.slip * .12
-			"snow": sn += k
+			"snow", "packed": sn += k
+			"asphalt": g += k * .16
 			_: g += k * .2; sn += k * .1
-		sk += maxf(w.slip - 1.5, 0) * .25 * (1.0 if w.surf in ["rock", "gravel", "dirt"] else .3)
+		sk += maxf(w.slip - 1.5, 0) * .25 * (1.0 if w.surf in ["rock", "asphalt", "gravel", "dirt"] else .3)
 	_vol("gravel", clampf(g / 16.0, 0, 1) * .75, .75 + g * .018); _vol("mud", clampf(m / 7.0, 0, 1) * .85, .75 + m * .03); _vol("snow", clampf(sn / 11.0, 0, 1) * .7, .85 + sn * .02); _vol("skid", clampf(sk / 10.0, 0, 1) * .16, .7 + sk * .03)
 	# where the listener is decides what nature sounds like
 	var p := weather.eye; var land := world.surface(p.x, p.z); var sh := world.shore_at(p.x, p.z); var h := p.y; var woods: float = land.b; var sea := maxf(World.ss(350, 700, p.x), World.ss(-1150, -1400, p.z)) * sh.y; var hush := lerpf(1.0, .45, clampf(av / 22.0, 0, 1)) # tyres and engine mask quiet sounds

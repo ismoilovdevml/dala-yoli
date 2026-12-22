@@ -28,6 +28,7 @@ var bank := 0.0             # low cloud: 0 none, 1 closed
 var bank_at := Vector2(84, 160)
 var low_cloud := MeshInstance3D.new()
 var low_mat := ShaderMaterial.new()
+var roof := false            # the listener is inside the ice cave: nothing falls there
 var steam_fx: GPUParticles3D
 var bolt := MeshInstance3D.new()
 var bolt_t := 0.0
@@ -182,7 +183,7 @@ func _process(dt: float) -> void:
 	_sky_extras(dt, sd, warm)
 	if world: world.wind = wind
 	_twist(dt); var lf := World.ss(1.9, 3.4, wind) * (1.0 - snow) * (.35 if season == 1 else 1.0)
-	for f in [[rain_fx, rain], [snow_fx, snowfall], [leaf_fx, lf]]: f[0].emitting = f[1] > .03; f[0].amount_ratio = clampf(f[1], .02, 1); f[0].global_position = eye + Vector3(0, 7.5, 0)
+	for f in [[rain_fx, rain], [snow_fx, snowfall], [leaf_fx, lf]]: f[0].emitting = f[1] > .03 and not roof; f[0].amount_ratio = clampf(f[1], .02, 1); f[0].global_position = eye + Vector3(0, 7.5, 0)
 	var tw := twister.global_position; RenderingServer.global_shader_parameter_set("twister_at", Vector4(tw.x, tw.z, twist if twister.visible else 0.0, 0))
 	for g in [["wind", wind], ["snow_cover", snow], ["rain_wet", wetness], ["spring", s_mix.x], ["autumn", s_mix.z], ["winter", s_mix.w]]: RenderingServer.global_shader_parameter_set(g[0], g[1])
 

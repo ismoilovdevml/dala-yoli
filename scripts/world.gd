@@ -13,6 +13,8 @@ const TN := 2048         # tyre-track window, pixels
 var info: Dictionary
 var heights: PackedFloat32Array
 var mask: PackedByteArray
+var mask2: PackedByteArray
+var mask3: PackedByteArray
 var levels: PackedFloat32Array
 var alb: TextureLayered
 var nra: TextureLayered
@@ -34,6 +36,9 @@ class Layer:
 	var r1: float
 	var shadow: bool
 	var live := {}
+
+## The plain before the glacier is swept bare by the wind, so snow starts higher there. Same as snow_line() in shaders/world.gdshaderinc.
+static func snow_line(x: float, z: float) -> float: return SNOW_LINE + 60.0 * ss(520, 330, Vector2(x + 1400, z + 730).length())
 
 static func ss(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0)
@@ -57,6 +62,11 @@ func normal(x: float, z: float) -> Vector3:
 func surface(x: float, z: float) -> Color:
 	var i := clampi(int((x + HALF) * 0.5), 0, 2047); var j := clampi(int((z + HALF) * 0.5), 0, 2047); var k := (j * 2048 + i) * 4
 	return Color(mask[k] / 255.0, mask[k + 1] / 255.0, mask[k + 2] / 255.0, mask[k + 3] / 255.0)
+
+## volcanic ash, hot spring crust, flower field, golden birches in 0..1
+func special(x: float, z: float) -> Color:
+	var k := (clampi(int((z + HALF) * .5), 0, 2047) * 2048 + clampi(int((x + HALF) * .5), 0, 2047)) * 4; return Color(mask3[k] / 255.0, mask3[k + 1] / 255.0, mask3[k + 2] / 255.0, mask3[k + 3] / 255.0)
+func lava(x: float, z: float) -> bool: return mask2[(clampi(int((z + HALF) * .5), 0, 2047) * 2048 + clampi(int((x + HALF) * .5), 0, 2047)) * 4 + 2] > 150
 
 ## Water surface height, or -999 where there is none.
 func water(x: float, z: float) -> float:
@@ -110,12 +120,12 @@ func build() -> void:
 	_global("mask_tex", ImageTexture.create_from_image(mi))
 	track_img = Image.create_empty(TN, TN, false, Image.FORMAT_R8); track_tex = ImageTexture.create_from_image(track_img)
 	_global("track_tex", track_tex)
-	_global("mask2_tex", _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, _bytes("mask2.bin")))); var rn := RandomNumberGenerator.new(); rn.seed = 5; var nb := PackedFloat32Array(); nb.resize(65536)
+	_global("mask2_tex", _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, _bytes("mask2.bin")))); mask3 = _bytes("mask3.bin"); mask2 = _bytes("mask2.bin"); _global("mask3_tex", _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, mask3))); var rn := RandomNumberGenerator.new(); rn.seed = 5; var nb := PackedFloat32Array(); nb.resize(65536)
 	for i in 65536: nb[i] = rn.randf()
 	noise_b = nb
 	var nm := Image.create_from_data(256, 256, false, Image.FORMAT_RF, nb.to_byte_array()); nm.convert(Image.FORMAT_RH); _global("noise_tex", ImageTexture.create_from_image(nm))
 	alb = load("res://assets/ground/albedo_h.webp"); nra = load("res://assets/ground/normal_ra.webp")
-	_terrain(); _backdrop(); _water(); _plants(); _grass(); _landmarks(); _iceland()
+	_terrain(); _backdrop(); _water(); _plants(); _grass(); _landmarks(); _iceland(); _roads()
 
 func _mips(i: Image) -> ImageTexture: i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 
@@ -173,7 +183,7 @@ var coarse_mat: ShaderMaterial
 
 func _backdrop() -> void:
 	var fi := Image.create_from_data(2048, 2048, false, Image.FORMAT_RF, _bytes("far.bin"))
-	var m := mat("far", {far_tex = ImageTexture.create_from_image(fi), alb = alb}); var g := _grid(128, 2048.0, false)
+	var m := mat("far", {ice_tex = _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_R8, _bytes("far_ice.bin"))), far_tex = ImageTexture.create_from_image(fi), alb = alb}); var g := _grid(128, 2048.0, false)
 	for j in 8:
 		for i in 8:
 			var o := MeshInstance3D.new(); o.mesh = g; o.material_override = m; o.custom_aabb = AABB(Vector3(0, -80, 0), Vector3(2048, 2100, 2048))
@@ -188,7 +198,7 @@ func _water() -> void:
 	shore_b = _bytes("shore.bin"); var foam := load("res://assets/ground/foam.png"); var si := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGH, shore_b); var shore := ImageTexture.create_from_image(si)
 	var sea := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore}); sea_node = _still(_disc(), sea, Vector3(0, .001, 0)); sea_node.custom_aabb = AABB(Vector3(-14000, -3, -14000), Vector3(28000, 6, 28000))
 	var lm := PlaneMesh.new(); lm.size = Vector2(860, 620); lm.subdivide_width = 170; lm.subdivide_depth = 120
-	var lake := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore, swell = 0.0, deep = Color(.010, .10, .11), shallow = Color(.09, .38, .36)}); _still(lm, lake, Vector3(info.lake.x, info.lake.level, info.lake.z))
+	var lake := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore, swell = 0.0, deep = Color(.012, .17, .20), shallow = Color(.10, .47, .46)}); _still(lm, lake, Vector3(info.lake.x, info.lake.level, info.lake.z))
 	var rm := mat("water", {wn = wn, foam_tex = foam, river = true, deep = Color(.02, .10, .09), shallow = Color(.13, .33, .28)})
 	waters = [sea, lake, rm]
 	for r in info.river_rows.size():
@@ -299,7 +309,8 @@ func _grass() -> void:
 		["lupine0", 150.0, 1.15, Vector2(-9, 74), 1, 11.0, .016, Vector2(.55, .66)], ["lupine1", 190.0, 2.0, Vector2(-9, 94), 1, 11.0, .016, Vector2(.52, .62)],
 		["daisy", 76.0, 1.0, Vector2(-9, 37), 2, 21.0, .03, Vector2(.42, .60)], ["yellow", 76.0, 1.1, Vector2(-9, 37), 2, 31.0, .024, Vector2(.46, .62)],
 		["poppy", 90.0, 1.3, Vector2(-9, 44), 2, 41.0, .018, Vector2(.52, .66)], ["blue", 60.0, 1.1, Vector2(-9, 29), 2, 51.0, .03, Vector2(.46, .62)],
-		["pampas0", 170.0, 1.5, Vector2(-9, 84), 3, 61.0, .012, Vector2(.57, .68)], ["pampas1", 230.0, 2.4, Vector2(-9, 114), 3, 61.0, .012, Vector2(.55, .66)]]
+		["pampas0", 170.0, 1.5, Vector2(-9, 84), 3, 61.0, .012, Vector2(.57, .68)], ["pampas1", 230.0, 2.4, Vector2(-9, 114), 3, 61.0, .012, Vector2(.55, .66)],
+		["lupine0", 96.0, .50, Vector2(-9, 46), 4, 71.0, 0.0, Vector2.ZERO], ["lupine1", 160.0, .80, Vector2(38, 78), 4, 72.0, 0.0, Vector2.ZERO], ["poppy", 60.0, .29, Vector2(-9, 38), 5, 73.0, 0.0, Vector2.ZERO], ["poppy", 150.0, .55, Vector2(32, 73), 5, 74.0, 0.0, Vector2.ZERO]]
 	for g in sets: # each carpet is K x K tiles sharing one MultiMesh; stream() keeps them around the camera so the GPU can cull tiles
 		var n := int(g[1] / g[2] / K); var tile: float = n * g[2]; var buf := PackedFloat32Array(); buf.resize(n * n * 12); var r := RandomNumberGenerator.new(); r.seed = int(g[5]) + 7; var k := 0
 		for j in n:
@@ -338,6 +349,27 @@ func _landmarks() -> void:
 		var a := (i + .5) / 9.0 * TAU; var p := g + Vector3(cos(a), 0, sin(a)) * (17.0 + 2.0 * sin(i * 2.7))
 		if info.trails.any(func(tr: Array) -> bool: return tr.any(func(q: Array) -> bool: return Vector2(q[0] - p.x, q[1] - p.z).length() < 8.0)): continue
 		put.call(3 + i % 3, Vector3(p.x, height(p.x, p.z) + 1.0, p.z), Basis(Vector3.UP, i * 1.9) * Basis(Vector3(1, 0, 0), .12 * sin(i * 3.1)))
+
+var paved := {} # 4 m cells -> points of the asphalt road near them
+func on_road(x: float, z: float) -> bool:
+	for p: Vector3 in paved.get(Vector2i(floori(x / 4), floori(z / 4)), []): if Vector2(p.x - x, p.z - z).length() < 3.6: return true
+	return false
+
+## Asphalt laid over the bed that gen_world.py prepared, with yellow snow posts along both sides.
+func _roads() -> void:
+	var m := mat("road", {alb = alb, nra = nra}); var post := PackedFloat32Array(); var top := PackedFloat32Array()
+	for r in int(info.roads):
+		var a := _bytes("road%d.bin" % r).to_float32_array(); var n := a.size() / 3; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in n:
+			var p := Vector3(a[i * 3], a[i * 3 + 2], a[i * 3 + 1]); var j := maxi(i - 2, 0); var k := mini(i + 2, n - 1); var d := Vector3(a[k * 3] - a[j * 3], 0, a[k * 3 + 1] - a[j * 3 + 1]).normalized(); var s := Vector3(-d.z, 0, d.x)
+			for c in 7: var u := (c - 3) / 3.0; var q := p + s * u * 3.4; q.y = height(q.x, q.z) + .035; st.set_uv(Vector2(u, i * 2.0)); st.set_normal(Vector3.UP); st.add_vertex(q)
+			for dx in [-1, 0, 1]: for dz in [-1, 0, 1]: var key := Vector2i(floori(p.x / 4) + dx, floori(p.z / 4) + dz); if not paved.has(key): paved[key] = []; paved[key].append(p)
+			if i > 0: for c in 6: var q := i * 7 + c; for v: int in [q - 7, q + 1, q - 6, q - 7, q, q + 1]: st.add_index(v)
+			if i % 13 == 6:
+				for e: float in [-1.0, 1.0]: var q := p + s * e * 4.3; q.y = height(q.x, q.z); post.append_array([1, 0, 0, q.x, 0, 1, 0, q.y + .42, 0, 0, 1, q.z]); top.append_array([1, 0, 0, q.x, 0, 1, 0, q.y + .82, 0, 0, 1, q.z])
+		var o := _still(st.commit(), m); o.custom_aabb = o.mesh.get_aabb().grow(6)
+	for q: Array in [[post, Vector3(.10, 1.05, .10), Color(.85, .46, .02), 0.0], [top, Vector3(.106, .11, .106), Color(.9, .9, .88), .25]]:
+		var b := BoxMesh.new(); b.size = q[1]; var pm := StandardMaterial3D.new(); pm.albedo_color = q[2]; pm.roughness = .55; pm.emission_enabled = q[3] > 0; pm.emission = q[2]; pm.emission_energy_multiplier = q[3]; var o := _multi(b, q[0]); o.material_override = pm
 
 ## Basalt columns, sea stacks, the waterfall and the icebergs drifting in the lake.
 func _iceland() -> void:

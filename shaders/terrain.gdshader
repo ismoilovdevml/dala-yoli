@@ -9,7 +9,7 @@ uniform vec3 patch_at = vec3(1e6, 1e6, 0.0); // centre of that patch and half it
 
 // Depth of a full-strength track here, m. Matches RUT in scripts/vehicle.gd.
 float rut_depth(vec2 p, float h) {
-	vec4 m = textureLod(mask_tex, map_uv(p), 0.0); float sn = max(smoothstep(.45, .8, snow_cover), smoothstep(-10.0, 15.0, h - SNOW_LINE));
+	vec4 m = textureLod(mask_tex, map_uv(p), 0.0); float sn = max(smoothstep(.45, .8, snow_cover), smoothstep(-10.0, 15.0, h - snow_line(p)));
 	float d = mix(.022, mix(.03, .16, smoothstep(.45, .62, m.g + rain_wet * .45)), smoothstep(.3, .5, m.r));
 	return mix(max(d, .09 * smoothstep(3.8, 3.0, h)), .14, sn);
 }
@@ -44,10 +44,10 @@ void fragment() {
 	vec2 p = wp.xz; float d = distance(cam_pos, wp);
 	vec2 nn = texture(normal_tex, map_uv(p)).rg * 2.0 - 1.0;
 	vec3 N = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), .02)), nn.y);
-	vec4 m = texture(mask_tex, map_uv(p)), m2 = texture(mask2_tex, map_uv(p));
+	vec4 m = texture(mask_tex, map_uv(p)), m2 = texture(mask2_tex, map_uv(p)), m3 = texture(mask3_tex, map_uv(p));
 	float jit = fbm3(p * .35) - .5, slope = 1.0 - N.y;
 	float rock = smoothstep(.20, .33, slope + jit * .10);
-	float snow = snow_on(wp, N, jit) * mix(1.0, .55, m.r * (1.0 - smoothstep(280.0, 340.0, wp.y))) * smoothstep(.2, 1.2, wp.y);
+	float snow = snow_on(wp, N, jit) * mix(1.0, .55, m.r * (1.0 - smoothstep(280.0, 340.0, wp.y))) * smoothstep(.2, 1.2, wp.y); float ash = smoothstep(.3, .7, m3.r + jit * .5), geo = smoothstep(.12, .38, m3.g + jit * .2); snow *= (1.0 - ash * .92) * (1.0 - geo);
 	float sand = smoothstep(5.0, 2.2, wp.y + jit * 3.0) * smoothstep(1500.0, 900.0, -p.x + 1500.0);
 	float peb = smoothstep(.25, .7, m.a + jit * .5) * (1.0 - sand);
 	float tr = smoothstep(.25, .75, m.r + jit * .55);
@@ -55,6 +55,7 @@ void fragment() {
 	float forest = smoothstep(.15, .7, m.b + jit * .5);
 	float base = (1.0 - rock) * (1.0 - tr);
 	float ice = smoothstep(.3, .6, m2.g + jit * .2), lava = smoothstep(.25, .6, m2.r + jit * .5) * (1.0 - tr) * (1.0 - rock);
+	snow *= 1.0 - .85 * ice;
 	float g = base * (1.0 - forest) * (1.0 - sand) * (1.0 - peb), f = base * forest * (1.0 - sand) * (1.0 - peb);
 	vec2 dx = dFdx(p), dy = dFdy(p); float far = smoothstep(18.0, 120.0, d);
 	Acc s = Acc(vec3(0), vec3(0), 0.0, 0.0, 1e-5);
@@ -92,7 +93,27 @@ void fragment() {
 	col /= w; nd /= w; ro /= w; ao /= w;
 	if (ice > .01) { // glacier: blue in the crevasses, dirty bands of ash
 		float c1 = fbm3(p * .11), hd2 = ground(p) - .25 * (ground(p + vec2(5, 0)) + ground(p - vec2(5, 0)) + ground(p + vec2(0, 5)) + ground(p - vec2(0, 5))); float deep = smoothstep(.15, -1.1, hd2 + (c1 - .5) * .6), ash = smoothstep(.55, .75, fbm3(vec2(dot(p, vec2(.35, .94)) * .09, dot(p, vec2(.94, -.35)) * .006)));
-		vec3 ic = mix(vec3(.62, .73, .79), vec3(.07, .30, .44), deep); ic = mix(ic, vec3(.10, .10, .105), ash * .55); col = mix(col, ic, ice * (1.0 - snow * .6)); ro = mix(ro, mix(.55, .18, deep), ice); nd = mix(nd, vec3(c1 - .5, 0, fbm3(p * .13 + 9.0) - .5) * .8, ice * .7);
+		vec3 ic = mix(vec3(.70, .80, .86), vec3(.05, .30, .47), deep); ic = mix(ic, vec3(.10, .10, .105), ash * .55); col = mix(col, ic, ice * (1.0 - snow * .6)); ro = mix(ro, mix(.55, .18, deep), ice); nd = mix(nd, vec3(c1 - .5, 0, fbm3(p * .13 + 9.0) - .5) * .8, ice * .7);
+	}
+	{ float pv = smoothstep(.25, .6, m2.a) * step(p.y, 400.0) * smoothstep(25.0, 60.0, d) * (1.0 - smoothstep(.5, .9, snow_cover) * .7); col = mix(col, vec3(.062, .064, .070), pv); ro = mix(ro, .85, pv); } // distant asphalt; close by it is a mesh of its own
+	vec3 lit = vec3(0.0);
+	if (ash > .01) { // black cinder with a breath of rust near the vents
+		vec4 a = textureGrad(alb, vec3(p * .5, 7.0), dx * .5, dy * .5), n = textureGrad(nra, vec3(p * .5, 7.0), dx * .5, dy * .5); float l = dot(a.rgb, vec3(.33)), rust = smoothstep(.52, .72, fbm3(p * .021 + wp.y * .01)) * smoothstep(180.0, 300.0, wp.y);
+		vec3 ac = mix(vec3(.030, .029, .031), vec3(.115, .042, .024), rust) * (.45 + 3.2 * l) * mix(1.0, 1.35, tr); float k = ash * (1.0 - snow); col = mix(col, ac, k); ro = mix(ro, .92, k); nd = mix(nd, vec3(n.r * 2.0 - 1.0, 0, -(n.g * 2.0 - 1.0)) * .9 * ns, k * .8);
+	}
+	if (geo > .01) { // pale sinter with orange mats of bacteria towards the pools
+		float a = m3.g + (fbm3(p * .5) - .5) * .30, rim = fbm3(p * 1.9); vec3 gc = mix(vec3(.27, .23, .175), vec3(.37, .345, .30), rim); gc = mix(gc, vec3(.44, .27, .10), smoothstep(.55, .72, a)); gc = mix(gc, vec3(.36, .12, .025), smoothstep(.74, .92, a)); gc *= .72 + .5 * vnoise(p * 6.0);
+		float k = geo * (1.0 - tr * .8); col = mix(col, gc, k); ro = mix(ro, mix(.8, .25, smoothstep(.6, .85, a)), k); nd = mix(nd, vec3(rim - .5, 0, fbm3(p * 1.9 + 20.0) - .5) * .5, k * .8);
+	}
+	if (m3.b > .01) { // flower rows; the plants themselves take over close by
+		float row = abs(fract(p.y / ROWS) - .5) * 2.0, fw = clamp(ROWS / max(length(vec2(dFdx(p.y), dFdy(p.y))) * 3.0, .001), 0.0, 1.0), crop = mix(.62, smoothstep(.75, .35, row), fw); vec3 soil = vec3(.085, .060, .040) * (.7 + .6 * vnoise(p * 5.0)), leaf = mix(vec3(.055, .085, .030), vec3(.10, .085, .045), winter);
+		vec3 fl = mix(leaf, bloom(p), in_bloom() * mix(.25, .85, smoothstep(25.0, 70.0, d))); float k = m3.b * (1.0 - tr) * (1.0 - snow); col = mix(col, mix(soil, fl * (.8 + .4 * vnoise(p * 3.0)), crop), k); ro = mix(ro, .95, k);
+	}
+	col = mix(col, mix(vec3(.30, .17, .035), vec3(.42, .27, .05), fbm3(p * 2.3)) * (.35 + 9.0 * dot(col, vec3(.33))) * .8, smoothstep(.2, .7, m3.a + jit * .4) * (1.0 - tr) * (1.0 - snow) * .55); // fallen birch leaves
+	if (m2.b > .02) { // molten rock: black plates drifting apart over the glow
+		float hot = smoothstep(.25, .75, m2.b + jit * .25); vec2 dn = N.xz * 2.0; float t = TIME * .10; vec2 q = p * .13; float ph = fract(t), p2 = fract(t + .5), mixk = abs(ph * 2.0 - 1.0);
+		vec2 fl = length(dn) > .01 ? normalize(dn) * smoothstep(.0, .2, length(dn)) : vec2(sin(p.y * .05), cos(p.x * .05)) * .25; float a1 = abs(fbm3(q - fl * ph * .9 + 3.0) - .5), a2 = abs(fbm3(q - fl * p2 * .9 + 11.0) - .5), cr = mix(a1, a2, mixk);
+		float seam = smoothstep(.075, .0, cr), warm = smoothstep(.2, .0, cr); col = mix(col, vec3(.022, .020, .021), hot); ro = mix(ro, .7, hot); lit = (vec3(1.0, .16, .012) * warm * .7 + vec3(1.0, .42, .07) * seam * 5.0) * hot * (.8 + .2 * sin(TIME * 1.3 + p.x * .1)) + vec3(1.0, .12, .01) * (smoothstep(.02, .4, m2.b) - hot) * .5;
 	}
 	// tyre tracks around the car, then puddles in wet ruts
 	float near = smoothstep(50.0, 40.0, max(abs(p.x - car_pos.x), abs(p.y - car_pos.z)));
@@ -108,6 +129,6 @@ void fragment() {
 	col *= 1.0 - damp * .38; ro = mix(ro, ro * .55, damp);
 	col = mix(col, vec3(.045, .035, .024), pud * .85); ro = mix(ro, .04, pud); { float rr = 0.0; if (rain_wet > .3 && pud > .1 && d < 40.0) { vec2 g = p * 5.0, c = floor(g), h = hash22(c); float q = fract(TIME * 1.3 + h.x), l = length(fract(g) - .5); rr = sin((l - q * .5) * 60.0) * smoothstep(.08, .0, abs(l - q * .5)) * (1.0 - q); } nn += rr * .25; N = normalize(vec3(nn.x, N.y, nn.y)); } nd *= 1.0 - pud * .97;
 	col *= .86 + .28 * fbm3(p * .02 + 9.0);
-	ALBEDO = col * shade_at(p); ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(.35, .5, pud);
+	EMISSION = max(lit, 0.0) * 1.6; ALBEDO = col * shade_at(p); ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(.35, .5, pud);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + nd), 0.0)).xyz);
 }

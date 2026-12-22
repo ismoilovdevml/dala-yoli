@@ -267,6 +267,81 @@ def _astar(cost, h, s, t, cell, slope_pen):
     return np.array(out[::-1])
 
 
+# ---------------------------------------------------------------- special places
+VOLCANO = (-1300.0, 1420.0); RIM_R, RIM_Y, LAVA_Y = 88.0, 324.0, 300.0
+SPRINGS = [(-196, -590, 25), (-140, -622, 9), (-118, -596, 6), (-205, -540, 7), (-160, -548, 4.5)]   # x, z, radius of the hot pools
+GEYSER = (-104.0, -556.0)
+FIELDS = (400.0, 1430.0, 150.0, 165.0)          # centre and half size; lavender north of the track, tulips south of it
+BIRCH = (-190.0, 1500.0, 190.0)
+SKY = (-1130.0, -1560.0)                        # foot of the serpentine
+
+
+RING = [(-1262, -1000), (-1300, -930), (-1352, -850), (-1398, -770), (-1448, -690), (-1500, -610), (-1548, -535), (-1580, -480)]   # the asphalt road over the plain, straight at the glacier
+ICE_X = [-4600, -3600, -2900, -2400, -2048]; ICE_Z = [-1150, -900, -720, -610, -470]; ICE_W = [1500, 1100, 700, 470, 340]; ICE_Y = [1230, 960, 700, 480, 352]
+
+
+def icefield(h, X, Z):
+    """the ice cap behind the map: it pours down from the range in steps and feeds the tongue inside the map"""
+    c = np.interp(X, ICE_X, ICE_Z) + 90 * fbm(X, Z, 900, 2, 150, False); w = np.interp(X, ICE_X, ICE_W) * (1 + .3 * fbm(X, Z, 700, 3, 151, False)); d = np.abs(Z - c); m = ss(w, w * .72, d) * ss(-1700, -1950, X)
+    y = np.interp(X, ICE_X, ICE_Y); y = y + 34 * np.sin(y / 34) * .8 + 60 * (1 - (d / w) ** 2)
+    steep = np.clip(np.cos(y / 34) * -1 + .4, 0, 1); crev = fbm(X, (Z * .4).astype(np.float32), 95, 4, 152, True); rocks = ss(.52, .70, fbm(X, Z, 620, 4, 153, True)) * ss(-2500, -2900, X)
+    return np.where(m > 0, h * (1 - m) + (np.maximum(y - (6 + 26 * steep) * crev, h * rocks) + 90 * rocks) * m, h).astype(np.float32), (m * (1 - rocks)).astype(np.float32)
+
+
+# granite towers in the manner of Fitz Roy, west of the lake: offset x, z, radius, height over the massif, how blunt
+SPIRES = [(0, 0, 300, 800, 1.6), (-40, -290, 170, 520, 1.7), (60, -430, 120, 330, 1.5), (-30, 330, 210, 560, 1.9), (40, 520, 150, 420, 1.6), (0, 720, 170, 300, 1.4), (-120, -900, 170, 460, 1.7), (-100, -1060, 120, 480, 1.7), (-60, 1050, 220, 360, 1.5)]
+MASSIF = (-3750.0, 560.0)
+
+
+def towers(h, X, Z):
+    dx, dz = X - MASSIF[0], Z - MASSIF[1]; r = np.hypot(dx / 1000, dz / 1900) + .16 * fbm(X, Z, 640, 4, 160, False); n = fbm(X, Z, 520, 6, 161, True)
+    y = np.maximum(h, (600 * np.clip(1 - r, 0, 1) ** .9) + 330 * n * ss(1.1, .5, r)); flute = fbm(X, Z, 60, 3, 162, True)
+    for ox, oz, rad, top, blunt in SPIRES:
+        d = np.hypot(dx - ox, (dz - oz) * 1.15) / rad * (1 + .30 * fbm(X, Z, 130, 3, 163, False)); y = y + top * np.clip(1 - d ** blunt, 0, 1) ** 1.45 * (1 - .10 * flute)
+    return y.astype(np.float32)
+
+
+LAVA_PATH = []
+
+
+def march(h, start, grade, stop, zlim=None, turn=1, flip=13.0, left=1):
+    """A road that climbs a slope at a constant grade: it follows the contour, a little uphill, and makes a hairpin at the limits zlim."""
+    p = np.array(start, float); out = [p.copy()]; way = left; since = 0
+    H = lambda q: sample(h, [q[0]], [q[1]])[0]
+    for _ in range(6000):
+        g = np.array([H(p + (4, 0)) - H(p - (4, 0)), H(p + (0, 4)) - H(p - (0, 4))]) / 8; m = max(np.hypot(*g), 1e-3); u = g / m
+        s = min(grade / m, .95); t = np.array([-u[1], u[0]]) * way; d = t * np.sqrt(1 - s * s) + u * s
+        if len(out) > 1: e = out[-1] - out[-2]; e = e / np.hypot(*e); d = e * .8 + d * .2; d /= np.hypot(*d)
+        since += 1
+        if zlim and since > 40 and ((p[1] < zlim[0] and d[1] < 0) or (p[1] > zlim[1] and d[1] > 0)):
+            c = p + u * flip; a0 = np.arctan2(*(p - c)[::-1]); sg = 1.0 if d[0] * (c - p)[1] - d[1] * (c - p)[0] < 0 else -1.0
+            for k in range(1, int(np.pi * flip) + 1): out.append(c + flip * np.array([np.cos(a0 - sg * k / flip), np.sin(a0 - sg * k / flip)]))
+            p = out[-1].copy(); way = -way; since = 0; continue
+        p = p + d; out.append(p.copy())
+        if stop(p, H(p)): break
+    return np.array(out)
+
+
+def volcano(h, X, Z):
+    """a cinder cone with a lava lake in its crater and one breach the lava runs out of"""
+    dx, dz = X - VOLCANO[0], Z - VOLCANO[1]; r = np.hypot(dx, dz); a = np.arctan2(dz, dx)
+    gully = fbm((a * 260 + 26 * fbm(X, Z, 150, 3, 138, False)).astype(np.float32), (r * .3).astype(np.float32), 30, 4, 121, True) * (.4 + 1.2 * np.clip(.5 + fbm(X, Z, 190, 2, 139, False), 0, 1)) * ss(120, 260, r) * ss(560, 380, r) * np.minimum(ss(-3.14, -2.9, a), ss(3.14, 2.9, a))
+    q = r * (1 + .05 * fbm(X, Z, 210, 3, 122, False)); t = np.clip((q - RIM_R) / 470, 0, 1); base = h * (1 - ss(430, 130, r)) + 112 * ss(430, 130, r)
+    cone = base + (RIM_Y - 112) * (1 - t) ** 1.45 - 5 * gully + .5 * fbm(X, Z, 9, 3, 123, False)
+    pit = LAVA_Y - 3 + np.maximum(q - 46, 0) * .92 + 2.5 * fbm(X, Z, 16, 4, 124, True) * ss(46, 60, q); k = 5.0
+    y = np.where(q < RIM_R + 40, -k * np.logaddexp(-cone / k, -pit / k), cone); y = np.where(r < 640, y, h)
+    P = spline([(VOLCANO[0] + 30, VOLCANO[1] + 30), (-1236, 1487), (-1190, 1530), (-1130, 1600), (-1085, 1640), (-1010, 1700), (-930, 1722), (-850, 1770)])
+    L = nd.gaussian_filter1d(np.minimum.accumulate(np.minimum(sample(nd.gaussian_filter(y, 5), P[:, 0], P[:, 1]) - 2.0, LAVA_Y - np.arange(len(P)) * .03)), 8); L[:20] = LAVA_Y
+    s = np.arange(len(P)) / len(P); D, V = raster(P, [L, np.interp(s, [0, .1, .5, .9, 1], [11, 6, 7, 13, 3])], 60)
+    w = V[1] * (1 + .35 * fbm(X, Z, 26, 3, 125, False)); near = D < 59
+    bank = V[0] + 1.6 * ss(0, 5, D - w) + np.maximum(D - w - 5, 0) * .75; y = np.where(near, np.minimum(y, np.where(D < w, V[0], bank)), y)
+    levee = 1.7 * np.exp(-((D - w - 5) / 3.0) ** 2) * ss(110, 150, r) * near; hot = np.maximum(ss(1.0, -1.5, D - w) * near, ss(49, 46, q))
+    y = np.where(q < 47, LAVA_Y, y + levee * ss(560, 800, r) * .8)
+    ash = ss(620, 430, r + 60 * fbm(X, Z, 120, 4, 126, False)); ash = np.maximum(ash, ss(34, 14, D - w) * near)
+    LAVA_PATH[:] = [[float(P[i, 0]), float(L[i]), float(P[i, 1])] for i in range(70, len(P) - 20, 62)]
+    return y.astype(np.float32), hot.astype(np.float32), ash.astype(np.float32)
+
+
 def main(out, preview):
     os.makedirs(out, exist_ok=True)
     rng = np.random.default_rng(SEED)
@@ -278,7 +353,7 @@ def main(out, preview):
     steep = ss(.3, .9, np.hypot(*np.gradient(nd.gaussian_filter(far, 2), FAR_CELL)))
     far += steep * (70 * (fbm(X, Z, 420, 5, 91, True) - .35) + 26 * fbm(X, Z, 110, 4, 92, True)) * ss(60, 300, far)
     erode(far, 700_000, 3, FAR_CELL); far = nd.gaussian_filter(relax(far, FAR_CELL, 1.35, 30), .45)
-    far = fjord(far, X.astype(np.float32), Z.astype(np.float32))
+    far = towers(far, X.astype(np.float32), Z.astype(np.float32)); far, far_ice = icefield(far, X.astype(np.float32), Z.astype(np.float32)); far = fjord(far, X.astype(np.float32), Z.astype(np.float32))
     log('macro terrain', far.min(), far.max())
 
     # ---- playable map at 2 m, eroded again, then 1 m
@@ -294,7 +369,7 @@ def main(out, preview):
     h2 = farb * (1 - edge) + h2 * edge
     h2 = nd.gaussian_filter(h2, .7)
     ax1 = np.arange(N) - float(HALF)
-    X1, Z1 = np.meshgrid(ax1, ax1)
+    X1, Z1 = np.meshgrid(ax1.astype(np.float32), ax1.astype(np.float32))   # single precision: the build needs half the memory
     h = nd.zoom(h2, 2, order=1, mode='nearest', grid_mode=True).astype(np.float32)
     h = nd.gaussian_filter(h, 1.0)
     log('fine terrain', h.min(), h.max())
@@ -307,14 +382,16 @@ def main(out, preview):
     top = LAKE[2] + 66 + np.clip(de, 0, 600) * .05 + 6 * fbm(X1, Z1, 110, 4, 71, False)
     k = ss(0, 6.5, de) * ss(640, 260, de) * side_
     h = (h * (1 - k) + np.maximum(top, h) * k).astype(np.float32)
+    # ---- the wind-swept plain in front of the glacier
+    pr = np.hypot(X1 + 1400, Z1 + 730) + 50 * fbm(X1, Z1, 200, 3, 170, False); k = ss(430, 270, pr); h = (h * (1 - k) + (nd.gaussian_filter(h, 55) + .5 * fbm(X1, Z1, 28, 3, 171, False)) * k).astype(np.float32)
     # ---- glacier: a convex tongue of ice filling the valley the river comes from
     gl = spline([(-2500, -640), (-2230, -520), (-1990, -430), (-1800, -375), (-1610, -345)])
     gy = np.minimum.accumulate(nd.gaussian_filter1d(sample(nd.gaussian_filter(h, 25), gl[:, 0], gl[:, 1]), 40)); ga = np.arange(len(gl)) / len(gl)
-    D, V = raster(gl[gl[:, 0] > -2047], [gy[gl[:, 0] > -2047], ga[gl[:, 0] > -2047]], 230)
-    gw = 185 - 75 * V[1]; u = D / gw; thick = 46 * np.sqrt(np.clip(1 - V[1] ** 6, 0, 1)) * np.sqrt(np.clip(1 - u ** 2, 0, 1))
+    D, V = raster(gl[gl[:, 0] > -2047], [gy[gl[:, 0] > -2047], ga[gl[:, 0] > -2047]], 345)
+    gw = 340 - 130 * V[1]; u = D / gw; thick = 74 * ss(-2046, -1900, X1) * np.sqrt(np.clip(1 - V[1] ** 6, 0, 1)) * np.sqrt(np.clip(1 - u ** 2, 0, 1))
     crev = fbm(X1 + .5 * Z1, Z1, 26, 4, 75, True)
-    ice_h = V[0] + thick - 10 - 5.5 * crev * ss(0, 20, thick); ice = ((u < 1) & (ice_h > h)).astype(np.float32)
-    h = np.where(ice > 0, ice_h, h).astype(np.float32); ice = nd.gaussian_filter(ice, 1.5)
+    ice_h = V[0] + thick - 10 - (8.5 * crev + 3.2 * fbm(X1, Z1, 9, 3, 172, True)) * ss(0, 24, thick); ice = ((u < 1) & (ice_h > h)).astype(np.float32)
+    bed = h.copy(); h = np.where(ice > 0, ice_h, h).astype(np.float32); ice = nd.gaussian_filter(ice, 1.5)
     # ---- moss-covered lava fields
     lava = ss(.10, .30, fbm(X1, Z1, 620, 3, 77, False) + .25 * fbm(X1, Z1, 90, 3, 78, False)) * ss(5, 11, h) * ss(210, 150, h) * (1 - k) * (1 - ice)
     lava *= ss(120, 220, np.hypot(X1 - 560, Z1 + 250)) * ss(70, 150, np.hypot(X1 - 120, Z1 - 120))
@@ -369,9 +446,25 @@ def main(out, preview):
     bank = rlev + .5 + np.clip(rdist - rw, 0, 80) * .16 + np.clip(rdist - rw - 12, 0, 80) ** 1.5 * .06
     f = ss(75, 45, rdist)
     h = h * (1 - f) + np.minimum(h, bank) * f
-    bed = rlev - 1.15 * (1 - np.clip(q, 0, 1.3) ** 2 * .9) + .18 * fbm(X1, Z1, 5, 3, 81, False)
-    f = ss(1.45, .95, q); h = h * (1 - f) + np.where(lake_mask < .95, h, bed) * f
+    rbed = rlev - 1.15 * (1 - np.clip(q, 0, 1.3) ** 2 * .9) + .18 * fbm(X1, Z1, 5, 3, 81, False)
+    f = ss(1.45, .95, q); h = h * (1 - f) + np.where(lake_mask < .95, h, rbed) * f
     log('river')
+
+    # ---- special places: volcano, hot springs, flower fields, birches, the slope of the serpentine
+    h, hot, ash = volcano(h, X1f, Z1f); lava *= 1 - ash; bed0 = None
+    gd = np.hypot(X1 + 150, Z1 + 575); k = ss(210, 90, gd); h = (h * (1 - k) + (93 + (nd.gaussian_filter(h, 14) - 93) * .35) * k).astype(np.float32); geo = ss(125, 60, gd + 34 * fbm(X1, Z1, 45, 3, 131, False)) * .45; pools = []
+    for x, z, r in SPRINGS:
+        d = np.hypot(X1 - x, Z1 - z) * (1 + .10 * fbm(X1, Z1, 22, 2, 132, False)); y0 = float(sample(nd.gaussian_filter(h[z + 1948:z + 2148, x + 1948:x + 2148], 6), [0], [0], half=-100)[0]); k = ss(r * 1.5 + 9, r + 2, d)
+        h = h * (1 - k) + (y0 + .10 * ss(r + 3, r, d) - .035 * np.maximum(d - r, 0)) * k; h = np.where(d < r, np.minimum(h, y0 + .1 - 3.2 * ss(0, min(r, 9), r - d)), h).astype(np.float32)
+        e = d + 5 * fbm(X1, Z1, 9, 3, 133, False); geo = np.maximum(geo, .45 * ss(r * 1.6 + 16, r * 1.35 + 6, e) + .55 * ss(r * 1.35 + 9, r, e)); pools.append([x, y0 + .02, z, r])
+    d = np.hypot(X1 - GEYSER[0], Z1 - GEYSER[1]); h = (h + 1.9 * np.exp(-(d / 3.6) ** 2) + .5 * np.exp(-(d / 10) ** 2) - 2.2 * ss(1.1, .4, d)).astype(np.float32); geo = np.maximum(geo, .45 * ss(30, 17, d) + .45 * ss(17, 4, d))
+    fx_, fz_, fa, fb = FIELDS; e_ = np.maximum(np.abs(X1 - fx_) - fa, np.abs(Z1 - fz_) - fb); k = ss(60, 5, e_); h = (h * (1 - k) + nd.gaussian_filter(h, 22) * k).astype(np.float32); field = ss(1.5, -1.5, e_)
+    bd = np.hypot(X1 - BIRCH[0], Z1 - BIRCH[1]) + 60 * fbm(X1, Z1, 110, 3, 134, False); birch = ss(BIRCH[2], BIRCH[2] - 55, bd)
+    k = ss(0, 110, np.minimum.reduce([X1 + 1960, -1050 - X1, Z1 + 1830, -1350 - Z1]) + 70 * fbm(X1, Z1, 160, 4, 140, False)); h = (h * (1 - k) + (nd.gaussian_filter(h, 16) + .5 * fbm(X1, Z1, 18, 3, 135, False)) * k).astype(np.float32)
+    soft = nd.gaussian_filter(h, 9); up_sky = march(soft, SKY, .115, lambda p, y: y > 520 or p[0] < -1960, zlim=(-1690, -1470))
+    foot = (VOLCANO[0] + 455, VOLCANO[1] - 165); up_vol = march(soft, foot, .185, lambda p, y: np.hypot(*(p - VOLCANO)) < RIM_R + 7, left=1)
+    a_ = np.unwrap(np.arctan2(up_vol[:, 1] - VOLCANO[1], up_vol[:, 0] - VOLCANO[0])); log('serpentine', len(up_sky), 'm to', up_sky[-1].round(), soft[int(up_sky[-1][1]) + HALF, int(up_sky[-1][0]) + HALF].round(), '| volcano road', len(up_vol), 'm, turns', ((a_[-1] - a_[0]) / 6.283).round(2), 'ends', up_vol[-1].round(), 'metres from the lava', np.hypot(*(up_vol[:, None, :] - np.argwhere(hot[::4, ::4] > .5)[None, ::9, ::-1] * 4 + HALF).transpose(2, 0, 1)).min().round())
+    for n__, a__ in dict(h=h, hot=hot, ash=ash, geo=geo, field=field, birch=birch, lava=lava, ice=ice).items(): assert np.isfinite(a__).all(), n__
 
     # ---- trails, routed over the terrain by slope cost
     C = 8
@@ -380,6 +473,7 @@ def main(out, preview):
     grad = np.hypot(*np.gradient(nd.gaussian_filter(hc, 1), C))
     cost = 1 + 14 * ss(.2, .6, grad) + 45 * ss(.45, .9, grad)
     cost = cost + 40 * (ice[C // 2::C, C // 2::C] > .3) + .8 * lava[C // 2::C, C // 2::C]; cost = cost + 60 * (hc < 1.5) + 80 * (lake_mask[C // 2::C, C // 2::C] < 1.13)
+    cost = cost + 80 * (hot[C // 2::C, C // 2::C] > .05) + 6 * ash[C // 2::C, C // 2::C] + 80 * (geo[C // 2::C, C // 2::C] > .62) + 20 * (field[C // 2::C, C // 2::C] > .5) * (np.abs(Z1[C // 2::C, C // 2::C] - fz_) > 9)
     rc = rdist[C // 2::C, C // 2::C]; cost = cost + 9 * (rc < 16) + 1.5 * (rc < 40)
     POI = {
         'waterfall': (-566, 6), 'glacier': (-1500, -250), 'basalt': (1190, -60),
@@ -388,11 +482,13 @@ def main(out, preview):
         'ridge': (-700, -1180), 'northwood': (130, -900), 'ford': (400, 640), 'delta': (1010, 860), 'snow': (-1800, 700),
         'lakenorth': (-420, 60), 'westmeadow': (-1080, 420),
     }
+    POI |= {'geyser': (-160.0, -508.0), 'lavender': (fx_, fz_), 'birch': (BIRCH[0], BIRCH[1]), 'volcano': tuple(up_vol[-1]), 'volcfoot': foot, 'sky': tuple(up_sky[-1]), 'skyfoot': SKY}
     # places on the shore are found on the finished coastline
     on = lambda z, d: (float(np.where(sd[int(z) + HALF, HALF + 700:] <= d)[0][0] + 700), float(z))
     POI |= {'surf': on(430, 46), 'blacksand': on(1020, 46), 'palmbay': on(1760, 46), 'cape': on(-980, 46)}
     P_ = spline(FJORD, 1.0); m_ = P_[np.argmin(np.abs(P_[:, 0] - 1060))]; col_ = fq[int(m_[1]) + HALF:, int(m_[0]) + HALF]
     POI |= {'fjordmouth': (float(m_[0]), float(m_[1] + np.where(col_ > 22)[0][0])), 'fjordhead': (-300.0, -1635.0)}
+    POI |= {'iceroad': RING[3]}; road = spline(RING, 1.0); roads = []
     shore_cost = cost + 5 * ss(16, 42, np.abs(np.where(fq < 300, sd - 22, sd - 48)[C // 2::C, C // 2::C]))
     links = [('start', 'gate'), ('gate', 'cape'), ('gate', 'beach'), ('beach', 'delta'), ('delta', 'ford'), ('ford', 'start'),
              ('ford', 'forest'), ('forest', 'southpeak'), ('southpeak', 'lakeside'), ('lakeside', 'ford'), ('start', 'lakenorth'),
@@ -400,7 +496,9 @@ def main(out, preview):
              ('northwood', 'start'), ('falls', 'westmeadow'), ('westmeadow', 'lakeside'), ('westmeadow', 'snow'), ('snow', 'southpeak'),
              ('forest', 'delta'), ('lakenorth', 'waterfall'), ('falls', 'glacier'), ('gate', 'basalt'), ('basalt', 'beach'),
              ('ridge', 'fjordhead'), ('fjordhead', 'fjordmouth'), ('fjordmouth', 'cape'), ('cape', 'basalt'), ('beach', 'surf'),
-             ('surf', 'blacksand'), ('delta', 'blacksand'), ('blacksand', 'palmbay'), ('palmbay', 'forest')]
+             ('surf', 'blacksand'), ('delta', 'blacksand'), ('blacksand', 'palmbay'), ('palmbay', 'forest'),
+             ('geyser', 'start'), ('geyser', 'ridge'), ('forest', 'lavender'), ('lavender', 'birch'), ('birch', 'southpeak'), ('lavender', 'palmbay'), ('southpeak', 'volcfoot'), ('volcfoot', 'westmeadow'), ('skyfoot', 'ridge')]
+    paved_links = {('cape', 'basalt'): .72, ('start', 'lakenorth'): .93}
     shore_links = {('fjordhead', 'fjordmouth'), ('fjordmouth', 'cape'), ('cape', 'basalt'), ('surf', 'blacksand'), ('blacksand', 'palmbay')}
     trails = []
     for a, b in links:
@@ -408,14 +506,18 @@ def main(out, preview):
         p = np.stack([(ids % n) * C + C / 2 - HALF, (ids // n) * C + C / 2 - HALF], 1)
         p[0], p[-1] = POI[a], POI[b]; p = unknot(p)
         if len(p) < 6: p = np.array([np.array(POI[a]) + (np.array(POI[b]) - POI[a]) * t for t in np.linspace(0, 1, 8)])   # next door
-        L = spline(p, 1.0, smooth=len(p) * 9.0); trails.append(L)
+        L = spline(p, 1.0, smooth=len(p) * (40.0 if (a, b) in paved_links else 9.0))
+        d = np.hypot(*(L[:, None] - road[None, ::2]).transpose(2, 0, 1)); w = ss(26, 14, d.min(1))[:, None]; L = L * (1 - w) + road[::2][d.argmin(1)] * w   # trails run along the asphalt instead of beside it
+        L = L[np.r_[True, np.hypot(*np.diff(L, axis=0).T) > .2]]; trails.append(L)
+        if (a, b) in paved_links: roads.append(L[:int(len(L) * paved_links[a, b])])
         for x, z in L[::4]:                              # later links prefer to join existing trails
             i, j = to((x, z)); i, j = max(0, min(n-1, i)), max(0, min(n-1, j)); cost[i, j] *= .72; shore_cost[i, j] *= .72
+    trails.insert(0, road); roads.insert(0, road); trails += [up_sky, up_vol]; roads.append(up_sky)
     log('trails', len(trails), sum(len(t) for t in trails), 'm')
-    tdist = np.full((N, N), 1e9, np.float32); th = np.zeros((N, N), np.float32); ts = np.zeros((N, N), np.float32)
+    tdist = np.full((N, N), 1e9, np.float32); th = np.zeros((N, N), np.float32); ts = np.zeros((N, N), np.float32); extra = np.zeros((N, N), np.float32)
     hs = nd.gaussian_filter(h, 3)
     for i, L in enumerate(trails):
-        y = nd.gaussian_filter1d(sample(hs, L[:, 0], L[:, 1]), 11, mode='nearest')
+        paved_ = any(len(L) >= len(R) and np.array_equal(L[:len(R)], R) for R in roads); y = nd.gaussian_filter1d(sample(hs, L[:, 0], L[:, 1]), 26 if paved_ else 11, mode='nearest')
         fordp = sample(q, L[:, 0], L[:, 1]) < 1.7            # meet the river at water level, then ramp out of it
         near = ss(16, 6, sample(tdist, L[:, 0], L[:, 1])); y = y * (1 - near) + sample(th, L[:, 0], L[:, 1]) * near  # join earlier trails at their height
         lo_, up_ = y.copy(), y.copy()                        # limit the grade half by cutting, half by filling
@@ -426,14 +528,17 @@ def main(out, preview):
         for k in range(1, len(y)): y[k] = min(y[k], y[k - 1] + .27)
         for k in range(len(y) - 2, -1, -1): y[k] = min(y[k], y[k + 1] + .27)
         y = nd.gaussian_filter1d(y, 4, mode='nearest')
-        D, V = raster(L, [y, np.arange(len(L))], 14)
+        e = np.pad(L, ((9, 9), (0, 0)), mode='edge'); a_, b_ = e[9:-9] - e[:-18], e[18:] - e[9:-9]; bend = np.abs(np.arctan2(a_[:, 0] * b_[:, 1] - a_[:, 1] * b_[:, 0], (a_ * b_).sum(1)))   # the bed widens in tight bends
+        D, V = raster(L, [y, np.arange(len(L)), nd.gaussian_filter1d(nd.maximum_filter1d(3.2 * ss(.35, 1.0, bend), 15), 5)], 14)
         # where trails meet, average heights so junctions stay smooth
         both = (D < 14) & (tdist < 14)
         ww = ss(14, 0, D); wo = ss(14, 0, tdist)
         th = np.where(both, (V[0] * ww + th * wo) / np.maximum(ww + wo, 1e-3), np.where(D < 14, V[0], th))
-        m = D < tdist; ts[m] = V[1][m]; tdist = np.minimum(tdist, D)
+        m = D < tdist; ts[m] = V[1][m]; extra[m] = V[2][m]; tdist = np.minimum(tdist, D)
+    pd, pv = raster(np.concatenate(roads), [np.concatenate([nd.gaussian_filter1d(sample(th, R[:, 0], R[:, 1]), 18, mode='nearest') for R in roads])], 14); k = ss(11, 4.5, pd); th = th * (1 - k) + pv[0] * k   # asphalt decides the height where dirt tracks join it
+    paved = ss(4.6, 3.6, pd); extra = np.maximum(extra, 2.6 * ss(12, 6, pd))
     width = 2.5 + .7 * fbm(X1, Z1, 60, 2, 33, False)
-    f = ss(8.5, 2.4, tdist)
+    f = ss(8.5, 2.4, tdist - extra)
     # keep the river bed: fords are shallow rather than filled in
     ford = ss(1.7, 1.0, q) * (lake_mask > 1)
     tgt = th * (1 - ford) + np.maximum(rlev - .38, h) * ford
@@ -442,15 +547,34 @@ def main(out, preview):
     wet = np.clip(ss(55, 8, rdist) * .8 + ss(1.5, 1.05, lake_mask) * .7 + ss(.1, .5, fbm(X1, Z1, 240, 3, 55, False)) * .9, 0, 1)
     ruts = np.exp(-((tdist - .85) / .24) ** 2)
     bumps = fbm(X1, Z1, 7, 3, 35, False)
-    h -= trail * (1 - ford) * (ruts * (.05 + .2 * wet) + bumps * (.05 + .13 * wet))
+    h -= trail * (1 - paved) * (1 - ford) * (ruts * (.05 + .2 * wet) + bumps * (.05 + .13 * wet))
     # mud holes and moguls: something for the suspension to do
     mogul = ss(.25, .5, fbm(X1, Z1, 300, 2, 36, False))
-    h += trail * (1 - ford) * mogul * .15 * np.sin(ts * .75) * np.where(np.sin(ts * .19) > 0, 1, .4)
-    log('carved')
+    h += trail * (1 - paved) * (1 - ford) * mogul * .15 * np.sin(ts * .75) * np.where(np.sin(ts * .19) > 0, 1, .4)
+    for _ in range(6):                                       # soften the steps left where legs of different height meet
+        bad = [L[::4][:-1][np.abs(np.diff(sample(h, L[::4, 0], L[::4, 1]))) / 4 > .36] for L in trails]; bad = np.concatenate(bad)
+        if not len(bad): break
+        D, _v = raster(bad, [np.zeros(len(bad))], 18); k = ss(17, 5, D); h = (h * (1 - k) + nd.gaussian_filter(h, 5) * k).astype(np.float32)
+    log('steps left', len(bad))
+    for i, L in enumerate(roads): L = L[::2]; np.concatenate([L, nd.gaussian_filter1d(sample(nd.gaussian_filter(h, 1), L[:, 0], L[:, 1]), 2)[:, None]], 1).astype('<f4').tofile(f'{out}/road{i}.bin')
+    # ---- ice cave: a passage right through the glacier. The cut is made here, scripts/places.gd puts the vault over it
+    cave = spline([(-1690, -60), (-1700, -160), (-1728, -260), (-1765, -340), (-1752, -420), (-1715, -500), (-1692, -590), (-1668, -690)]); n_ = len(cave)
+    y = nd.gaussian_filter1d(np.minimum(sample(nd.gaussian_filter(bed, 6), cave[:, 0], cave[:, 1]), sample(h, cave[:, 0], cave[:, 1])), 22, mode='nearest'); s = np.arange(n_)
+    e0, e1 = sample(h, cave[[0, -1], 0], cave[[0, -1], 1]); y = y + (e0 - y[0]) * ss(40, 0, s) + (e1 - y[-1]) * ss(n_ - 40, n_, s)
+    for k in range(1, n_): y[k] = np.clip(y[k], y[k - 1] - .2, y[k - 1] + .2)
+    y = nd.gaussian_filter1d(y, 5, mode='nearest'); lid = [sample(h, cave[:, 0] + o * np.gradient(cave[:, 1]), cave[:, 1] - o * np.gradient(cave[:, 0])) for o in np.linspace(-11, 11, 12)]
+    D, V = raster(cave, [y], 16); cave_d = D; f = ss(7.6, 6.4, D); h = (h * (1 - f) + (V[0] + .05 * fbm(X1, Z1, 5, 3, 136, False)) * f).astype(np.float32)
+    trail = np.maximum(trail, ss(3.4, 2.2, D) * .8); tdist = np.minimum(tdist, D); ice = ice * (1 - .75 * ss(6.6, 5.4, D))
+    np.concatenate([cave, y[:, None], np.stack(lid, 1)], 1).astype('<f4').tofile(f'{out}/cave.bin'); log('ice cave', n_, 'm; ice above the floor', (lid[6] - y)[::30].round(1))
+    for a, b in (('cave_s', cave[0]), ('cave_n', cave[-1])):          # join it to the nearest trail
+        o = min((L[np.argmin(np.hypot(*(L - b).T))] for L in trails), key=lambda q: np.hypot(*(q - b))); L = np.stack([np.linspace(b[i_], o[i_], max(int(np.hypot(*(o - b))), 8)) for i_ in (0, 1)], 1); log('  ', a, 'joins', o.round(), len(L), 'm')
+        yy = nd.gaussian_filter1d(sample(nd.gaussian_filter(h, 3), L[:, 0], L[:, 1]), 9, mode='nearest'); yy[0], yy[-1] = sample(h, [b[0], o[0]], [b[1], o[1]]); D, V = raster(L, [yy], 14); f = ss(8.5, 2.4, D); h = (h * (1 - f) + V[0] * f).astype(np.float32); trail = np.maximum(trail, ss(1.35, .75, D / width)); tdist = np.minimum(tdist, D); trails.append(L)
+    trails.append(cave); POI['icecave'] = tuple(cave[n_ // 2]); hot *= ss(6, 9, tdist)
+    field *= ss(2.6, 4.2, tdist); log('carved')
 
     # ---- masks
     gz, gx = np.gradient(nd.gaussian_filter(h, 1.2))
-    slope = np.hypot(gx, gz)
+    k = ss(8.0, 7.0, cave_d); gx, gz = gx * (1 - k), gz * (1 - k); slope = np.hypot(gx, gz)   # the walls of the cut must not tilt the light on the cave's floor
     fl = nd.zoom(nd.gaussian_filter(np.log1p(flow), 1.0), 2, order=1, mode='nearest', grid_mode=True)
     water = np.maximum.reduce([np.where(q < 1.5, rlev, -99), np.where(lake_mask < 1.25, lev, -99), np.zeros_like(h)])
     under = h < water + .06
@@ -458,7 +582,8 @@ def main(out, preview):
     treeline = 235 + 50 * fn
     bush_ = ss(420, 300, fq) * ss(BENCH - 6, BENCH + 12, fq)   # rain forest clings to the fjord's walls
     forest = np.maximum(ss(-.12, .22, fn) * ss(.75, .5, slope), bush_ * ss(1.55, 1.05, slope) * ss(-.35, .05, fbm(X1, Z1, 130, 4, 107, False)) * .8) * ss(0, -60, h - treeline) * ss(5, 14, h) * (1 - .92 * lava) * (1 - ice)
-    gate = POI['gate']
+    gate = POI['gate']; forest = np.maximum(forest * (1 - ss(BIRCH[2] + 50, BIRCH[2], bd)), birch * .62 * ss(.75, .5, slope)); wild = (1 - ash) * (1 - ss(.02, .2, geo)) * ss(-1, 7, e_)
+    forest *= wild; assert forest.max() > .5, 'no forest'
     clear = ss(60, 150, np.hypot(X1 - gate[0], Z1 - gate[1])) * ss(35, 90, np.hypot(X1 - POI['start'][0], Z1 - POI['start'][1]))
     # open view corridor from the stone gate and the start towards the bay
     corr = ss(90, 220, np.abs(Z1 - (gate[1] + (X1 - gate[0]) * .12))) + ss(0, -120, X1 - 80)
@@ -492,16 +617,16 @@ def main(out, preview):
     broad = .42 * ss(150, 40, h + 90 * fbm(X1, Z1, 300, 3, 58, False))
     x, z, y, g = place(5.2, forest * .8, 1)
     i, j = (z + HALF).astype(int), (x + HALF).astype(int)
-    b = g.random(len(x)) < broad[i, j] * (1.15 - .75 * forest[i, j])
-    kind = np.where(b, 3 + g.integers(0, 3, len(x)), g.integers(0, 3, len(x)))
+    b = g.random(len(x)) < np.maximum(broad[i, j] * (1.15 - .75 * forest[i, j]), birch[i, j] * 5)
+    kind = np.where(b, 3 + g.integers(0, 3, len(x)), g.integers(0, 3, len(x))); kind = np.where(birch[i, j] > .1, 3 + kind % 2, kind)
     s = g.uniform(.7, 1.25, len(x)) * (1 - .5 * ss(130, 250, y))
     save('trees', x, y - .15, z, s, g.uniform(0, 6.283, len(x)), kind)
     # scattered lone trees in meadows
-    x2, z2, y2, g = place(34, (1 - forest) * ss(.45, .3, slope) * ss(6, 9, tdist) * ss(5, 12, h) * ss(230, 170, h) * (1 - ice) * .3 * ss(40, 80, np.hypot(X1 - gate[0], Z1 - gate[1])) * ss(1.7, 2.6, q) * (lake_mask > 1.2), 2)
+    x2, z2, y2, g = place(34, wild * (1 - birch) * (1 - forest) * ss(.45, .3, slope) * ss(6, 9, tdist) * ss(5, 12, h) * ss(230, 170, h) * (1 - ice) * .3 * ss(40, 80, np.hypot(X1 - gate[0], Z1 - gate[1])) * ss(1.7, 2.6, q) * (lake_mask > 1.2), 2)
     k2 = np.where(g.random(len(x2)) < .35, 3 + g.integers(0, 3, len(x2)), g.integers(0, 3, len(x2)))
     _lone_s = g.uniform(.75, 1.3, len(x2))
     save('lone', x2, y2 - .15, z2, _lone_s, g.uniform(0, 6.283, len(x2)), k2)
-    pb = (.30 * ss(.05, .5, forest) * ss(1.0, .5, forest) + .06 + .1 * forest) * ss(.7, .5, slope) * ss(4, 6.5, tdist) * ss(3.5, 8, h) * ss(250, 180, h) * (1 - ice) * ss(1.3, 1.9, q)
+    pb = wild * (.30 * ss(.05, .5, forest) * ss(1.0, .5, forest) + .06 + .1 * forest) * ss(.7, .5, slope) * ss(4, 6.5, tdist) * ss(3.5, 8, h) * ss(250, 180, h) * (1 - ice) * ss(1.3, 1.9, q)
     # billboards for every tree, plus woods on the backdrop hills around the map
     X_, Y_, Z_, S_, K_ = [np.concatenate(q) for q in ((x, x2), (y, y2), (z, z2), (s, _lone_s), (kind, k2))]
     fg = np.random.default_rng(9); fx, fz = fg.uniform(-4600, 3300, (2, 330000)); fy = nd.map_coordinates(far, [(fz + 8192) / 8, (fx + 8192) / 8], order=1)
@@ -517,10 +642,10 @@ def main(out, preview):
     x, z, y, g = place(9, grove * .75, 8); save('palms', x, y - .1, z, g.uniform(.75, 1.2, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 3, len(x)))
     x, z, y, g = place(6.5, pb, 3); save('bushes', x, y - .05, z, g.uniform(.6, 1.5, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 2, len(x)))
     x, z, y, g = place(3.6, forest * .5 * ss(3.2, 5, tdist), 4); save('ferns', x, y, z, g.uniform(.7, 1.7, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 4, len(x)))
-    rockp = (1 - ice) * (.02 + .5 * ss(.45, .8, slope) + .25 * ss(1.0, 1.4, q) * ss(2.6, 1.7, q) + .12 * ss(180, 300, h) + .16 * lava + .10 * ss(3, 1, h) * ss(.05, .3, fbm(X1, Z1, 160, 2, 108, False) + .5 * ss(120, 40, fq))) * ss(4.0, 6.5, tdist)
+    rockp = (1 - ice) * ss(.1, .0, hot) * (1 - ss(.02, .2, geo)) * ss(-1, 4, e_) * (.10 * ash * ss(.3, .5, fbm(X1, Z1, 60, 3, 137, False) + .3) + .02 + .5 * ss(.45, .8, slope) + .25 * ss(1.0, 1.4, q) * ss(2.6, 1.7, q) + .12 * ss(180, 300, h) + .16 * lava + .10 * ss(3, 1, h) * ss(.05, .3, fbm(X1, Z1, 160, 2, 108, False) + .5 * ss(120, 40, fq))) * ss(4.0, 6.5, tdist)
     x, z, y, g = place(8, rockp, 5); s = np.clip(g.lognormal(-.35, .55, len(x)), .25, 3.2)
     save('rocks', x, y - .12 * s, z, s, g.uniform(0, 6.283, len(x)), g.integers(0, 8, len(x)), .28)
-    cl = ss(.75, 1.1, nd.gaussian_filter(slope, 4)) * ss(14, 22, tdist)
+    cl = (1 - ash) * ss(.75, 1.1, nd.gaussian_filter(slope, 4)) * ss(14, 22, tdist)
     x, z, y, g = place(30, cl * .5, 6); i, j = (z + HALF).astype(int), (x + HALF).astype(int)
     save('cliffs', x, y - 1.5, z, g.uniform(.7, 1.9, len(x)), np.arctan2(gz[i, j], gx[i, j]) , g.integers(0, 2, len(x)))
     x, z, y, g = place(26, forest * .35 * ss(6, 9, tdist), 7); save('logs', x, y + .1, z, g.uniform(.8, 1.7, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 2, len(x)))
@@ -558,10 +683,13 @@ def main(out, preview):
         sp = np.clip(-np.gradient(lv, 3.0) * 9, 0, 1)
         rows = [np.stack([L[:, 0] + nrm[:, 0] * w * c, lv, L[:, 1] + nrm[:, 1] * w * c, np.full(len(L), c * .5 + .5), np.arange(len(L)) * 3.0, sp], 1) for c in np.linspace(-1, 1, 9)]
         rv.append(np.stack(rows, 1).astype('<f4'))
-    M3 = np.stack([lava, ice, ss(3.0, 1.0, np.abs(X1 - 1300) / 400), ss(420, 760, Z1) * ss(320, 200, sd)], -1)[1::2, 1::2]; (np.clip(M3, 0, 1) * 255).astype(np.uint8).tofile(f'{out}/mask2.bin')
+    M3 = np.stack([lava, ice, hot, np.maximum(ss(420, 760, Z1) * ss(320, 200, sd), paved * (Z1 < 400))], -1)[1::2, 1::2]; (np.clip(M3, 0, 1) * 255).astype(np.uint8).tofile(f'{out}/mask2.bin')
+    M4 = np.stack([ash, geo, field, birch], -1)[1::2, 1::2]; (np.clip(M4, 0, 1) * 255).astype(np.uint8).tofile(f'{out}/mask3.bin')
     for i, a in enumerate(rv): a.tofile(f'{out}/river{i}.bin')
-    wl = np.where((q < 1.5) & (lake_mask > 1.0), rlev, np.where(lake_mask < 1.3, lev, 0))[::4, ::4]
-    np.where((q < 1.5) | (lake_mask < 1.3) | (h < .5), np.maximum(wl[..., None].repeat(1, -1)[..., 0].repeat(4, 0).repeat(4, 1), 0), -999)[2::4, 2::4].astype('<f4').tofile(f'{out}/water_level.bin')
+    pool = np.zeros_like(h)
+    for x, y, z, r in pools: pool = np.where((np.hypot(X1 - x, Z1 - z) < r * 1.05), y, pool)
+    wl = np.where((q < 1.5) & (lake_mask > 1.0), rlev, np.where(lake_mask < 1.3, lev, pool))[::4, ::4]
+    np.where((q < 1.5) | (lake_mask < 1.3) | (h < .5) | (pool > 0), np.maximum(wl[..., None].repeat(1, -1)[..., 0].repeat(4, 0).repeat(4, 1), 0), -999)[2::4, 2::4].astype('<f4').tofile(f'{out}/water_level.bin')
 
     # distance to the waterline (sea, fjord or lake) and how much ocean swell reaches it: the water shader builds surf from this
     inl = lake_mask < 1.2; wet_ = nd.gaussian_filter(np.where(inl, h < lev, h < 0).astype(np.float32)[::2, ::2], 1.0) > .5
@@ -571,13 +699,13 @@ def main(out, preview):
     h.astype('<f4').tofile(f'{out}/height.bin'); M2.tofile(f'{out}/mask.bin')
     # sink the backdrop slightly under the detailed map
     ins = np.maximum(np.abs(X), np.abs(Z)) < HALF - 20
-    far[ins] = -60
+    far[ins] = -60; (far_ice * 255).astype(np.uint8).tofile(f'{out}/far_ice.bin')
     far[::1, ::1].astype('<f4').tofile(f'{out}/far.bin')
     nrm = np.stack([-gx, -gz], -1) / np.sqrt(1 + slope ** 2)[..., None]
     ((nrm * .5 + .5) * 255 + .5).astype(np.uint8).tofile(f'{out}/normal.bin')
     b = h.reshape(32, 128, 32, 128); np.stack([b.min((1, 3)), b.max((1, 3))], -1).astype('<f4').tofile(f'{out}/bounds.bin')
     info = dict(size=N, kinds=counts, far_size=FAR_N, far_cell=FAR_CELL, lake=dict(x=lx, z=lz, level=lev),
-                river_rows=[len(a) for a in rv], river_cols=9, fall=fall,
+                river_rows=[len(a) for a in rv], river_cols=9, fall=fall, roads=len(roads), lava_path=LAVA_PATH, springs=pools, geyser=[GEYSER[0], float(h[int(GEYSER[1]) + HALF, int(GEYSER[0]) + HALF]), GEYSER[1]], volcano=[VOLCANO[0], LAVA_Y, VOLCANO[1]],
                 poi={k: [float(a), float(sample(h, [a], [b])[0]), float(b)] for k, (a, b) in POI.items()},
                 trails=[[[round(float(x), 1), round(float(z), 1)] for x, z in L[::8]] for L in trails])
     json.dump(info, open(f'{out}/info.json', 'w'))
@@ -589,13 +717,14 @@ def main(out, preview):
         if len(w): log('  steep trail', i, 'metres', len(w) * 4, 'max', g.max().round(2), 'at', L[::4][w[:3]].astype(int).tolist())
     if preview:
         from PIL import Image
-        col = np.zeros((N, N, 3)); col[:] = (.42, .5, .22)
+        col = np.zeros((N, N, 3), np.float32); col[:] = (.42, .5, .22)
         col = col * (1 - forest[..., None] * .7)
-        rk = ss(.6, .85, slope)[..., None]; col = col * (1 - rk) + np.array([.45, .43, .4]) * rk
+        rk = ss(.6, .85, slope)[..., None]; col = col * (1 - rk) + np.array([.45, .43, .4], np.float32) * rk
         sn = (ss(240, 310, h + 30 * fn) * ss(1.1, .8, slope))[..., None]; col = col * (1 - sn) + sn * .95
-        col = col * (1 - trail[..., None]) + np.array([.62, .45, .28]) * trail[..., None]
+        col = col * (1 - trail[..., None]) + np.array([.62, .45, .28], np.float32) * trail[..., None]
         shade = np.clip(.75 - .9 * gz + .5 * gx, .25, 1.5)[..., None]; col *= shade
-        col[under] = (.1, .35, .5)
+        col = col * (1 - ash[..., None] * .75); col = col * (1 - field[..., None]) + np.where(Z1[..., None] < FIELDS[1], np.array([.42, .28, .62], np.float32), np.array([.75, .22, .2], np.float32)) * field[..., None]; k = ss(.2, .5, geo)[..., None]; col = col * (1 - k) + np.array([.8, .68, .48], np.float32) * k; k = birch[..., None] * .5; col = col * (1 - k) + np.array([.85, .66, .12], np.float32) * k
+        col[under] = (.1, .35, .5); col = np.where(hot[..., None] > .5, np.array([1.0, .35, .05], np.float32), col); col = np.where(pool[..., None] > 0, np.array([.05, .55, .7], np.float32), col)
         im = Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8)); im.save(f'{out}/map.jpg', quality=88)
         im.resize((1400, 1400)).save(preview)
         F = far.copy(); F[ins] = nd.zoom(h, .125, order=1)[:1, :1].mean()

@@ -35,10 +35,24 @@ through mountains, fjords, black-sand beaches and flower meadows. Built with [Go
 
 All pictures are taken in the game.
 
+| ![The ring road and the ice cap](docs/iceroad.jpg) | ![Granite towers over the glacier lake](docs/towers.jpg) |
+|:--:|:--:|
+| The ring road and the ice cap | Granite towers over the glacier lake |
+
+| ![The volcano at night](docs/volcano.jpg) | ![Inside the glacier](docs/icecave.jpg) |
+|:--:|:--:|
+| The volcano at night | Inside the glacier |
+
+| ![Hot springs](docs/springs.jpg) | ![Lavender](docs/lavender.jpg) |
+|:--:|:--:|
+| Hot springs | Lavender |
+
 ## What is in it
 
-- A 4 x 4 km map with 35 trails: Iceland (lava, basalt, glacier, icebergs, waterfall), Alaska (spruce forest,
-  snowy ranges), a fjord and a palm beach
+- A 4 x 4 km map with 50 trails: Iceland (lava, basalt, glacier, icebergs, waterfall), Alaska (spruce forest,
+  snowy ranges), Patagonian granite towers, a fjord and a palm beach
+- An asphalt road to the ice cap, a serpentine up to a 520 m pass, a passage through a glacier, a volcano with a
+  lava lake, hot springs with an erupting geyser, lavender and tulip fields, a golden birch grove
 - 14 off-road vehicles, each with its own engine and gearbox character, simulated suspension and tyres,
   2H / 4H / 4L, a differential lock, tyre pressure and a winch
 - Wheels press real ruts into soft ground and throw mud, sand, snow and water; the car gets dirty from the
@@ -46,7 +60,10 @@ All pictures are taken in the game.
 - Mud and rain land on the windscreen and the wipers clear the arcs they sweep; springs, dampers and axles
   visibly follow the wheels; trees break if they are hit hard enough for their thickness
 - A navigator: minimap, route along the trails and turn hints
-- Four seasons, any time of day, and seven kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale, tornado
+- Four seasons, any time of day, and eight kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale,
+  tornado, blizzard; or let time and weather run by themselves
+- Northern lights, the Milky Way and shooting stars, rainbows after rain, fog in the valleys and low clouds
+  below you when you are high up at dawn
 - Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds
 - Recorded sounds of wind, sea, rain, thunder, birds and night
 

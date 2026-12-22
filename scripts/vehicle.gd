@@ -22,7 +22,8 @@ const SPECS := {
 const SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
 	"grass": [.72, .035, 0.0, .010, Color(.35, .32, .2)], "forest": [.66, .045, .01, .016, Color(.25, .19, .12)], "dirt": [.74, .025, 0.0, .013, Color(.42, .36, .29)],
 	"mud": [.44, .10, .10, .014, Color(.14, .115, .09)], "rock": [.95, .014, 0.0, .006, Color(.5, .47, .43)], "gravel": [.64, .04, .02, .020, Color(.45, .42, .37)],
-	"sand": [.55, .11, .09, .006, Color(.72, .62, .46)], "snow": [.45, .06, .035, .004, Color(.95, .97, 1.0)], "riverbed": [.52, .06, .02, .028, Color(.4, .4, .38)]}
+	"sand": [.55, .11, .09, .006, Color(.72, .62, .46)], "snow": [.45, .06, .035, .004, Color(.95, .97, 1.0)], "riverbed": [.52, .06, .02, .028, Color(.4, .4, .38)],
+	"asphalt": [1.0, .012, 0.0, .002, Color(.3, .3, .3)], "packed": [.56, .03, .01, .006, Color(.95, .97, 1.0)], "ash": [.60, .05, .03, .014, Color(.10, .095, .095)]}
 ## peak..peak_to: flat top of the torque curve, rpm; low: share of the torque at idle; lag: how fast the turbo builds up, 1/s; hold: engine braking.
 const ENGINES := {
 	"diesel": {peak = 1600.0, peak_to = 2900.0, red = 4300.0, low = .55, lag = 1.2, hold = 1.5, shift = .24, final = 3.7, gears = [4.7, 3.1, 2.1, 1.6, 1.25, 1.0]},
@@ -32,7 +33,7 @@ const ENGINES := {
 	"crawler": {peak = 2000.0, peak_to = 4600.0, red = 6300.0, low = .8, lag = 0.0, hold = 1.6, shift = .16, final = 5.1, gears = [3.0, 1.9, 1.3, 1.0]},
 	"race": {peak = 3600.0, peak_to = 6200.0, red = 7200.0, low = .5, lag = 0.0, hold = 1.1, shift = .10, final = 4.6, gears = [3.1, 2.1, 1.55, 1.2, 1.0]}}
 ## Depth of the rut a tyre presses into the ground, m. shaders/terrain.gdshader lowers the ground by the same amounts.
-const RUT := {"mud": .16, "snow": .14, "sand": .09, "dirt": .03, "forest": .03, "grass": .02, "riverbed": .02}
+const RUT := {"mud": .16, "snow": .14, "sand": .09, "dirt": .03, "forest": .03, "grass": .02, "riverbed": .02, "ash": .03, "packed": .04}
 
 class Wheel:
 	var node: Node3D
@@ -237,10 +238,12 @@ func place(at: Vector3, yaw: float) -> void:
 
 func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
 	if absf(p.y - world.height(p.x, p.z)) > .12: return "rock"
-	var m := world.surface(p.x, p.z); var alt := p.y - World.SNOW_LINE
+	if world.on_road(p.x, p.z): return "snow" if weather.snow > .8 else "asphalt"
+	var m := world.surface(p.x, p.z); var alt := p.y - World.snow_line(p.x, p.z)
 	if n.y < .74: return "rock"
-	if alt > 0 or (weather.snow > .45 and m.r < .7) or weather.snow > .8: return "snow"
+	if (alt > 0 and world.special(p.x, p.z).r < .5) or (weather.snow > .45 and m.r < .7) or weather.snow > .8: return "packed" if m.r > .45 else "snow"
 	if m.a > .4 and p.y > 3.0: return "riverbed"
+	if world.special(p.x, p.z).r > .5: return "ash"
 	if p.y < 3.4 and (p.x > 700 or p.z < -1350): return "sand"
 	var rain: float = weather.wetness
 	if m.r > .45: return "mud" if m.g + rain * .45 > .58 else "dirt"
@@ -287,7 +290,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			w.surf = surface_at(w.point, w.normal, null); var sf: Array = SURF[w.surf]; var rp: float = sf[3] * (.45 if aired else 1.0)
 			best += (sin(w.point.x * 7.3 + w.point.z * 4.1) + sin(w.point.x * 3.1 - w.point.z * 8.7) + sin((w.point.x + w.point.z) * 17.0) * .6) * rp * clampf(av * .4, 0, 1) # small stones and clods
 			# a wheel that spins on the spot in soft ground digs itself in; rolling out of the hole undoes it
-			var soft: float = {"mud": .16, "sand": .14, "snow": .13, "riverbed": .06, "dirt": .05 + .05 * weather.wetness, "forest": .05, "grass": .035}.get(w.surf, 0.0)
+			var soft: float = {"mud": .16, "sand": .14, "snow": .13, "riverbed": .06, "dirt": .05 + .05 * weather.wetness, "forest": .05, "grass": .035, "ash": .07, "packed": .05}.get(w.surf, 0.0)
 			w.dig = clampf(w.dig + (clampf((w.slip - 1.2) / 6.0, 0, 1) * clampf(1.0 - av / 5.0, 0, 1) * .09 - av * .035) * dt, 0.0, soft); best -= w.dig
 			# its own track, or one left earlier, is lower than the ground around it, and its walls lead the wheel along
 			var deep: float = RUT.get(w.surf, 0.0) * (.7 if aired else 1.0); var sx := T.basis.x * .24; var pt := w.point; var t0 := world.track(pt.x, pt.z)
@@ -423,7 +426,7 @@ func _rope() -> void:
 	if winch: var o := get_global_transform_interpolated() * Vector3(0, .65, wheels[0].rest.z + .75); var d := anchor - o; rope.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(1, d.length(), 1)), o + d * .5)
 
 ## Colour that sticks to the car, and how quickly.
-const DIRT := {"mud": [Color(.105, .085, .065), .055], "dirt": [Color(.30, .25, .195), .012], "sand": [Color(.52, .43, .31), .014], "snow": [Color(.86, .90, .95), .030], "riverbed": [Color(.22, .21, .19), .008], "forest": [Color(.16, .125, .09), .014], "gravel": [Color(.33, .31, .28), .008]}
+const DIRT := {"mud": [Color(.105, .085, .065), .055], "dirt": [Color(.30, .25, .195), .012], "sand": [Color(.52, .43, .31), .014], "snow": [Color(.86, .90, .95), .030], "riverbed": [Color(.22, .21, .19), .008], "ash": [Color(.05, .048, .05), .014], "asphalt": [Color(.2, .2, .2), 0.0], "packed": [Color(.86, .90, .95), .020], "forest": [Color(.16, .125, .09), .014], "gravel": [Color(.33, .31, .28), .008]}
 func set_mud(v: float) -> void: bands = Vector4(1, .8, .45, .2) * v; rim = v; mud = v * .9
 
 func drive(gas: float, brk: float, turn: float, hand: float) -> void:

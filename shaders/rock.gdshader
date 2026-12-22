@@ -24,7 +24,7 @@ void fragment() {
 	c *= tint; float n = fbm3(wp.xz * 1.7 + wp.y);
 	float ms = smoothstep(.45, .8, N.y + (n - .5) * .9) * moss * smoothstep(265.0, 180.0, wp.y) * smoothstep(3.0, 8.0, wp.y);
 	c = mix(c, moss_col(wp.xz) * (.6 + n * .8), ms); r = mix(r, .95, ms);
-	float sn = snow_on(wp, N, n - .5); c *= 1.0 - rain_wet * .35; r = mix(r, r * .5, rain_wet); c = mix(c, vec3(.82, .85, .9), sn);
+	float sn = snow_on(wp, N, n - .5) * (1.0 - textureLod(mask3_tex, map_uv(wp.xz), 0.0).r); c *= 1.0 - rain_wet * .35; r = mix(r, r * .5, rain_wet); c = mix(c, vec3(.82, .85, .9), sn);
 	float gh = wp.y - ground(wp.xz); c *= mix(.5, 1.0, smoothstep(-.1, .5, gh));
 	ALBEDO = c * shade_at(wp.xz); ROUGHNESS = clamp(r, .2, 1.0); AO = a * mix(.5, 1.0, smoothstep(-.1, .6, gh)); SPECULAR = .4;
 }
