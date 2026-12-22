@@ -47,8 +47,8 @@ func build() -> void:
 	_at(_text(toast_l, 44, Color.WHITE, 600), Control.PRESET_CENTER_TOP, Rect2(-600, 150, 1200, 60)); toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(sub, 24, Color(1, .88, .68)), Control.PRESET_CENTER_TOP, Rect2(-600, 208, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
-	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    V — oyna yuvish    M — xarita    Esc — menyu"
-	_map(); _menu()
+	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    V — oyna yuvish    M — xarita    Esc — menyu va tugmalar"
+	_map(); _menu(); _help()
 
 func _btn(t: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.pressed.connect(f); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36); return b
@@ -57,7 +57,7 @@ func _menu() -> void:
 	var th := Theme.new(); th.default_font = bold; th.default_font_size = 15; var mk := func(c: Color, r := 8, b := Color.TRANSPARENT) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6; s.border_color = b; s.set_border_width_all(1 if b.a > 0 else 0); return s
 	th.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, .07))); th.set_stylebox("hover", "Button", mk.call(Color(1, .72, .35, .28))); th.set_stylebox("pressed", "Button", mk.call(Color(1, .72, .35, .5))); th.set_stylebox("focus", "Button", mk.call(Color(1, 1, 1, .0), 8, Color(1, .78, .42, .9))); th.set_stylebox("panel", "PanelContainer", mk.call(Color(.05, .065, .075, .92), 16)); menu.theme = th
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 18)
-	pad.add_child(v); menu.add_child(pad); _at(menu, Control.PRESET_CENTER, Rect2(-430, -330, 860, 660)); menu.visible = false
+	pad.add_child(v); menu.add_child(pad); _at(menu, Control.PRESET_CENTER, Rect2(-745, -343, 950, 686)); menu.visible = false
 	var sec := func(t: String, cols: int, items: Array) -> void:
 		v.add_child(_text(Label.new(), 14, Color(1, .8, .5), 600)); (v.get_child(-1) as Label).text = t; var g := GridContainer.new(); g.columns = cols; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
 		for b: Button in items: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
@@ -69,6 +69,23 @@ func _menu() -> void:
 	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
 	a.append(_btn("Musiqa: yoq/o'chir", func() -> void: music.emit(true))); sec.call("Grafika va ovoz", 4, a)
 	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 2, a)
+
+## Every key, what it does and when it helps. Shown beside the menu.
+const HELP := [
+	["Haydash", [["W  S", "Gaz  /  tormoz, orqaga yurish"], ["A  D", "Rul"], ["Bo'shliq", "Qo'l tormozi"], ["R", "Yo'lga qaytish: ag'darilsa yoki adashsangiz"]]],
+	["Qiyin joylarda", [["Q", "4L, sekin va kuchli: tik qiyalik, tosh, chuqur loy"], ["G", "2H / 4H: ikki yoki to'rt g'ildirak tortadi"], ["E", "Blokirovka: g'ildirak joyida aylansa"], ["P", "Shina bosimi: qum, qor, loy uchun (to'xtab)"], ["F", "Lebyodka: tiqilib qolsangiz tortib chiqaradi"], ["V", "Loy bosgan oynani yuvish"]]],
+	["Ko'rinish", [["C", "Kamera: orqa, yaqin, kapot, g'ildirak, kino, salon"], ["Sichqon", "Atrofga qarash"], ["L", "Chiroqlar"], ["T", "Bosib turing: vaqt tez o'tadi"], ["H", "Ekrandagi yozuvlarni yashirish"], ["F12", "Suratga olish"], ["F3", "Kadr tezligi"]]],
+	["Xarita", [["M", "Ochish. Bir bosish: yo'l chizadi. Topilgan joyga ikki bosish: ko'chiradi. O'ng tugma: bekor"], ["Esc", "Menyu: mashina, fasl, ob-havo, vaqt"]]]]
+var keys := PanelContainer.new()
+func _help() -> void:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 12)
+	pad.add_child(v); keys.add_child(pad); keys.theme = menu.theme; _at(keys, Control.PRESET_CENTER, Rect2(221, -343, 524, 686)); keys.visible = false; menu.visibility_changed.connect(func() -> void: keys.visible = menu.visible)
+	var cap := StyleBoxFlat.new(); cap.bg_color = Color(1, 1, 1, .13); cap.set_corner_radius_all(5); cap.border_color = Color(1, 1, 1, .30); cap.border_width_bottom = 2; cap.content_margin_left = 6; cap.content_margin_right = 6; cap.content_margin_top = 1; cap.content_margin_bottom = 2
+	for g: Array in HELP:
+		var h := Label.new(); h.text = g[0]; v.add_child(_text(h, 14, Color(1, .8, .5), 600))
+		for k: Array in g[1]:
+			var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); v.add_child(row); var c := Label.new(); row.add_child(_text(c, 14, Color.WHITE, 600)); c.text = k[0]; c.custom_minimum_size.x = 74; c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; c.add_theme_stylebox_override("normal", cap)
+			var d := Label.new(); row.add_child(_text(d, 15, Color(.90, .92, .94))); d.text = k[1]; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func toggle_menu() -> void:
 	menu.visible = not menu.visible; map.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu.visible else Input.MOUSE_MODE_CAPTURED
@@ -126,7 +143,7 @@ func _draw_compass() -> void:
 func toast(t: String, s: String) -> void: toast_l.text = t; sub.text = s; toast_t = 5.0
 
 func _process(dt: float) -> void:
-	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else ("2H" if c.rear_only else "4H"), ("   BLOK" if c.lock else "") + ("   15 PSI" if c.aired else "")]
+	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1) * float(not menu.visible); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else ("2H" if c.rear_only else "4H"), ("   BLOK" if c.lock else "") + ("   15 PSI" if c.aired else "")]
 	info.text = "%s\n%s   ·   balandlik %d m   ·   qiyalik %d°" % [Vehicle.SPECS[c.kind].title, game.weather.label(), int(c.global_position.y), int(rad_to_deg(acos(clampf(c.global_basis.y.y, -1, 1))))]
 	var nv: Navigator = game.nav
 	if nv.goal != Vector2.INF:
