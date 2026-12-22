@@ -39,7 +39,7 @@ func _ready() -> void:
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
 
 func _keys() -> void:
-	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F]}
+	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V]}
 	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
 	for k: String in m:
 		InputMap.add_action(k, .12)
@@ -115,6 +115,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if absf(car.speed) < 3: car.aired = not car.aired; hud.toast("Shina: 15 PSI" if car.aired else "Shina: 35 PSI", "Qum, qor va loyda yaxshi tishlaydi" if car.aired else "Qattiq yo'l uchun")
 		else: hud.toast("Avval to'xtang", "Shina bosimi faqat turganda o'zgaradi")
 	elif e.is_action_pressed("winch"): var w := car.toggle_winch(); sound.once("clunk", .4); hud.toast("Lebyodka" if w != "" else "Lebyodka yechildi", "Tortyapti: %s" % w if w != "" else "")
+	elif e.is_action_pressed("wash"): car.screen.wash()
 	elif e.is_action_pressed("hide"): hud.root.visible = not hud.root.visible
 	elif e.is_action_pressed("fps"): hud.fps.visible = not hud.fps.visible
 	elif e.is_action_pressed("reset"): to_trail()

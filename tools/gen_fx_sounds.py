@@ -1,0 +1,31 @@
+"""Synthesises the wiper stroke, the crack of a breaking trunk and the fall of a tree.
+  python gen_fx_sounds.py ../assets/audio"""
+import sys
+import numpy as np, soundfile
+SR = 44100; g = np.random.default_rng(11); out = sys.argv[1]
+
+
+def band(x, lo, hi): F = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(np.fft.rfft(x) / (1 + (lo / np.maximum(F, 1)) ** 4) / (1 + (F / hi) ** 4), len(x))
+
+
+def nz(sec, lo, hi): x = band(g.normal(size=int(sec * SR)), lo, hi); return x / np.sqrt((x ** 2).mean())
+
+
+def save(n, x, peak): x = x / abs(x).max() * peak; k = 400; x[:k] *= np.linspace(0, 1, k); x[-2000:] *= np.linspace(1, 0, 2000); soundfile.write(f'{out}/{n}.wav', x, SR, subtype='PCM_16')
+
+
+def snaps(sec, times, amp):
+    x = np.zeros(int(sec * SR))
+    for t, a in zip(times, amp):
+        n = int(.09 * SR); q = np.arange(n) / SR; y = nz(.09, 300, 7000)[:n] * np.exp(-q * 85)
+        for f in g.uniform(260, 1900, 5): y += .8 * np.sin(2 * np.pi * f * q + g.uniform(0, 6)) * np.exp(-q * g.uniform(45, 110))
+        i = int(t * SR); m = min(n, len(x) - i); x[i:i + m] += a * y[:m]
+    return x
+
+
+t = np.arange(int(1.1 * SR)) / SR; e = np.sin(np.pi * np.clip(t / .5, 0, 1)) ** 1.5 + .8 * np.sin(np.pi * np.clip((t - .55) / .5, 0, 1)) ** 1.5
+save('wiper', nz(1.1, 250, 1500) * e + .5 * np.sin(2 * np.pi * 62 * t) * np.exp(-((t - .52) / .025) ** 2) * 3, .5)
+ts = np.concatenate([[0, .02, .045], np.sort(g.uniform(.05, 1.1, 26))]); n = np.arange(int(1.6 * SR)) / SR
+save('crack', snaps(1.6, ts, np.concatenate([[3, 2.4, 1.8], g.uniform(.2, 1, 26) * np.exp(-ts[3:] * 1.6)])) + 2.2 * np.sin(2 * np.pi * 75 * n) * np.exp(-n * 14), .85)
+n = np.arange(int(2.2 * SR)) / SR; sw = nz(2.2, 900, 7000) * np.exp(-n * 2.6) * .8
+save('fall', sw + 5 * np.sin(2 * np.pi * 48 * n * (1 - .1 * n)) * np.exp(-n * 8) + nz(2.2, 40, 220) * np.exp(-n * 7) * 1.8 + snaps(2.2, np.sort(g.uniform(.02, .9, 18)), g.uniform(.2, .8, 18)), .85)

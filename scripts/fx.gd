@@ -11,6 +11,9 @@ var rung := [0.0, 0.0, 0.0, 0.0]
 var burst: Array[GPUParticles3D] = []
 var next_burst := 0
 var exhaust: GPUParticles3D
+var leaves: GPUParticles3D
+var chips: GPUParticles3D
+var thud: GPUParticles3D
 var last: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 func _soft(hard := false) -> Texture2D:
@@ -66,9 +69,17 @@ func build() -> void:
 		var sh := _water(_emitter(140, .8, .24, true, Vector2(.7, 1.9), -9.8, 15), sp); sheet.append(sh); var sm := sh.process_material as ParticleProcessMaterial; sm.turbulence_enabled = false; sm.damping_min = .3; sm.damping_max = .9; ((sh.draw_pass_1 as QuadMesh).material as StandardMaterial3D).backlight_enabled = false
 		spray.append(_streaks(_emitter(240, .9, .3, false, Vector2(1, .8), -9.8, 22)))
 	for i in 6: var b := _water(_emitter(170, 1.1, .5, true, Vector2(.7, 3.2), -9.8, 62), sp); b.one_shot = true; b.explosiveness = .9; (b.process_material as ParticleProcessMaterial).direction = Vector3(0, 1, .4); (b.process_material as ParticleProcessMaterial).emission_sphere_radius = .5; burst.append(b)
+	leaves = _emitter(150, 4.0, .10, false, Vector2(1, .9), -1.1, 75); chips = _lumps(_emitter(90, 1.5, .06, false, Vector2(1, .8), -9.8, 60)); thud = _emitter(60, 2.8, .9, true, Vector2(1, 3.4), .1, 85)
+	for p: GPUParticles3D in [leaves, chips, thud]: p.one_shot = true; p.explosiveness = .85
+	var lm := leaves.process_material as ParticleProcessMaterial; lm.damping_min = .8; lm.damping_max = 1.8; lm.emission_sphere_radius = 1.6; lm.angular_velocity_min = -300; lm.angular_velocity_max = 300; (thud.process_material as ParticleProcessMaterial).emission_sphere_radius = 1.8
+	world.felled.connect(func(at: Vector3, k: float, con: bool) -> void: _pop(chips, at + Vector3(0, .6, 0), car.linear_velocity * .5 + Vector3.UP * 2.5, 5.0, Color(.55, .40, .24)); _pop(leaves, at + Vector3(0, 3.5 * k, 0), car.linear_velocity * .15, 3.0, Color(.10, .16, .05) if con else [Color(.25, .36, .08), Color(.20, .32, .07), Color(.55, .28, .05), Color(.22, .16, .10)][weather.season]))
+	world.landed.connect(func(at: Vector3, _k: float) -> void: _pop(thud, Vector3(at.x, world.height(at.x, at.z) + .2, at.z), Vector3.UP, 2.4, Color(.45, .41, .33, .35) if weather.season < 3 else Color(.92, .94, .97, .6)))
+	car.hit.connect(func(k: float, what: String) -> void: if what == "tree" and k > 1.0: _pop(leaves, car.global_position + car.global_basis.z * 2.6 + Vector3(0, 3, 0), Vector3.ZERO, 1.5, Color(.16, .24, .06)))
 	exhaust = _emitter(40, 1.2, .16, true, Vector2(1, 4), .5, 10)
 	car.splash.connect(func(at: Vector3, k: float) -> void:
 		var b := burst[next_burst]; next_burst = (next_burst + 1) % 6; b.global_position = at; var m := b.process_material as ParticleProcessMaterial; m.initial_velocity_min = 1.5 * k + 1; m.initial_velocity_max = 5.5 * k + 2; m.direction = (Vector3.UP + car.linear_velocity * .07); m.color = Color(.85, .90, .93, .8); b.restart())
+
+func _pop(p: GPUParticles3D, at: Vector3, dir: Vector3, v: float, c: Color) -> void: p.global_position = at; var m := p.process_material as ParticleProcessMaterial; m.direction = dir + Vector3.UP * .01; m.initial_velocity_min = v * .3; m.initial_velocity_max = v; m.color = c; p.restart(); p.emitting = true
 
 func _put(p: GPUParticles3D, on: float, at: Vector3, dir: Vector3, v: float, c: Color) -> void:
 	p.emitting = on > .02; p.amount_ratio = clampf(on, .02, 1); p.global_position = at; var m := p.process_material as ParticleProcessMaterial; m.direction = dir; m.initial_velocity_min = v * .35; m.initial_velocity_max = v; m.color = c

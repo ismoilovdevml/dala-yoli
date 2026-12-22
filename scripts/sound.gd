@@ -51,9 +51,15 @@ func build() -> void:
 		if what == "ground": once("scrape", v * .7)
 		else: once("%s%d" % [what, randi_range(1, 3)], v, lerpf(1.12, .92, v)))
 	car.splash.connect(func(_a: Vector3, k: float) -> void: once("splash%d" % randi_range(1, 3), clampf(k * .55, .10, .8), lerpf(1.2, .85, clampf(k, 0, 1))))
+	world.felled.connect(func(_a: Vector3, k: float, _c: bool) -> void: once("crack", clampf(.45 + k * .4, 0, 1), lerpf(1.25, .85, clampf(k, 0, 1))))
+	world.landed.connect(func(at: Vector3, _k: float) -> void: once("fall", clampf(16.0 / maxf(at.distance_to(weather.eye), 16.0), .1, 1) * .8))
 	weather.thunder.connect(func(d: float) -> void: await get_tree().create_timer(d).timeout; once("thunder%d" % randi_range(1, 5), 1.0 - d * .20, 1.0 - d * .06))
 
+var wiping := false
 func _process(dt: float) -> void:
+	var wp: bool = car.screen != null and car.screen.moving and car.screen.phase < 1.0
+	if wp and not wiping: once("wiper", .16 if get_viewport().get_camera_3d() and car.cockpit and car.cockpit.visible else .05, 1.05)
+	wiping = wp
 	hit_t -= dt; clock += dt; var rpm := car.engine * 9.549; var pull := .35 + .65 * car.throttle; var lo := 1.0 - World.ss(1300, 2300, rpm); var hi := World.ss(2700, 4100, rpm); var mid := (1.0 - lo) * (1.0 - hi)
 	_vol("idle", sqrt(1.0 - World.ss(1500, 2900, rpm)) * .34 * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", sqrt(lo) * .20 * pull, rpm / 1200.0); _vol("engine_mid", sqrt(mid) * .36 * pull, rpm / 2400.0); _vol("engine_high", sqrt(hi) * .36 * pull, rpm / 4200.0)
 	var av := absf(car.speed); var g := 0.0; var m := 0.0; var sn := 0.0; var sk := 0.0; var wt := 0.0

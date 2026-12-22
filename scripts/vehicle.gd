@@ -68,6 +68,8 @@ var wheels: Array[Wheel] = []
 var body: Node3D
 var steering_wheel: Node3D
 var cockpit: Cockpit
+var screen: Windscreen
+var gear_parts: RunningGear
 var panes: Array[BaseMaterial3D] = [] # windows that are opaque in the model
 var overlays: Array[ShaderMaterial] = []
 var bands := Vector4.ZERO   # dirt at four heights of the body
@@ -128,6 +130,8 @@ var tail_light: OmniLight3D
 var lights_on := false
 var auto_input := false     # scripted tests drive the car themselves
 var prev_v := Vector3.ZERO
+var prev_w := Vector3.ZERO
+signal felled(at: Vector3, conifer: bool, size: float)
 signal hit(strength: float, what: String) # what: tree, rock or ground
 signal splash(at: Vector3, strength: float)
 var was_wet := false
@@ -144,6 +148,7 @@ func setup(k: String) -> void:
 	body = scene.find_child("Body", true, false); body.position.y += spec.lift; steering_wheel = scene.find_child("Steering_Wheel", true, false); steering_wheel.reparent(body); wheel_at = to_local(steering_wheel.global_position)
 	for c in scene.find_children("Spare_Wheel*", "Node3D", true, false):
 		if c.get_parent() != body: c.reparent(body)
+	var tris := PackedVector3Array(); screen = Windscreen.new(); screen.name = "Windscreen"; var scr: Array = Cockpit.SCREEN[k]
 	overlays.clear(); glass.clear(); panes.clear(); var ds: Shader = load("res://shaders/dirt.gdshader")
 	for n in ["FL", "FR", "RL", "RR"]:
 		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
@@ -156,10 +161,15 @@ func setup(k: String) -> void:
 		for i in mi.mesh.get_surface_count():
 			var mt := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if mt == null: continue
-			var nm: String = mt.resource_name; var q := mt.duplicate() as BaseMaterial3D; mi.set_surface_override_material(i, q)
+			var film: ShaderMaterial = null; var nm: String = mt.resource_name; var q := mt.duplicate() as BaseMaterial3D; mi.set_surface_override_material(i, q)
 			if nm.begins_with("Paint"): q.clearcoat_enabled = true; q.clearcoat = 1.0; q.clearcoat_roughness = .03; q.metallic = .28; q.metallic_specular = .5; q.roughness = .34
 			if not nm in ["Tyre"] and k not in ["rock-crawler", "desert-prerunner"] and on_body: q.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, .55); q.roughness = .03; q.metallic = .2; glass.append(q)
+			if on_body and (nm.begins_with("Glass") or nm == Cockpit.PANES.get(k, "") or (k == "bronco" and nm.begins_with("Lens_Clear"))):
+				var rel: Transform3D = global_transform.affine_inverse() * mi.global_transform; var arr: Array = mi.mesh.surface_get_arrays(i); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				for j in range(0, ids.size(), 3):
+					var p0: Vector3 = rel * vs[ids[j]]; var p1: Vector3 = rel * vs[ids[j + 1]]; var p2: Vector3 = rel * vs[ids[j + 2]]; var nn: Vector3 = (p1 - p0).cross(p2 - p0).normalized(); if absf(nn.z) > .18 and absf(nn.x) < .75 and maxf(p0.z, maxf(p1.z, p2.z)) > float(scr[3]) - .15: tris.append_array([p0, p1, p2])
+				film = screen.material(rel)
 			if nm == Cockpit.PANES.get(k, ""): panes.append(q)
 			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, .14); q.roughness = .02
 			if nm.begins_with("Chrome"): q.metallic = 1.0; q.roughness = .14
@@ -169,6 +179,7 @@ func setup(k: String) -> void:
 			if nm.begins_with("Tyre") or nm.begins_with("Tread") or nm == "Sidewall": q.roughness = .92
 			if on_body and not nm.begins_with("Glass") and mi != steering_wheel and not steering_wheel.is_ancestor_of(mi): q.next_pass = _overlay(ov, nm)
 			elif not on_body: q.next_pass = _overlay(ov, nm)
+			if film: (q.next_pass if q.next_pass else q).next_pass = film
 	var L: float = wheels[0].rest.z - wheels[2].rest.z; var crawler := k == "rock-crawler"
 	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
 		var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = b[0]; x.margin = .04; c.shape = x; c.position = b[1]; add_child(c)
@@ -180,6 +191,8 @@ func setup(k: String) -> void:
 				if side == 0: _glow(Vector3(at.x * sd, at.y, at.z), "head" if at.y > .8 else "fog")
 				else: _glow(Vector3(at.x * sd, at.y, at.z), "tail"); _glow(Vector3((at.x - .02) * sd, at.y - .10, at.z), "back")
 	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[k][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
+	body.add_child(screen); screen.transform = global_transform.affine_inverse() * body.global_transform; screen.transform = screen.transform.affine_inverse(); screen.build(self, tris)
+	gear_parts = RunningGear.new(); add_child(gear_parts); gear_parts.build(self)
 	set_lights(lights_on); _lamps()
 
 func _overlay(like: ShaderMaterial, nm: String) -> ShaderMaterial:
@@ -238,7 +251,17 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if world == null or wheels.is_empty(): return
 	var dt := st.step; var T := st.transform; var up := T.basis.y; var fwd := T.basis.z; var space := st.get_space_state(); var com := T * center_of_mass
 	speed = st.linear_velocity.dot(fwd); var av := absf(speed); var m: float = spec.mass; var share := m * .25
-	var a := (st.linear_velocity - prev_v) / dt; prev_v = st.linear_velocity; g_force = g_force.lerp(T.basis.inverse() * a / 9.81, .12)
+	var v0 := prev_v; var w0 := prev_w
+	# a trunk gives way if the car brings enough energy; then only that energy is lost, not all the speed
+	for i in st.get_contact_count():
+		var tc := st.get_contact_collider_object(i) as CollisionObject3D; if tc == null or v0.length() < 2.0: continue
+		var tw := tc.shape_owner_get_owner(tc.shape_find_owner(st.get_contact_collider_shape(i))) as CollisionShape3D; if tw == null or not tw.has_meta("tree"): continue
+		if not tw.has_meta("cut"):
+			var to := tw.global_position - T.origin; to.y = 0; var into := maxf(v0.dot(to.normalized()), 0.0); var need := 130000.0 * pow(float(tw.get_meta("scale")), 2.5); var have: float = .5 * spec.mass * into * into
+			if have < need: continue
+			tw.set_meta("cut", true); v0 *= sqrt(1.0 - need / have * .8); world.fell.call_deferred(tw, v0, self)
+		st.linear_velocity = Vector3(v0.x, st.linear_velocity.y, v0.z); st.angular_velocity = w0; break
+	var a := (st.linear_velocity - v0) / dt; prev_v = st.linear_velocity; prev_w = st.angular_velocity; g_force = g_force.lerp(T.basis.inverse() * a / 9.81, .12)
 	# steering: slower and shallower with speed; let go of and the wheels run straight by themselves (caster)
 	var lim := lerpf(.62, .15, clampf(av / 34.0, 0, 1) ** .85); var goal := steer_in * lim; var back := absf(goal) < absf(steer) or goal * steer < 0
 	steer = move_toward(steer, goal, dt * lerpf(2.2, .85, clampf(av / 25.0, 0, 1)) * ((1.25 + clampf(av / 6.0, 0, 1) * .6) if back else 1.0) * (.85 if aired and av < 4 else 1.0))
@@ -247,7 +270,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	kick_v += (align * lerpf(1.0, .25, clampf(av / 28.0, 0, 1)) * 160.0 - kick * 420.0 - kick_v * 20.0) * dt; kick = clampf(kick + kick_v * dt, -.15, .15); var ang := steer + kick
 	var base: float = wheels[0].rest.z - wheels[2].rest.z
 	for w in wheels: w.turn = atan(base * tan(ang) / (base - tan(ang) * w.rest.x)) if w.front else 0.0 # Ackermann: the inner wheel turns tighter
-	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP); q.exclude = [get_rid()]; q.hit_from_inside = false
+	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP); q.exclude = [get_rid()]; q.collision_mask = 3; q.hit_from_inside = false
 	var bump: float = spec.bump; var droop: float = spec.droop; shake = 0.0; submerged = 0.0
 	# the water around the car: a tilted plane that follows the waves, and its current
 	var sea: Array = world.water_plane(T.origin); flow_v = sea[1]

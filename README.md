@@ -43,6 +43,8 @@ All pictures are taken in the game.
   2H / 4H / 4L, a differential lock, tyre pressure and a winch
 - Wheels press real ruts into soft ground and throw mud, sand, snow and water; the car gets dirty from the
   sills up and rivers wash it clean; currents and surf push it
+- Mud and rain land on the windscreen and the wipers clear the arcs they sweep; springs, dampers and axles
+  visibly follow the wheels; trees break if they are hit hard enough for their thickness
 - A navigator: minimap, route along the trails and turn hints
 - Four seasons, any time of day, and seven kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale, tornado
 - Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds
@@ -92,6 +94,7 @@ To open the project in the editor: `godot -e --path .`
 | Two or four driven wheels (2H / 4H) | G | |
 | Tyre pressure, 35 or 15 psi (when stopped) | P | |
 | Winch to a tree, rock or ground anchor | F | |
+| Wash the windscreen (wipers start by themselves in rain) | V | |
 | Headlights | L | D-pad up |
 | Back to the nearest trail | R | X |
 | Move time forward (it stands still otherwise; the menu can let it run) | T (hold) | |
@@ -103,7 +106,7 @@ Progress is saved to `user://save.json`.
 
 ## Layout
 
-- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `cockpit`, `navigator`, `world` (terrain,
+- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `cockpit`, `windscreen`, `running_gear`, `navigator`, `world` (terrain,
   streaming, collision, tyre tracks), `weather`, `fx`, `sound`, `wildlife`, `hud`
 - `shaders/` - terrain, sea, rivers, sky with ray-marched clouds, grass, foliage, rock, ice, tornado
 - `tools/` - generators for the files in `assets/`. The world and the vehicles can be built on a Linux server:
@@ -143,7 +146,7 @@ The code is under the [MIT licence](LICENSE). **Assets keep their own licences:*
 | [Defender 110 classic](https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f) | meeww, Sketchfab | CC BY 4.0 |
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) models were changed: rescaled, repainted and fitted
-with wheels and gear. Terrain, plants, engine sound and music were generated for this project.
+with wheels and gear. Terrain, plants, engine, wiper and tree-fall sounds and music were generated for this project.
 
 This is a non-commercial fan project. It is not affiliated with or endorsed by Toyota, Ford, Jeep, Land Rover
 or any other manufacturer; names and designs belong to their owners. The licence labels of the models are their

@@ -17,6 +17,7 @@ func _run() -> void:
 	l = c.rear_only; await _tap(KEY_G); _ok("G 2H / 4H", c.rear_only != l); await _tap(KEY_G)
 	l = c.aired; await _tap(KEY_P); _ok("P tyre pressure", c.aired != l); await _tap(KEY_P)
 	await _tap(KEY_F); _ok("F winch on", c.winch); await _tap(KEY_F); _ok("F winch off", not c.winch)
+	await _tap(KEY_V); _ok("V washes the windscreen", c.screen.moving)
 	g.mode = 4; await _tap(KEY_C); _ok("C reaches the cabin", g.mode == 5 and c.cockpit != null and c.cockpit.visible); c.setup("hilux"); c.clear_glass(true); await get_tree().process_frame; _ok("cabin survives a change of car", c.cockpit.visible); await _tap(KEY_C); _ok("cabin hidden outside", not c.cockpit.visible)
 	l = g.hud.root.visible; await _tap(KEY_H); _ok("H hides the HUD", g.hud.root.visible != l); await _tap(KEY_H)
 	l = g.hud.fps.visible; await _tap(KEY_F3); _ok("F3 fps", g.hud.fps.visible != l)

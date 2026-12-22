@@ -267,6 +267,7 @@ func _plants() -> void:
 	var lg: Array[Mesh] = []
 	for n in ["log", "stump"]:
 		var m: Mesh = fl[n + "0"].duplicate(); m.surface_set_material(0, _rock(P + n, .8)); lg.append(m)
+	stump = lg[1]; stump_mat = lg[1].surface_get_material(0)
 	_layer("logs", "logs:0", lg, 0, 180)
 	var rk := meshes_of("res://assets/rocks/rocks.glb"); var rm: Array[Mesh] = []
 	for n in ["mossa0", "mossa1", "mossa3", "mossa4", "mossb4", "mossb6", "boulder0", "nama0"]:
@@ -280,7 +281,7 @@ func _plants() -> void:
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + "billboards.png"), near = 193.0}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
 	for c in idx.size() - 1:
 		if idx[c + 1] > idx[c]:
-			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26
+			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); boards.append(o); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26
 
 func _rock(base: String, moss: float, tint := Vector3.ONE) -> ShaderMaterial:
 	return mat("rock", {tex = load(base + ".jpg"), nrm = load(base + "_n.jpg"), arm = load(base + "_arm.jpg"), moss = moss, tint = tint})
@@ -429,9 +430,62 @@ func collide(at: Vector3) -> void:
 							if i >= l.idx[key * 2 + 1]: continue
 							var cap := CapsuleShape3D.new(); cap.radius = .14 * s; cap.height = 3.0 * s; e.shape = cap; e.transform = Transform3D(t.basis.orthonormalized() * Basis(Vector3(0, 0, 1), PI / 2), t.origin + Vector3(0, .14 * s, 0))
 						else:
-							var cy := CylinderShape3D.new(); cy.radius = .21 * s; cy.height = 6.0; e.shape = cy; e.position = t.origin + Vector3(0, 3, 0)
+							var cy := CylinderShape3D.new(); cy.radius = maxf(.21 * s, .02); cy.height = 6.0; if s < .05: continue
+							e.shape = cy; e.position = t.origin + Vector3(0, 3, 0); e.set_meta("tree", [l.name.get_slice(":", 0), key, i]); e.set_meta("scale", s)
 						b.add_child(e)
 			add_child(b); solid[key] = b
+
+var boards: Array[MultiMeshInstance3D] = [] # far pictures of the trees
+var fallen: Array[RigidBody3D] = []
+signal felled(at: Vector3, size: float, conifer: bool)
+signal landed(at: Vector3, size: float)
+
+## Breaks the tree behind a trunk shape: the standing one disappears from every level of detail and a loose one falls over.
+func fell(shape: CollisionShape3D, v: Vector3, car: Vehicle) -> void:
+	if not is_instance_valid(shape): return
+	var id: Array = shape.get_meta("tree"); var s: float = shape.get_meta("scale"); var key: int = id[1]; var i: int = id[2]; var at := Transform3D(); var kind := 0; var ms: Array[Mesh] = []; shape.disabled = true
+	for l in layers:
+		if l.name.get_slice(":", 0) != id[0]: continue
+		kind = 0
+		while i >= l.idx[key * l.kinds + kind + 1]: kind += 1
+		var k := i * 12
+		if l.buf[k] != 0.0 or l.buf[k + 8] != 0.0: at = Transform3D(Vector3(l.buf[k], l.buf[k + 4], l.buf[k + 8]), Vector3(l.buf[k + 1], l.buf[k + 5], l.buf[k + 9]), Vector3(l.buf[k + 2], l.buf[k + 6], l.buf[k + 10]), Vector3(l.buf[k + 3], l.buf[k + 7], l.buf[k + 11]))
+		ms.append(l.meshes[kind]) # the levels of detail share one buffer, so only the first pass still finds the size
+		for j in [0, 1, 2, 4, 5, 6, 8, 9, 10]: l.buf[k + j] = 0.0
+		if l.live.has(key):
+			var nth := 0
+			for j in kind: if l.idx[key * l.kinds + j + 1] > l.idx[key * l.kinds + j]: nth += 1
+			(l.live[key][nth] as MultiMeshInstance3D).multimesh.set_instance_transform(i - l.idx[key * l.kinds + kind], Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), at.origin))
+	for o in boards:
+		if not o.get_aabb().grow(4).has_point(at.origin): continue
+		for j in o.multimesh.instance_count:
+			var b := o.multimesh.get_instance_transform(j); if Vector2(b.origin.x - at.origin.x, b.origin.z - at.origin.z).length() < .3: o.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), b.origin))
+	var tall: float = ms[0].get_aabb().end.y * s; var rb := RigidBody3D.new(); rb.mass = 130.0 * s * s; rb.collision_layer = 4; rb.collision_mask = 1; rb.angular_damp = .35; rb.linear_damp = .25; rb.continuous_cd = true
+	var pm := PhysicsMaterial.new(); pm.friction = .9; pm.bounce = .02; rb.physics_material_override = pm
+	for m in ms: var o := MeshInstance3D.new(); o.mesh = m; o.transform = Transform3D(at.basis, Vector3(0, -.35 * s, 0)); o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.extra_cull_margin = 3; rb.add_child(o)
+	for p: Array in [[.15 * s, tall * .62, tall * .33], [.55 * s, tall * .40, tall * .70]]: var c := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = p[0]; cap.height = p[1]; c.shape = cap; c.position.y = p[2]; rb.add_child(c)
+	add_child(rb); rb.global_position = at.origin + Vector3(0, .35 * s, 0); rb.add_collision_exception_with(car); rb.set_meta("near", car); fallen.append(rb)
+	# it goes over ahead and to the side the car did not hit, so the way stays free
+	var f := Vector3(v.x, 0, v.z).normalized(); var side := signf((at.origin - car.global_position).cross(f).y); if side == 0: side = 1.0
+	f = f.rotated(Vector3.UP, -side * .75); rb.angular_velocity = Vector3.UP.cross(f) * (.55 + minf(v.length() * .035, .6)); rb.linear_velocity = f * minf(v.length() * .12, 1.6)
+	var st := _still(stump, stump_mat, at.origin - Vector3(0, .05, 0), true); st.scale = Vector3(.42, .9, .42) * s; st.visibility_range_end = 160; stumps.append(st)
+	if fallen.size() > 10: fallen.pop_front().queue_free()
+	if stumps.size() > 60: stumps.pop_front().queue_free()
+	if car.winch and car.anchor.distance_to(at.origin) < 2.0: car.winch = false
+	felled.emit(at.origin, s, id[0] != "palms" and kind < 3)
+
+var stump: Mesh
+var stump_mat: Material
+var stumps: Array[MeshInstance3D] = []
+func _physics_process(_dt: float) -> void:
+	for rb in fallen:
+		if rb.has_meta("down"):
+			if rb.has_meta("near"): # solid for the car once it is clear of the trunk
+				var c: Vehicle = rb.get_meta("near"); var a := rb.global_position; var b := a + rb.global_basis.y * 12.0
+				if Geometry3D.get_closest_point_to_segment(c.global_position, a, b).distance_to(c.global_position) > 3.6: rb.remove_collision_exception_with(c); rb.remove_meta("near"); rb.collision_layer = 2
+			continue
+		var tilt := rb.global_basis.y.y
+		if tilt < .28 or rb.sleeping: rb.set_meta("down", true); landed.emit(rb.global_position + rb.global_basis.y * 5.0, 1.0)
 
 func _scaled(s: ConvexPolygonShape3D, k: float) -> ConvexPolygonShape3D:
 	var c := ConvexPolygonShape3D.new(); var p := s.points

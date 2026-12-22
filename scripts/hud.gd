@@ -47,7 +47,7 @@ func build() -> void:
 	_at(_text(toast_l, 44, Color.WHITE, 600), Control.PRESET_CENTER_TOP, Rect2(-600, 150, 1200, 60)); toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(sub, 24, Color(1, .88, .68)), Control.PRESET_CENTER_TOP, Rect2(-600, 208, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
-	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    M — xarita    Esc — menyu"
+	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    V — oyna yuvish    M — xarita    Esc — menyu"
 	_map(); _menu()
 
 func _btn(t: String, f: Callable) -> Button:
