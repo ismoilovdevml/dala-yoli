@@ -36,7 +36,7 @@ func _ready() -> void:
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not OS.has_feature("web"): add_child(probe) # redrawing it stalls a browser frame
-	_resume(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
+	_wall(); _resume(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
 	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
 
@@ -148,6 +148,20 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reset"): to_trail()
 	elif e.is_action_pressed("photo"): var p := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/DalaYoli-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(p); hud.toast("Surat saqlandi", p)
 
+## The map ends at 2048 m: the car is slowed down before it, held by a wall, and told why.
+var at_border := false
+func _border(p: Vector3) -> void:
+	var out := maxf(absf(p.x), absf(p.z)) - 1985.0
+	if out < 0: at_border = at_border and out > -40.0; return
+	var n := Vector3(signf(p.x), 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z)); var v := car.linear_velocity.dot(n)
+	if v > 1.0: car.apply_central_force(-n * (v - 1.0) * car.mass * clampf(out / 20.0, 0, 1) * 1.6)
+	if out > 20.0 and not at_border: at_border = true; hud.toast("Xarita chegarasi", "Bu yog'i faqat manzara. M — xarita, R — yo'lga qaytish")
+
+func _wall() -> void:
+	var b := StaticBody3D.new(); b.collision_layer = 128; b.collision_mask = 0; car.collision_mask |= 128; add_child(b)
+	for i in 4:
+		var s := BoxShape3D.new(); s.size = Vector3(4200, 3000, 20) if i < 2 else Vector3(20, 3000, 4200); var c := CollisionShape3D.new(); c.shape = s; var d := 2046.0 * (1 if i % 2 else -1); c.position = Vector3(0, 0, d) if i < 2 else Vector3(d, 0, 0); b.add_child(c)
+
 func _physics_process(dt: float) -> void:
 	world.collide(car.global_position, 1 if OS.has_feature("web") else 1000); world.tracks_update(car.global_position)
 	if not car.auto_input:
@@ -159,7 +173,8 @@ func _physics_process(dt: float) -> void:
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
 	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq — mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
-	if maxf(absf(p.x), absf(p.z)) > 2036 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
+	_border(p)
+	if maxf(absf(p.x), absf(p.z)) > 2047 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
 	var here := Vector2(p.x, p.z); nav.update(here, dt)
 	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "")); nav.clear(); _next()
 	if Engine.get_physics_frames() % 30 == 0:

@@ -5,7 +5,11 @@ uniform sampler2D far_tex : filter_linear, repeat_disable;
 uniform sampler2D ice_tex : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wp;
-float fh(vec2 p) { return textureLod(far_tex, (p + 8196.0) / 16384.0, 0.0).r; }
+// the distant land leaves the edge of the map at the height of the map itself, so that no gap opens between them
+float fh(vec2 p) {
+	vec2 c = clamp(p, vec2(-2048.0), vec2(2047.0)); float f = textureLod(far_tex, (p + 8196.0) / 16384.0, 0.0).r, k = smoothstep(80.0, 0.0, length(p - c));
+	return k > 0.0 ? f + (textureLod(height_tex, (c + 2048.5) / 4096.0, 0.0).r - textureLod(far_tex, (c + 8196.0) / 16384.0, 0.0).r) * k : f;
+}
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wp.y = fh(wp.xz); VERTEX.y = wp.y; }
 void fragment() {
 	vec2 p = wp.xz;

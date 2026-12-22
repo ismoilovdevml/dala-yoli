@@ -450,7 +450,7 @@ func collide(at: Vector3, limit := 1000) -> void:
 			if solid.has(key) or _cdist(at, key) > 40.0: continue
 			var b := StaticBody3D.new(); var o := Vector3(x * CHUNK - HALF + 32, 0, z * CHUNK - HALF + 32); b.position = o; var hm := HeightMapShape3D.new(); hm.map_width = 65; hm.map_depth = 65; var d := PackedFloat32Array()
 			for j in 65:
-				var row := mini(z * 64 + j, N - 1) * N + x * 64; d.append_array(heights.slice(row, row + 65))
+				var row := mini(z * 64 + j, N - 1) * N + x * 64; d.append_array(heights.slice(row, row + (65 if x < NC - 1 else 64))); if x == NC - 1: d.append(d[-1]) # the last column has no neighbour
 			hm.map_data = d; var c := CollisionShape3D.new(); c.shape = hm; b.add_child(c)
 			for l in layers:
 				if l.name in ["trees:0", "lone:0", "palms:0", "rocks:0", "logs:0"]:
