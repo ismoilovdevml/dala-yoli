@@ -11,6 +11,11 @@ var left := 0.0              # metres still to drive
 var turn := 0                # next bend: -1 left, 1 right, 0 none near
 var turn_in := 0.0
 var clock := 0.0
+var tour: Array = []         # every place in driving order, one journey from the first to the last
+var seen := {}               # places reached on this journey
+var driven := {}             # trail points already driven: a route takes other ways where it can
+var legs: Array[PackedVector2Array] = [] # the rest of the journey, for the map
+const AGAIN := 2.5           # how much longer a trail may be before driving the same one again is better
 
 func build() -> void:
 	var cells := {}; var id := 0; const C := 12.0
@@ -31,11 +36,65 @@ func plan(from: Vector2) -> void:
 	route = graph.get_point_path(graph.get_closest_point(from), graph.get_closest_point(goal), true)
 	if route.is_empty() or route[-1].distance_to(goal) > 6.0: route.append(goal)
 
+func _way(a: Vector2, b: Vector2) -> PackedInt64Array: return graph.get_id_path(graph.get_closest_point(a), graph.get_closest_point(b), true)
+
+func _length(ids: PackedInt64Array) -> float:
+	var l := 0.0
+	for i in ids.size() - 1: l += graph.get_point_position(ids[i]).distance_to(graph.get_point_position(ids[i + 1]))
+	return l
+
+## Orders the places into one journey that starts at the given point: nearest first, then improved until no swap makes it shorter.
+func make_tour(from: Vector2, places: Array) -> void:
+	seen.clear(); legs.clear(); var n := places.size() + 1; var P: Array[Vector2] = [from]; var D: Array[PackedFloat32Array] = []
+	for k: String in places: P.append(Vector2(world.info.poi[k][0], world.info.poi[k][2]))
+	for id: int in driven: graph.set_point_weight_scale(id, 1.0) # plain road lengths
+	for i in n: var r := PackedFloat32Array(); r.resize(n); D.append(r)
+	for i in n: for j in range(i + 1, n): D[i][j] = _length(_way(P[i], P[j])); D[j][i] = D[i][j]
+	for id: int in driven: graph.set_point_weight_scale(id, AGAIN)
+	var o: Array[int] = [0]
+	while o.size() < n:
+		var b := -1
+		for j in n: if not o.has(j) and (b < 0 or D[o[-1]][j] < D[o[-1]][b]): b = j
+		o.append(b)
+	var better := true
+	while better:
+		better = false
+		for i in range(1, n - 1): # turn a stretch round
+			for j in range(i + 1, n):
+				var gain := D[o[i - 1]][o[i]] - D[o[i - 1]][o[j]] + (D[o[j]][o[j + 1]] - D[o[i]][o[j + 1]] if j + 1 < n else 0.0)
+				if gain > .5: var mid := o.slice(i, j + 1); mid.reverse(); o = o.slice(0, i) + mid + o.slice(j + 1); better = true
+		for i in range(1, n): # move one place elsewhere
+			var k := o[i]; var cut := D[o[i - 1]][k] + (D[k][o[i + 1]] - D[o[i - 1]][o[i + 1]] if i + 1 < n else 0.0); var q := o.duplicate(); q.remove_at(i)
+			for j in range(1, n):
+				var add := D[q[j - 1]][k] + (D[k][q[j]] - D[q[j - 1]][q[j]] if j < n - 1 else 0.0)
+				if cut - add > .5: q.insert(j, k); o = q; better = true; break
+	tour = o.slice(1).map(func(i: int) -> String: return places[i - 1])
+
+func next_stop() -> String:
+	for k: String in tour: if not seen.has(k): return k
+	return ""
+
+## The rest of the journey as lines for the map, each leg avoiding what the earlier ones used.
+func plan_tour(from: Vector2) -> void:
+	legs.clear(); var used := {}
+	for k: String in tour:
+		if seen.has(k): continue
+		var to := Vector2(world.info.poi[k][0], world.info.poi[k][2]); var ids := _way(from, to); var l := PackedVector2Array()
+		for id in ids:
+			l.append(graph.get_point_position(id))
+			if not driven.has(id): used[id] = true; graph.set_point_weight_scale(id, AGAIN)
+		legs.append(l); from = to
+	for id: int in used: graph.set_point_weight_scale(id, 1.0)
+
+func mark(id: int) -> void: driven[id] = true; graph.set_point_weight_scale(id, AGAIN)
+
 ## Follows the car; plans again when it has left the route.
 func update(p: Vector2, dt: float) -> void:
 	clock -= dt
-	if goal == Vector2.INF or clock > 0: return
-	clock = .2; var b := 1e9; var n := at
+	if clock > 0: return
+	clock = .2; var on := graph.get_closest_point(p); if not driven.has(on) and graph.get_point_position(on).distance_to(p) < 9.0: mark(on)
+	if goal == Vector2.INF: return
+	var b := 1e9; var n := at
 	for i in range(maxi(at - 4, 0), mini(at + 60, route.size())): var d := route[i].distance_to(p); if d < b: b = d; n = i
 	if b > 45.0 and route.size() > 1 and route[0].distance_to(p) > 45.0: plan(p); return
 	at = mini(n + 1, route.size() - 1) if b < 25.0 else n

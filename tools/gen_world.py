@@ -197,6 +197,39 @@ def coastline(h, sigma):
 
 
 # ---------------------------------------------------------------- lines (river, trails)
+RIM = (80, 1.5)  # share of the rim that must be buried, and how far the rest may stick out
+def shell_rims(path):
+    """The cliff scans are open shells that only have a front. Returns (rim points, sample of all points) of each mesh."""
+    d = open(path, 'rb').read(); n = int.from_bytes(d[12:16], 'little'); J = json.loads(d[20:20 + n]); B = d[28 + n:]; res = []
+    def acc(i):
+        a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; t = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']]; c = {'SCALAR': 1, 'VEC3': 3}[a['type']]
+        return np.frombuffer(B, t, a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c)
+    for m in J['meshes']:
+        q = m['primitives'][0]; u, inv = np.unique(acc(q['attributes']['POSITION']).round(3), axis=0, return_inverse=True); f = inv.reshape(-1)[acc(q['indices']).astype(int)].reshape(-1, 3)
+        e = np.sort(np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], 1); e, c = np.unique(e[e[:, 0] != e[:, 1]], axis=0, return_counts=True); res.append((u[np.unique(e[c == 1])], u[::9]))
+    return res
+
+
+def seat_cliffs(out, h, x, z, g, sample):
+    """Lays each shell against the slope, front downhill, and sinks it until its rim is under the ground, so its open back is not seen."""
+    rims = shell_rims(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/rocks/cliffs.glb')); hs = nd.gaussian_filter(h, 5); rows = []; key = []
+    e = 3.0; gx = (sample(hs, x + e, z) - sample(hs, x - e, z)) / (2 * e); gz = (sample(hs, x, z + e) - sample(hs, x, z - e)) / (2 * e)
+    for k in range(len(x)):
+        kind = int(g.integers(0, 2)); s = float(g.uniform(.7, 1.9)); rim, body = rims[kind]
+        nz = np.array([-gx[k], 1.0, -gz[k]]); nz /= np.linalg.norm(nz); up = np.array([0.0, 1.0, 0.0]) - nz * nz[1]; up /= np.linalg.norm(up); M = np.stack([np.cross(up, nz), up, nz], 1) * s
+        mid = np.array([body[:, 0].mean(), body[:, 1].max() / 2, 0.0]); o = np.array([x[k], float(sample(h, x[k:k + 1], z[k:k + 1])[0]), z[k]]) - M @ mid
+        over = lambda P, o: (P @ M.T + o)[:, 1] - sample(h, (P @ M.T + o)[:, 0], (P @ M.T + o)[:, 2])
+        for _ in range(24):
+            r = over(rim, o)
+            if np.percentile(r, RIM[0]) < 0 and r.max() < RIM[1]: break
+            o = o - nz * .18 * s
+        else: continue
+        if np.mean(over(body, o) > .3) < .2: continue             # nothing left to see
+        rows.append(np.concatenate([np.c_[M, o]]).ravel()); key.append((int(np.clip((o[2] + HALF) // 64, 0, N // 64 - 1)) * (N // 64) + int(np.clip((o[0] + HALF) // 64, 0, N // 64 - 1))) * 2 + kind)
+    key = np.array(key); q = np.argsort(key, kind='stable'); np.array(rows)[q].astype('<f4').tofile(f'{out}/cliffs.bin')
+    np.r_[0, np.cumsum(np.bincount(key, minlength=(N // 64) ** 2 * 2))].astype('<i4').tofile(f'{out}/cliffs.idx'); log('cliffs seated', len(rows), 'of', len(x))
+
+
 def spline(pts, step=1.0, smooth=0.0):
     p = np.asarray(pts, float)
     keep = np.r_[True, np.hypot(*np.diff(p[:, :2], axis=0).T) > 1e-3]
@@ -647,7 +680,7 @@ def main(out, preview):
     save('rocks', x, y - .12 * s, z, s, g.uniform(0, 6.283, len(x)), g.integers(0, 8, len(x)), .28)
     cl = (1 - ash) * ss(.75, 1.1, nd.gaussian_filter(slope, 4)) * ss(14, 22, tdist)
     x, z, y, g = place(30, cl * .5, 6); i, j = (z + HALF).astype(int), (x + HALF).astype(int)
-    save('cliffs', x, y - 1.5, z, g.uniform(.7, 1.9, len(x)), np.arctan2(gz[i, j], gx[i, j]) , g.integers(0, 2, len(x)))
+    seat_cliffs(out, h, x, z, g, sample)
     x, z, y, g = place(26, forest * .35 * ss(6, 9, tdist), 7); save('logs', x, y + .1, z, g.uniform(.8, 1.7, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 2, len(x)))
 
     # ---- basalt columns: hexagonal prisms along the escarpment, by the sea and as sea stacks

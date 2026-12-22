@@ -36,7 +36,7 @@ func _ready() -> void:
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not OS.has_feature("web"): add_child(probe) # redrawing it stalls a browser frame
-	_next(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
+	_resume(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
 	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
 
@@ -71,6 +71,7 @@ func _load() -> void:
 	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
 		car.setup(d.car); for k: String in d.found: found[k] = true
 		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+		saved = d
 	else: car.setup("lc300"); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 
 ## Puts the car back on the nearest trail, facing along it.
@@ -85,17 +86,34 @@ func to_trail() -> void:
 
 func save() -> void:
 	if OS.has_environment("OFFROAD_TEST"): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
 
+var saved := {}
+func _resume() -> void: # the journey goes on where it stopped; a save from before journeys gets one through the places still missing
+	if int(saved.get("points", 0)) == nav.graph.get_point_count(): for id: float in saved.driven: nav.mark(int(id))
+	var all := Hud.NAMES.keys(); var t: Array = saved.get("tour", [])
+	if t.size() > 0 and t.all(func(k: String) -> bool: return Hud.NAMES.has(k)):
+		nav.tour = t; for k: String in saved.seen: nav.seen[k] = true
+		for k: String in all: if not t.has(k): nav.tour.append(k)
+		_next()
+	else:
+		var left := all.filter(func(k: String) -> bool: return not found.has(k)); new_tour(left if left.size() > 0 else all)
+		if left.size() > 0 and left.size() < all.size(): var done := all.filter(func(k: String) -> bool: return found.has(k)); nav.tour = done + nav.tour; for k: String in done: nav.seen[k] = true
+
+func _here() -> Vector2: return Vector2(car.global_position.x, car.global_position.z)
+
+## Leads to the next stop of the journey, unless the player picked something on the map.
 func _next() -> void:
-	target = ""; var b := 1e9
-	for k: String in Hud.NAMES: if not found.has(k): var d := world.poi(k).distance_to(car.global_position); if d < b: b = d; target = k
-	if not nav.chosen: # lead the way to the nearest new place unless the player picked something
+	target = nav.next_stop()
+	if not nav.chosen:
 		if target == "": nav.clear()
-		elif nav.place != target: guide(target, false)
+		elif nav.place != target: guide(target, false); nav.plan_tour(_here())
+
+## Plans one journey through every place, from here to the last one, each visited once.
+func new_tour(places: Array = Hud.NAMES.keys()) -> void: nav.make_tour(_here(), places); nav.clear(); _next()
 
 func guide(k: String, by_player := true) -> void: var p: Array = world.info.poi[k]; nav.set_goal(Vector2(p[0], p[2]), k, by_player, Vector2(car.global_position.x, car.global_position.z))
 
@@ -135,10 +153,14 @@ func _physics_process(dt: float) -> void:
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
 	if maxf(absf(p.x), absf(p.z)) > 2036 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
 	var here := Vector2(p.x, p.z); nav.update(here, dt)
-	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "") if nav.place == "" or found.has(nav.place) else ""); nav.clear(); _next()
-	if target != "" and Engine.get_physics_frames() % 30 == 0:
+	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "")); nav.clear(); _next()
+	if Engine.get_physics_frames() % 30 == 0:
 		for k: String in Hud.NAMES:
-			if not found.has(k) and Vector2(world.info.poi[k][0] - p.x, world.info.poi[k][2] - p.z).length() < 24: found[k] = true; hud.toast(Hud.NAMES[k], "Yangi joy topildi — %d / %d" % [found.size(), Hud.NAMES.size()]); sound.once("discover", .5, 1.0); save()
+			if Vector2(world.info.poi[k][0] - p.x, world.info.poi[k][2] - p.z).length() > 24: continue
+			var first := not found.has(k); var stop := not nav.seen.has(k); found[k] = true; nav.seen[k] = true
+			if not first and not stop: continue
+			var end := nav.next_stop() == ""
+			hud.toast(Hud.NAMES[k], "Sayohat yakunlandi: hamma joyni ko'rdingiz!" if end else "%s — %d / %d" % ["Yangi joy topildi" if first else "Manzilga yetdingiz", nav.seen.size(), nav.tour.size()]); sound.once("discover", .5, 1.0); save()
 		_next()
 
 func _process(dt: float) -> void:
