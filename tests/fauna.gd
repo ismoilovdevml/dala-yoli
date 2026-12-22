@@ -30,15 +30,17 @@ func _run() -> void:
 		print("KM %s bad %d fastest %.1f m/s fox came to %.1f m whale top %.1f m toasts %s states %s" % [q[0], bad, worst, near, top, toasts, log])
 	print("KM done"); get_tree().quit()
 
+func _eye(w: World, p: Vector3, up: float) -> Vector3: return Vector3(p.x, w.height(p.x, p.z) + up, p.z)
+
 func _portraits(c: Vehicle, w: World, f: Fauna) -> void:
 	g.hud.root.visible = false; g.go("westmeadow"); for i in 30: await tick()
 	f.set_process(false); var base := c.global_position; var spot := Vector3.INF
-	for i in 200: var p := base + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)); p.y = w.height(p.x, p.z); if f.ok(p) and w.surface(p.x, p.z).b < .1 and p.distance_to(base) > 14: spot = p; break
-	for q: Array in [[f.bears[0], "eat"], [f.bears[0], "look"], [f.bears[0], "walk"], [f.bears[0], "up"], [f.fox, "sit"], [f.fox, "look"], [f.fox, "run"]]:
+	for i in 200: var p := base + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)); p.y = w.height(p.x, p.z); if f.ok(p) and w.normal(p.x, p.z).y > .97 and w.surface(p.x, p.z).b < .1 and p.distance_to(base) > 14: spot = p; break
+	for q: Array in [[f.bears[0], "eat"], [f.bears[0], "look"], [f.bears[0], "up"], [f.fox, "sit"], [f.fox, "look"], [f.fox, "run"]]:
 		var b: Fauna.Beast = q[0]; for o: Fauna.Beast in [f.bears[0], f.fox]: o.node.visible = false
 		f._show(b, spot, q[1]); b.yaw = .6; b.goal = .6; b.want = {walk = .94, run = 7.8}.get(q[1], 0.0); b.speed = b.want; g.fixed = true; var k := 1.0 if b.kind == "bear" else .42
 		for i in 40: f._walk(b, .0 if i > 20 else .001, {walk = .84, run = 5.51}); g.cam.global_position = b.pos + Vector3(3.6, 1.3, 3.2) * k; await tick()
-		await snap("%s_%s" % [b.kind, q[1]], b.pos + Vector3(4.2, 1.5, 3.6) * k, b.pos + Vector3(0, .85 * k, 0))
+		await snap("%s_%s" % [b.kind, q[1]], _eye(w, b.pos + Vector3(4.2, 0, 3.6) * k, 1.1 * k), b.pos + Vector3(0, .85 * k, 0))
 		b.node.visible = false
 	f.set_process(true); for i in 200: f._eagles(.05)
 	f.set_process(false); for e in f.eagles: await snap("eagle%d" % f.eagles.find(e), e.pos + e.fwd() * 3.2 + Vector3(1.4, -1.6, 0), e.pos, 45); e.node.visible = false

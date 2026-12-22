@@ -65,6 +65,7 @@ All pictures are taken in the game.
 - Northern lights, the Milky Way and shooting stars, rainbows after rain, fog in the valleys and low clouds
   below you when you are high up at dawn
 - Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds
+- A brown bear with her cub, a fox that comes closer when you stand still, white-headed eagles, and a humpback whale that breaches in the fjord
 - Recorded sounds of wind, sea, rain, thunder, birds and night
 
 The menus are in Uzbek.
@@ -160,6 +161,7 @@ The code is under the [MIT licence](LICENSE). **Assets keep their own licences:*
 | Leaf and bark textures | [ez-tree](https://github.com/dgreenheck/ez-tree) | [MIT](licenses/ez-tree-MIT.txt) |
 | Recorded sounds | Joseph Sardin, [BigSoundBank](https://bigsoundbank.com) | CC0 |
 | Deer ("Old Deer Male") | [OpenGameArt](https://opengameart.org) | CC0 |
+| Bear, fox, eagle, whale and their calls | made for this game by `tools/build_animals.py` and `tools/gen_fx_sounds.py` | as the code |
 | Wheels, rock crawler, desert prerunner | Vinish.Dev, off-road 4x4 set | CC BY 4.0 |
 | [Hilux](https://sketchfab.com/3d-models/toyota-hilux-srx-2019-62355d6e59954b18b2670719bf09f9bf) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Land Cruiser 200](https://sketchfab.com/3d-models/toyota-land-cruiser-j200-2017-374e85a6e18743429f6d9c0e7bbffb3c) | David_Holiday, Sketchfab | CC BY 4.0 |

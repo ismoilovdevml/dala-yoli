@@ -154,8 +154,8 @@ def bear():
         s.leg(k, True, 'chest', (x * .18, .80, .42), (x * .215, .50, .36), (x * .20, .13, .42), (x * .2, .06, .53)); s.leg(k, False, 'root', (x * .17, .78, -.58), (x * .205, .46, -.42), (x * .195, .14, -.62), (x * .19, .06, -.46))
     o = s.skin()
     def colour(P, N):
-        x, y, z = P.T; back = sstep(.55, 1.1, y); c = V(.060, .031, .015) + (V(.155, .088, .042) - V(.060, .031, .015)) * back[:, None]; leg = (1 - sstep(.2, .55, y))[:, None]; c = c * (1 - .55 * leg)
-        face = (sstep(1.10, 1.24, z) * (1 - 0))[:, None]; c = c * (1 - face) + V(.17, .105, .058) * face; hump = (np.exp(-((z - .4) / .22) ** 2) * sstep(.95, 1.15, y))[:, None]; c = c + V(.07, .045, .022) * hump
+        x, y, z = P.T; back = sstep(.55, 1.1, y); c = V(.040, .025, .016) + (V(.112, .070, .041) - V(.040, .025, .016)) * back[:, None]; leg = (1 - sstep(.2, .55, y))[:, None]; c = c * (1 - .55 * leg)
+        face = (sstep(1.10, 1.24, z) * (1 - 0))[:, None]; c = c * (1 - face) + V(.125, .086, .056) * face; hump = (np.exp(-((z - .4) / .22) ** 2) * sstep(.95, 1.15, y))[:, None]; c = c + V(.045, .031, .019) * hump
         fur = .058 * (1 - .82 * sstep(1.02, 1.20, z)) * (1 - .6 * (1 - sstep(.08, .4, y))); fur = fur * np.where((y > 1.06) & (z > .93), .35, 1); fur = fur * sstep(.0, .05, y); return np.column_stack([c, fur * 10])
     s.paint(o, colour); o.data.materials.append(material('fur'))
     objs = [(o, None)] + [(ball('eye', seat(s, (x * .050, .985, 1.10), (x * .62, .22, .75), .0175), .0175), 'head') for x in (1, -1)] + [(ball('nose', (0, .910, 1.405), .036, (1, .75, .7), 'nose'), 'head')] + claws(s, 1.0, [(f'F{k}3', (x * .2, .045, .575)) for x, k in ((1, 'L'), (-1, 'R'))]) + claws(s, .9, [(f'H{k}3', (x * .195, .035, -.415)) for x, k in ((1, 'L'), (-1, 'R'))])
@@ -189,7 +189,7 @@ def fox():
         s.leg(k, True, 'chest', (x * .042, .33, .125), (x * .05, .215, .095), (x * .046, .035, .120), (x * .046, .016, .15)); s.leg(k, False, 'root', (x * .04, .315, -.185), (x * .05, .205, -.125), (x * .047, .035, -.200), (x * .047, .016, -.165))
     o = s.skin()
     def colour(P, N):
-        x, y, z = P.T; red = V(.46, .145, .030); dark = V(.018, .014, .013); white = V(.72, .68, .62); c = np.tile(red, (len(P), 1)); c = c * (.72 + .5 * sstep(.22, .42, y))[:, None]
+        x, y, z = P.T; red = V(.36, .122, .034); dark = V(.018, .014, .013); white = V(.72, .68, .62); c = np.tile(red, (len(P), 1)); c = c * (.72 + .5 * sstep(.22, .42, y))[:, None]
         mix = lambda c, k, w: c * (1 - w[:, None]) + k * w[:, None]
         c = mix(c, white, (1 - sstep(-.75, -.25, N[:, 1])) * sstep(.23, .27, y) * (z > -.2) * (z < .27)); c = mix(c, white, sstep(.15, .24, z) * (1 - sstep(.375, .425, y + .25 * np.maximum(z - .2, 0) * 0)) * sstep(.24, .29, y))
         c = mix(c, white, sstep(.27, .30, z) * (1 - sstep(.440, .452, y))); c = mix(c, dark, (1 - sstep(.13, .20, y)) * (z > -.3)); c = mix(c, dark, sstep(.525, .555, y) * (1 - sstep(.266, .276, z)) * .85)

@@ -35,6 +35,7 @@ void vertex() {
 	if (d < 1400.0) VERTEX.y += sea(wp.xz).h * smoothstep(1400.0, 500.0, d);
 	wp.y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; NORMAL = vec3(0, 1, 0);
 }
+uniform vec3 beast = vec3(0.0); // x, z of a whale: a body near the surface must not make deep water look shallow
 void fragment() {
 	float d = -VERTEX.z, t = now; vec2 p = wp.xz; Surf s = sea(p); vec2 g = vec2(0.0);
 	float fade = smoothstep(1800.0, 250.0, d);
@@ -58,7 +59,7 @@ void fragment() {
 	float foam = smoothstep(1.0 - cov, 1.22 - cov * .9, mix(fm.r, .62, smoothstep(120.0, 600.0, d) * .5) * .82 + fm.g * .18) * smoothstep(0.0, .08, cov);
 	float edge = smoothstep(0.0, .035, thin), fre = .02 + .98 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	float crest = clamp(s.amp * smoothstep(.02, .14, s.f) * (1.0 - smoothstep(.14, .4, s.f)) * smoothstep(120.0, 45.0, s.off) * smoothstep(8.0, 34.0, s.off), 0.0, 1.0); // light shining through a standing wave
-	vec3 body = mix(deep, shallow, clamp(exp(-dep * .30) + crest * .7, 0.0, 1.0));
+	vec3 body = mix(deep, shallow, clamp(exp(-dep * .30) * (1.0 - beast.z * smoothstep(13.0, 8.0, distance(p, beast.xy))) + crest * .7, 0.0, 1.0));
 	ALBEDO = mix(body * (1.0 - trans.g), vec3(.84, .88, .90) * (.80 + .20 * fm.r), foam);
 	vec4 ssr = mirror(VERTEX, reflect(-VIEW, NORMAL), PROJECTION_MATRIX, INV_PROJECTION_MATRIX, hash12(FRAGCOORD.xy)); float k = ssr.a * fre * (1.0 - foam) * edge;
 	EMISSION = mix(below, below * trans * (1.0 - foam) * (1.0 - fre), edge) + ssr.rgb * k; ALBEDO *= edge;

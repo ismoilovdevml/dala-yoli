@@ -70,7 +70,7 @@ func build() -> void:
 	bears = [_make("bear", 1.12), _make("bear", .52)]; fox = _make("fox", 1.0); eagles = [_make("eagle", 1.0), _make("eagle", .94)]; whale = _make("whale", 1.0)
 	blow = fx._emitter(110, 2.6, 1.0, true, Vector2(.5, 3.4), -1.6, 9); blow.one_shot = true; blow.explosiveness = .55
 	crash = fx._water(fx._emitter(420, 2.4, 1.9, true, Vector2(.6, 2.6), -9.8, 48), fx._spatter()); crash.one_shot = true; crash.explosiveness = .8; (crash.process_material as ParticleProcessMaterial).emission_sphere_radius = 2.6
-	for p: GPUParticles3D in [blow, crash]: p.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 40, 60)); (p.process_material as ParticleProcessMaterial).turbulence_enabled = false
+	for p: GPUParticles3D in [blow, crash]: ((p.draw_pass_1 as QuadMesh).material as StandardMaterial3D).render_priority = 1; p.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 40, 60)); (p.process_material as ParticleProcessMaterial).turbulence_enabled = false
 
 func ok(p: Vector3) -> bool:
 	if absf(p.x) > 1980 or absf(p.z) > 1980 or p.y < 3 or p.y > 420: return false
@@ -233,11 +233,11 @@ func _whale(dt: float) -> void:
 			if at.call(3.55): _splash(w, 13.0, 1.0)
 			if t > 7.0: _gone(w)
 	if not w.here: return
-	w.pos += w.fwd() * v * dt; w.pos.y = y + sea; w.node.visible = true
+	w.pos += w.fwd() * v * dt; w.pos.y = y + sea; w.node.visible = true; world.waters[0].set_shader_parameter("beast", Vector3(w.pos.x, w.pos.z, 1))
 	w.node.global_transform = Transform3D(Basis(Vector3.UP, w.yaw) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll), w.pos)
 	if y > -2.5 and not known.has("whale") and get_viewport().get_camera_3d().is_position_in_frustum(w.pos): known.whale = true; met.emit("Bukri kit", "Qirg'oqda to'xtab, tomosha qiling")
 
-func _gone(w: Beast) -> void: w.here = false; w.node.visible = false; rest.whale = randf_range(14, 40)
+func _gone(w: Beast) -> void: w.here = false; w.node.visible = false; world.waters[0].set_shader_parameter("beast", Vector3.ZERO); rest.whale = randf_range(14, 40)
 
 func _spout(w: Beast, y: float, pitch: float) -> void:
 	var p := w.pos + w.fwd() * 4.0 * cos(pitch); p.y = maxf(y + 4.0 * sin(pitch) + 1.0, .3); fx._pop(blow, p, Vector3.UP, 9.0, Color(.93, .96, .98, .55)); (blow.process_material as ParticleProcessMaterial).initial_velocity_min = 2.5; _voice(w, "blow", .8, 34)
