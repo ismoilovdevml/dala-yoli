@@ -376,6 +376,17 @@ def volcano(h, X, Z):
     return y.astype(np.float32), hot.astype(np.float32), ash.astype(np.float32)
 
 
+GENTLE = [(-1800, 700, 190, 300, 24, 15), (-1350, -75, 55, 105, 15, 0), (-1822, 250, 40, 90, 14, 0)]  # x, z, inner and outer radius, smoothing, level ground on top: the white peak and a hairpin below the pass, a junction under the peak
+
+
+def ease(h, x, z, r0, r1, sg, flat):
+    """rounds broken ground in place so that a trail can climb it without tilting"""
+    m = r1 + 3 * sg; j, i = max(z + HALF - m, 0), max(x + HALF - m, 0); w = np.s_[j:z + HALF + m, i:x + HALF + m]; a = h[w]; dz, dx = np.mgrid[:a.shape[0], :a.shape[1]].astype(np.float32); d = np.hypot(dz + j - z - HALF, dx + i - x - HALF)
+    k = ss(r1, r0, d); a = a * (1 - k) + nd.gaussian_filter(a, sg) * k
+    if flat: k = ss(flat * 2.6, flat, d); a = a * (1 - k) + a[d < flat].mean() * k
+    h[w] = a
+
+
 def lookout(h):
     """levels the viewpoint on the crater rim in place; returns its window and the distance to the level ground in it"""
     j, i = int(VOLCANO[1]) + HALF - 140, int(VOLCANO[0]) + HALF - 140; w = np.s_[j:j + 280, i:i + 280]; dz, dx = np.mgrid[-140:140, -140:140].astype(np.float32); r = np.hypot(dx, dz); L = LOOKOUT
@@ -502,6 +513,7 @@ def main(out, preview):
     fx_, fz_, fa, fb = FIELDS; e_ = np.maximum(np.abs(X1 - fx_) - fa, np.abs(Z1 - fz_) - fb); k = ss(60, 5, e_); h = (h * (1 - k) + nd.gaussian_filter(h, 22) * k).astype(np.float32); field = ss(1.5, -1.5, e_)
     bd = np.hypot(X1 - BIRCH[0], Z1 - BIRCH[1]) + 60 * fbm(X1, Z1, 110, 3, 134, False); birch = ss(BIRCH[2], BIRCH[2] - 55, bd)
     k = ss(0, 110, np.minimum.reduce([X1 + 1960, -1050 - X1, Z1 + 1830, -1350 - Z1]) + 70 * fbm(X1, Z1, 160, 4, 140, False)); h = (h * (1 - k) + (nd.gaussian_filter(h, 16) + .5 * fbm(X1, Z1, 18, 3, 135, False)) * k).astype(np.float32)
+    for x, z, r0, r1, sg, flat in GENTLE: ease(h, x, z, r0, r1, sg, flat)
     soft = nd.gaussian_filter(h, 9); up_sky = march(soft, SKY, .115, lambda p, y: y > 520 or p[0] < -1960, zlim=(-1690, -1470))
     foot = (VOLCANO[0] + 455, VOLCANO[1] - 165); up_vol = march(soft, foot, .185, lambda p, y: np.hypot(*(p - VOLCANO)) < RIM_R + 7, left=1)
     a_ = np.degrees(np.arctan2(up_vol[:, 1] - VOLCANO[1], up_vol[:, 0] - VOLCANO[0])); near_ = np.hypot(*(up_vol - VOLCANO).T) < 170; e_ = np.flatnonzero(near_ & (a_ < LOOKOUT['angle'] + LOOKOUT['half'] + 6) & (a_ > 60))[0]
@@ -551,6 +563,9 @@ def main(out, preview):
         if len(p) < 6: p = np.array([np.array(POI[a]) + (np.array(POI[b]) - POI[a]) * t for t in np.linspace(0, 1, 8)])   # next door
         L = spline(p, 1.0, smooth=len(p) * (40.0 if (a, b) in paved_links else 9.0))
         d = np.hypot(*(L[:, None] - road[None, ::2]).transpose(2, 0, 1)); w = ss(26, 14, d.min(1))[:, None]; L = L * (1 - w) + road[::2][d.argmin(1)] * w   # trails run along the asphalt instead of beside it
+        if (a, b) == ('snow', 'southpeak'):                  # one road serves the peak: go down the way up, and part from it below
+            up = trails[links.index(('westmeadow', 'snow'))][::-1]; d = np.hypot(*(L[:, None] - up[None]).transpose(2, 0, 1)); i = np.flatnonzero((d.min(1) < 22) & (np.hypot(*(L - POI['snow']).T) < 420))[-1]; j = d[i].argmin()
+            J = nd.gaussian_filter1d(np.concatenate([up[:j + 1], L[i + 1:]]), 5, axis=0, mode='nearest'); near = ss(30, 12, np.abs(np.arange(len(J)) - j))[:, None]; L = np.concatenate([up[:j + 1], L[i + 1:]]) * (1 - near) + J * near; log('peak road shared for', j, 'm')
         L = L[np.r_[True, np.hypot(*np.diff(L, axis=0).T) > .2]]; trails.append(L)
         if (a, b) in paved_links: roads.append(L[:int(len(L) * paved_links[a, b])])
         for x, z in L[::4]:                              # later links prefer to join existing trails
@@ -580,7 +595,7 @@ def main(out, preview):
         th = np.where(both, (V[0] * ww + th * wo) / np.maximum(ww + wo, 1e-3), np.where(D < 14, V[0], th))
         m = D < tdist; ts[m] = V[1][m]; extra[m] = V[2][m]; tdist = np.minimum(tdist, D)
     pd, pv = raster(np.concatenate(roads), [np.concatenate([nd.gaussian_filter1d(sample(th, R[:, 0], R[:, 1]), 18, mode='nearest') for R in roads])], 14); k = ss(11, 4.5, pd); th = th * (1 - k) + pv[0] * k   # asphalt decides the height where dirt tracks join it
-    paved = ss(4.6, 3.6, pd); extra = np.maximum(extra, 2.6 * ss(12, 6, pd))
+    paved = ss(4.6, 3.6, pd); extra = np.maximum(extra, 2.6 * ss(12, 6, pd)); extra = np.maximum(extra, 1.8 * ss(330, 250, np.hypot(X1f - GENTLE[0][0], Z1f - GENTLE[0][1])))  # a wider shelf up to the peak
     width = 2.5 + .7 * fbm(X1, Z1, 60, 2, 33, False)
     f = ss(8.5, 2.4, tdist - extra)
     # keep the river bed: fords are shallow rather than filled in

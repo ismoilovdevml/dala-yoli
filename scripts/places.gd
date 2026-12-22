@@ -34,9 +34,34 @@ func build() -> void:
 	for i in path.size() + 1:
 		var l := OmniLight3D.new(); l.light_color = Color(1, .30, .06); l.omni_range = 165.0 if i == 0 else 46.0; l.omni_attenuation = 1.3; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 1500 if i == 0 else 500; l.distance_fade_length = 300; add_child(l); lamps.append(l)
 		l.position = crater + Vector3(0, 22, 0) if i == 0 else Vector3(path[i - 1][0], path[i - 1][1] + 6.0, path[i - 1][2])
-	_cave(); _lookout()
+	_cave(); _lookout(); _stakes()
 	hiss.stream = sound._looped("geyser"); hiss.unit_size = 24; hiss.max_distance = 700; hiss.position = geyser + Vector3(0, 3, 0); add_child(hiss); hiss.play()
 	rumble.stream = sound._looped("lava"); rumble.unit_size = 60; rumble.max_distance = 900; rumble.position = crater; add_child(rumble); rumble.play()
+
+## Yellow stakes with a reflecting band on both sides of the trails above the snow line, where the ground hides the way.
+var stakes := PackedVector3Array()
+func _stakes() -> void:
+	var T: Array = world.info.trails; var cells := {}
+	for t: Array in T: for q: Array in t: var k := Vector2i(floori(q[0] / 16.0), floori(q[1] / 16.0)); if not cells.has(k): cells[k] = PackedVector2Array(); cells[k].append(Vector2(q[0], q[1]))
+	var free := func(p: Vector2, r: float, others: Dictionary) -> bool:
+		for i in range(-1, 2): for j in range(-1, 2): for o: Vector2 in others.get(Vector2i(floori(p.x / 16.0) + i, floori(p.y / 16.0) + j), PackedVector2Array()): if o.distance_to(p) < r: return false
+		return true
+	var put := {}
+	for t: Array in T:
+		var run := 0.0
+		for i in range(1, t.size() - 1):
+			var a := Vector2(t[i - 1][0], t[i - 1][1]); var b := Vector2(t[i][0], t[i][1]); run += a.distance_to(b); if run < 21.0: continue
+			var n := (Vector2(t[i + 1][0], t[i + 1][1]) - a).normalized().orthogonal(); if world.height(b.x, b.y) < World.snow_line(b.x, b.y) - 15.0 or b.distance_to(Vector2(crater.x, crater.z)) < 260.0: continue
+			run = 0.0
+			for s: float in [-1.0, 1.0]:
+				var p := b + n * s * 5.2; if not free.call(p, 4.4, cells) or not free.call(p, 9.0, put): continue
+				var k := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)); if not put.has(k): put[k] = PackedVector2Array()
+				put[k].append(p); stakes.append(Vector3(p.x, world.height(p.x, p.y), p.y))
+	var tint := func(c: Color, glow: float) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .6; m.emission_enabled = glow > 0; m.emission = c; m.emission_energy_multiplier = glow; return m
+	for part: Array in [[2.3, .055, .95, Color(.93, .66, .04), 0.0], [.22, .062, 1.85, Color(.95, .12, .05), .35]]:
+		var c := CylinderMesh.new(); c.height = part[0]; c.top_radius = part[1]; c.bottom_radius = part[1]; c.radial_segments = 8; c.rings = 1; c.material = tint.call(part[3], part[4]); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = c; mm.instance_count = stakes.size()
+		for i in stakes.size(): mm.set_instance_transform(i, Transform3D(Basis(), stakes[i] + Vector3.UP * part[2]))
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; add_child(o)
 
 ## The viewpoint on the crater rim: a low wall of boulders (their colliders reach higher, so nothing jumps over) keeps cars out of the lava, and a few flat stones to sit on.
 func _lookout() -> void:
