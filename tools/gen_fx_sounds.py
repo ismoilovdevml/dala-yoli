@@ -46,3 +46,23 @@ seamless('lava', x, .6)
 # starter motor: compression strokes over the whine of the gears
 n = np.arange(int(1.05 * SR)) / SR; beat = .35 + .65 * np.abs(np.sin(np.pi * 8.5 * n)) ** .7
 save('starter', (nz(1.05, 90, 900) * 1.1 + .7 * np.sin(2 * np.pi * 95 * n) + .35 * np.sin(2 * np.pi * (430 + 25 * np.sin(2 * np.pi * 8.5 * n)) * n) + .25 * nz(1.05, 1500, 4000)) * beat * np.clip(n / .04, 0, 1), .6)
+
+
+# ---- animals
+def voice(sec, f, a, partials, breath=.0):  # f(t) pitch, a(t) loudness
+    q = np.arange(int(sec * SR)) / SR; ph = 2 * np.pi * np.cumsum(f(q)) / SR; x = sum(k * np.sin(ph * (i + 1) + i * .7) for i, k in enumerate(partials)); return (x + breath * nz(sec, 400, 5000)[:len(q)]) * a(q)
+
+
+bump = lambda q, c, w: np.exp(-((q - c) / w) ** 2)
+n = np.arange(int(2.4 * SR)) / SR; save('blow', nz(2.4, 160, 2600) * (np.clip(n / .05, 0, 1) * np.exp(-np.maximum(n - .35, 0) * 3.2)) + .5 * nz(2.4, 60, 260) * np.exp(-n * 3) + .25 * nz(2.4, 900, 5200) * bump(n, 1.75, .28), .7)
+x = np.zeros(int(2.2 * SR))
+for c, a in ((.12, 1), (.52, .8), (1.0, 1.1)):
+    m = int(.5 * SR); q = np.arange(m) / SR; e = np.clip(q / .05, 0, 1) * np.exp(-q * 7); r = 1 + .7 * np.sign(np.sin(2 * np.pi * 27 * q)) * np.exp(-q * 3); i = int(c * SR); x[i:i + m] += a * e * r * (nz(.5, 90, 620)[:m] + .9 * band(np.sign(np.sin(2 * np.pi * np.cumsum(72 - 24 * q) / SR)), 60, 520))
+save('bear', x, .8)
+x = np.zeros(int(2.6 * SR))
+for i, c in enumerate((.02, .30, .50, .68, .85, 1.02, 1.20, 1.42)):  # thin falling whistles
+    d = .26 if i == 0 else .13; y = voice(d, lambda q: 3350 - 90 * i - 2600 * q + 260 * np.sin(2 * np.pi * 38 * q), lambda q: np.sin(np.pi * q / d) ** .8 * (1 if i else .7), (1, .28, .08), .05); j = int(c * SR); x[j:j + len(y)] += y * (1 - .07 * i)
+save('eagle', x, .6)
+x = np.zeros(int(1.9 * SR))
+for c in (.05, .48, .90): y = voice(.20, lambda q: 760 - 1500 * np.abs(q - .05), lambda q: np.clip(q / .015, 0, 1) * np.exp(-q * 16), (1, .8, .6, .45, .3, .2, .1), .35); j = int(c * SR); x[j:j + len(y)] += y
+save('fox', x, .6)
