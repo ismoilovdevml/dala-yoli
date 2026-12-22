@@ -61,7 +61,7 @@ All pictures are taken in the game.
   visibly follow the wheels; trees break if they are hit hard enough for their thickness
 - A navigator: minimap, route along the trails and turn hints
 - Four seasons, any time of day, and eight kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale,
-  tornado, blizzard; or let time and weather run by themselves
+  tornado, blizzard; or let time, weather and seasons run by themselves (a new season about every ten minutes)
 - Northern lights, the Milky Way and shooting stars, rainbows after rain, fog in the valleys and low clouds
   below you when you are high up at dawn
 - Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds

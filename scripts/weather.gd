@@ -19,7 +19,6 @@ var drift := Vector2.ZERO
 var world: World
 var flow := false           # time and weather change on their own only if the player asks for it
 var next_t := 60.0          # seconds until the weather changes by itself
-var days := 0
 var pace := 1.0             # how fast the weather settles; slower when it changes by itself
 var bow := 0.0
 var shower := 0.0           # remembers recent rain, for the rainbow and the steam
@@ -46,6 +45,7 @@ var rain_fx: GPUParticles3D
 var snow_fx: GPUParticles3D
 var s_mix := Vector4(0, 1, 0, 0)
 signal thunder(delay: float)
+signal season_came(i: int) # a new season began by itself
 var twister := Node3D.new()
 var twist := 0.0             # 0 no tornado, 1 full strength
 var twist_mats: Array[ShaderMaterial] = []
@@ -106,6 +106,8 @@ func _channel(st: SurfaceTool, a: Vector3, b: Vector3, depth: int, amp: float, s
 	var m := (a + b) * .5 + Vector3(randf_range(-1, 1), randf_range(-.3, .3), randf_range(-1, 1)) * amp; _channel(st, a, m, depth - 1, amp * .52, side, w, forks); _channel(st, m, b, depth - 1, amp * .52, side, w, forks)
 	if forks > 0 and depth > 2 and randf() < .42: var l := a.distance_to(b); _channel(st, m, m + ((b - a).normalized() + Vector3(randf_range(-.8, .8), 0, randf_range(-.8, .8))).normalized() * l * .75, depth - 2, amp * .45, side, w * .42, forks - 1)
 
+const TURNS := [5.0, 15.0] # hours at which the next season begins in the automatic mode, about ten real minutes apart
+
 ## Weather that follows the season when it changes by itself; tornadoes stay a deliberate choice.
 func _wander(dt: float) -> void:
 	next_t -= dt; if next_t > 0: return
@@ -148,14 +150,14 @@ func push(p: Vector3) -> Vector3:
 	return o
 
 func sun_dir(h: float) -> Vector3: # rises over the bay in the east, sets behind the snow range
-	var a := (h - 6.0) / 12.0 * PI; var tilt := [.72, .95, .62, .42][season] as float
+	var a := (h - 6.0) / 12.0 * PI; var tilt := s_mix.dot(Vector4(.72, .95, .62, .42)) # the sun's height moves over with the season
 	return Vector3(cos(a), sin(a) * tilt, .55 * absf(sin(a)) + .12).normalized()
 
 func jump() -> void: # settle everything at once (menu choices, tests)
 	for i in 400: _settle(.25)
 
 func _settle(dt: float) -> void:
-	var t := 1.0 - exp(-dt * .5 * pace); var want := Vector4.ZERO; want[season] = 1.0; s_mix = s_mix.lerp(want, t); var wet: float = [0.0, 0.0, .75, 1.0, 0.0, 0.0, .12, 1.7][kind]; var cold := season == 3 or kind == 7
+	var t := 1.0 - exp(-dt * .5 * pace); var want := Vector4.ZERO; want[season] = 1.0; s_mix = s_mix.lerp(want, 1.0 - exp(-dt * (.04 if flow else .5))); var wet: float = [0.0, 0.0, .75, 1.0, 0.0, 0.0, .12, 1.7][kind]; var cold := season == 3 or kind == 7
 	rain = lerpf(rain, 0.0 if cold else wet, t); snowfall = lerpf(snowfall, wet if cold else 0.0, t); cover = lerpf(cover, [lerpf(.40, .02, night), .68, .86, .98, .62, .66, .97, .97][kind], t); storm = lerpf(storm, [0.0, .12, .6, 1.0, .1, .16, .80, .55][kind], t); fog = lerpf(fog, [0.0, .06, .35, .45, 1.0, .03, .10, .62][kind], t); wind = lerpf(wind, [.8, 1.3, 1.8, 3.2, .35, 3.5, 3.4, 3.3][kind], t)
 	wetness = move_toward(wetness, rain, dt * (.05 if rain > wetness else .012)); snow = move_toward(snow, 1.0 if cold else 0.0, dt * (.03 if cold else .05))
 	shower = maxf(move_toward(shower, 0.0, dt / 150.0), smoothstep(.25, .6, rain))
@@ -164,7 +166,7 @@ func _process(dt: float) -> void:
 	pace = .16 if flow else 1.0
 	if flow:
 		var h0 := hour; hour = fposmod(hour + dt * 24.0 / (day_minutes * 60.0) * lerpf(1.0, 1.7, night), 24.0); _wander(dt)
-		if hour < h0: days += 1; if days % 3 == 0: season = (season + 1) % 4 # a season lasts three days
+		for turn: float in TURNS: if h0 < turn and hour >= turn: season = (season + 1) % 4; next_t = minf(next_t, 25.0 if kind != 7 else 0.0); season_came.emit(season)
 	_settle(dt); drift += Vector2(.8, .35) * wind * 26.0 * dt
 	var sd := sun_dir(hour); var md := (Vector3(-sd.x, absf(sd.y) * .7 + .25, .5)).normalized(); night = smoothstep(.04, -.14, sd.y); var up := clampf(sd.y, 0, 1)
 	sky_mat.set_shader_parameter("sun_dir", sd); sky_mat.set_shader_parameter("moon_dir", md); sky_mat.set_shader_parameter("cover", cover); sky_mat.set_shader_parameter("storm", storm); sky_mat.set_shader_parameter("drift", drift); _light(sd)
