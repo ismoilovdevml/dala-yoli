@@ -61,7 +61,7 @@ func _process(dt: float) -> void:
 	if wp and not wiping: once("wiper", .16 if get_viewport().get_camera_3d() and car.cockpit and car.cockpit.visible else .05, 1.05)
 	wiping = wp
 	hit_t -= dt; clock += dt; var rpm := car.engine * 9.549; var pull := .35 + .65 * car.throttle; var lo := 1.0 - World.ss(1300, 2300, rpm); var hi := World.ss(2700, 4100, rpm); var mid := (1.0 - lo) * (1.0 - hi)
-	_vol("idle", sqrt(1.0 - World.ss(1500, 2900, rpm)) * .34 * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", sqrt(lo) * .20 * pull, rpm / 1200.0); _vol("engine_mid", sqrt(mid) * .36 * pull, rpm / 2400.0); _vol("engine_high", sqrt(hi) * .36 * pull, rpm / 4200.0)
+	var run := World.ss(260, 620, rpm); _vol("idle", run * sqrt(1.0 - World.ss(1500, 2900, rpm)) * .34 * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", run * sqrt(lo) * .20 * pull, rpm / 1200.0); _vol("engine_mid", sqrt(mid) * .36 * pull, rpm / 2400.0); _vol("engine_high", sqrt(hi) * .36 * pull, rpm / 4200.0)
 	var av := absf(car.speed); var g := 0.0; var m := 0.0; var sn := 0.0; var sk := 0.0; var wt := 0.0
 	for w in car.wheels:
 		wt += w.water * .25

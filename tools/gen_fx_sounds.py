@@ -43,3 +43,6 @@ x = nz(sec, 22, 90) * (.6 + .4 * sl) + nz(sec, 90, 500) * .18
 for _ in range(46):                                      # slow, fat bubbles bursting
     i = int(g.uniform(0, sec - .5) * SR); q = np.arange(int(.35 * SR)) / SR; x[i:i + len(q)] += g.uniform(.5, 2.2) * np.sin(2 * np.pi * (g.uniform(45, 95) * q + 60 * q ** 2)) * np.exp(-q * 13) * np.clip(q * 90, 0, 1)
 seamless('lava', x, .6)
+# starter motor: compression strokes over the whine of the gears
+n = np.arange(int(1.05 * SR)) / SR; beat = .35 + .65 * np.abs(np.sin(np.pi * 8.5 * n)) ** .7
+save('starter', (nz(1.05, 90, 900) * 1.1 + .7 * np.sin(2 * np.pi * 95 * n) + .35 * np.sin(2 * np.pi * (430 + 25 * np.sin(2 * np.pi * 8.5 * n)) * n) + .25 * nz(1.05, 1500, 4000)) * beat * np.clip(n / .04, 0, 1), .6)

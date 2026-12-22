@@ -47,8 +47,8 @@ func build() -> void:
 	_at(_text(toast_l, 44, Color.WHITE, 600), Control.PRESET_CENTER_TOP, Rect2(-600, 150, 1200, 60)); toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(sub, 24, Color(1, .88, .68)), Control.PRESET_CENTER_TOP, Rect2(-600, 208, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
-	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — 4L    G — 2H/4H    E — blok    P — shina    F — lebyodka    V — oyna yuvish    M — xarita    Esc — menyu va tugmalar"
-	_menu(); _help(); _map()
+	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — tormoz    X — ruchnoy    Z — dvigatel    C — kamera    R — yo'lga qaytish    M — xarita    N — garaj    Esc — menyu va barcha tugmalar"
+	_menu(); _help(); _map(); _garage()
 
 func _btn(t: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.pressed.connect(f); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36); return b
@@ -69,14 +69,14 @@ func _menu() -> void:
 	var fl := _btn("", func() -> void: game.weather.flow = not game.weather.flow; game.weather.next_t = 45.0); a.append(fl); menu.visibility_changed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)]); fl.pressed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)])
 	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
 	a.append(_btn("Musiqa: yoq/o'chir", func() -> void: music.emit(true))); sec.call("Grafika va ovoz", 4, a)
-	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 2, a)
+	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("Garaj: rang va tyuning", func() -> void: toggle_garage()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 3, a)
 
 ## Every key, what it does and when it helps. Shown beside the menu.
 const HELP := [
-	["Haydash", [["W  S", "Gaz  /  tormoz, orqaga yurish"], ["A  D", "Rul"], ["Bo'shliq", "Qo'l tormozi"], ["R", "Yo'lga qaytish: ag'darilsa yoki adashsangiz"]]],
+	["Haydash", [["W  S", "Gaz  /  tormoz, orqaga yurish"], ["A  D", "Rul"], ["Bo'shliq", "Qo'l tormozi, bosib turganda"], ["X", "Ruchnoyni qotirish / tushirish"], ["Z", "Dvigatelni o'chirish / yoqish"], ["R", "Yo'lga qaytish: ag'darilsa yoki adashsangiz"]]],
 	["Qiyin joylarda", [["Q", "4L, sekin va kuchli: tik qiyalik, tosh, chuqur loy"], ["G", "2H / 4H: ikki yoki to'rt g'ildirak tortadi"], ["E", "Blokirovka: g'ildirak joyida aylansa"], ["P", "Shina bosimi: qum, qor, loy uchun (to'xtab)"], ["F", "Lebyodka: tiqilib qolsangiz tortib chiqaradi"], ["V", "Loy bosgan oynani yuvish"]]],
 	["Ko'rinish", [["C", "Kamera: orqa, yaqin, kapot, g'ildirak, kino, salon"], ["Sichqon", "Atrofga qarash"], ["L", "Chiroqlar"], ["T", "Bosib turing: vaqt tez o'tadi"], ["H", "Ekrandagi yozuvlarni yashirish"], ["F12", "Suratga olish"], ["F3", "Kadr tezligi"]]],
-	["Xarita", [["M", "Katta xarita va sayohat rejasi. Bir bosish: yo'l chizadi. Topilgan joyga ikki bosish: ko'chiradi"], ["Esc", "Menyu: mashina, fasl, ob-havo, vaqt"]]]]
+	["Xarita", [["M", "Katta xarita va sayohat rejasi. Bir bosish: yo'l chizadi. Topilgan joyga ikki bosish: ko'chiradi"], ["N", "Garaj: mashina, rang, tyuning"], ["Esc", "Menyu: mashina, fasl, ob-havo, vaqt"]]]]
 var keys := PanelContainer.new()
 func _help() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 12)
@@ -89,6 +89,7 @@ func _help() -> void:
 			var d := Label.new(); row.add_child(_text(d, 15, Color(.90, .92, .94))); d.text = k[1]; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func toggle_menu() -> void:
+	if garage.visible: toggle_garage()
 	menu.visible = not menu.visible; map.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu.visible else Input.MOUSE_MODE_CAPTURED
 	if menu.visible: (menu.find_children("*", "Button", true, false)[0] as Button).grab_focus()
 
@@ -97,6 +98,30 @@ var zoom := 1.0
 var mid := Vector2.ZERO      # what the middle of the map shows, world metres
 var press := Vector2.INF
 var dragged := false
+var garage := PanelContainer.new()
+var car_name := Label.new()
+var picks := {}              # list name -> its buttons
+func _garage() -> void:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 16)
+	pad.add_child(v); garage.add_child(pad); garage.theme = menu.theme; _at(garage, Control.PRESET_CENTER_RIGHT, Rect2(-540, -335, 500, 670)); garage.visible = false
+	var top := HBoxContainer.new(); v.add_child(top); top.add_child(_btn("◀", func() -> void: _step(-1))); top.add_child(_text(car_name, 20, Color.WHITE, 600)); car_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; car_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(_btn("▶", func() -> void: _step(1)))
+	for q: Array in [["color", "Rang", Vehicle.COLORS, 7], ["finish", "Qoplama", Vehicle.FINISH, 3], ["lift", "Ko'tarish: past joyga kamroq tegadi", Vehicle.LIFT, 3], ["ride", "Amortizator", Vehicle.RIDE, 3], ["tyre", "Shina: MT loy va qorda, Yo'l asfaltda yaxshi", Vehicle.TYRES, 3], ["power", "Dvigatel kuchi", Vehicle.POWER, 3]]:
+		var h := Label.new(); h.text = q[1]; v.add_child(_text(h, 14, Color(1, .8, .5), 600)); var g := GridContainer.new(); g.columns = q[3]; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g); picks[q[0]] = []
+		for i in q[2].size():
+			var b := _btn(q[2][i][0], func() -> void: game.car.choose(q[0], i); _marks()); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b); picks[q[0]].append(b)
+			if q[0] == "color" and i > 0: # a swatch in the colour itself, brightened the way daylight does
+				b.text = ""; b.tooltip_text = q[2][i][0]; for st in ["normal", "hover", "pressed"]: var x := StyleBoxFlat.new(); x.bg_color = (q[2][i][1] as Color).linear_to_srgb(); x.set_corner_radius_all(8); x.border_color = Color(1, 1, 1, .30); x.set_border_width_all(1); b.add_theme_stylebox_override(st, x)
+			elif q[0] == "color": b.text = "Zavod"; b.add_theme_font_size_override("font_size", 12)
+	v.add_child(_btn("Hammasini zavod holatiga qaytarish", func() -> void: game.car.tunes.erase(game.car.kind); _step(0))); v.add_child(_btn("Tayyor", func() -> void: toggle_garage(); game.save()))
+func _step(d: int) -> void: var all := Vehicle.SPECS.keys(); pick_car.emit(all[posmod(all.find(game.car.kind) + d, all.size())]); toast_t = 0; _marks()
+func _marks() -> void:
+	car_name.text = Vehicle.SPECS[game.car.kind].title
+	for k: String in picks: for i in picks[k].size(): var b: Button = picks[k][i]; b.modulate = Color.WHITE if game.car.tune[k] == i else Color(1, 1, 1, .62); b.text = ("✓" if game.car.tune[k] == i else "") if k == "color" and i > 0 else b.text.trim_prefix("✓ ") if game.car.tune[k] != i else "✓ " + b.text.trim_prefix("✓ ")
+func toggle_garage() -> void:
+	garage.visible = not garage.visible; menu.visible = false; map.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if garage.visible else Input.MOUSE_MODE_CAPTURED
+	for c: Control in [tacho, speed, gear]: c.visible = not garage.visible
+	if garage.visible: _marks()
+
 func _map() -> void:
 	_at(map, Control.PRESET_FULL_RECT, Rect2()); map.visible = false; map.clip_contents = true; map.draw.connect(_draw_map); map.gui_input.connect(_map_input)
 	var b := _btn("Sayohatni shu yerdan qayta boshlash", func() -> void: game.new_tour()); map.add_child(b); b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); b.offset_left = 24; b.offset_right = SIDE - 24; b.offset_top = -118; b.offset_bottom = -78; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", bold)
@@ -127,6 +152,7 @@ func _pick(k: String, twice: bool) -> void:
 	else: game.guide(k)
 
 func toggle_map() -> void:
+	if garage.visible: toggle_garage()
 	map.visible = not map.visible; menu.visible = false; press = Vector2.INF; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map.visible else Input.MOUSE_MODE_CAPTURED
 	if map.visible: zoom = 1.0; mid = Vector2.ZERO; game.nav.plan_tour(Vector2(game.car.global_position.x, game.car.global_position.z))
 func _row() -> float: return clampf((map.size.y - 230.0) / maxf(game.nav.tour.size(), 1), 18.0, 34.0)
@@ -187,7 +213,7 @@ func _draw_compass() -> void:
 func toast(t: String, s: String) -> void: toast_l.text = t; sub.text = s; toast_t = 5.0
 
 func _process(dt: float) -> void:
-	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1) * float(not menu.visible); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else ("2H" if c.rear_only else "4H"), ("   BLOK" if c.lock else "") + ("   15 PSI" if c.aired else "")]
+	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1) * float(not menu.visible and not garage.visible); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % ["P" if c.parked else gt, "O'CHIQ" if not c.ignition else "4L" if c.low_range else ("2H" if c.rear_only else "4H"), ("   BLOK" if c.lock else "") + ("   15 PSI" if c.aired else "")]
 	info.text = "%s\n%s   ·   balandlik %d m   ·   qiyalik %d°" % [Vehicle.SPECS[c.kind].title, game.weather.label(), int(c.global_position.y), int(rad_to_deg(acos(clampf(c.global_basis.y.y, -1, 1))))]
 	var nv: Navigator = game.nav
 	if nv.goal != Vector2.INF:

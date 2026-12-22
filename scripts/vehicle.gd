@@ -61,6 +61,23 @@ class Wheel:
 	var tilt := 0.0         # lean of a solid axle, rad
 	var turn := 0.0         # its own steering angle
 
+## Garage. Every car keeps its own choice of each list; the numbers are the defaults.
+const STOCK := {color = 0, finish = 0, lift = 0, ride = 1, tyre = 1, power = 0}
+const COLORS := [["Zavod rangi", null], ["Oq", Color(.80, .80, .78)], ["Kumush", Color(.42, .44, .46)], ["To'q kulrang", Color(.08, .09, .10)], ["Qora", Color(.008, .008, .01)], ["Qizil", Color(.42, .015, .012)], ["To'q sariq", Color(.62, .13, .01)], ["Sariq", Color(.72, .42, .02)], ["Qum", Color(.45, .34, .20)], ["Harbiy yashil", Color(.10, .13, .055)], ["O'rmon yashili", Color(.012, .085, .035)], ["Moviy", Color(.03, .22, .42)], ["Ko'k", Color(.008, .05, .30)], ["Jigarrang", Color(.13, .05, .02)]]
+const FINISH := [["Yaltiroq", .28, .34, 1.0], ["Metallik", .75, .30, 1.0], ["Mat", .05, .72, 0.0]] # metallic, roughness, clearcoat
+const LIFT := [["Zavod", 0.0], ["+4 sm", .04], ["+8 sm", .08]]
+const RIDE := [["Yumshoq", .88], ["Zavod", 1.0], ["Qattiq", 1.14]]
+const POWER := [["Zavod", 1.0], ["+20 %", 1.2], ["+45 %", 1.45]]
+const TYRES := [["Yo'l", {asphalt = 1.10, packed = .90, mud = .80, snow = .85, sand = .90, grass = .94, forest = .92, dirt = .96, ash = .93}], ["AT, zavod", {}], ["MT, loy", {asphalt = .92, mud = 1.22, snow = 1.12, sand = 1.06, grass = 1.08, forest = 1.08, dirt = 1.06, riverbed = 1.06, ash = 1.06}]]
+const BODY_PAINT := {"defender": "Trim_tex_16", "rock-crawler": "Tube_Black"} # cars whose paint has another name in the model
+var tunes := {}             # car -> its choices
+var tune: Dictionary = STOCK
+var paint: Array = []       # [material, its own colour, its own texture]
+var tyre: Dictionary = {}   # grip of the fitted tyres by surface
+var ignition := true
+var crank := 0.0            # the starter is turning, s
+var parked := false         # handbrake left on
+
 var world: World
 var weather: Node
 var spec: Dictionary
@@ -138,7 +155,8 @@ signal splash(at: Vector3, strength: float)
 var was_wet := false
 
 func setup(k: String) -> void:
-	kind = k; spec = SPECS[k]; motor = ENGINES[spec.engine]; winch = false; rope = null; cockpit = null; boost = 0; drown = 0
+	kind = k; spec = SPECS[k].duplicate(); tune = STOCK.duplicate(); for q: String in tunes.get(k, {}): if tune.has(q): tune[q] = int(tunes[k][q])
+	var up: float = LIFT[tune.lift][1]; spec.lift += up; spec.com += up * .7; spec.hz *= RIDE[tune.ride][1]; spec.torque *= POWER[tune.power][1]; tyre = TYRES[tune.tyre][1]; paint.clear(); ignition = true; crank = 0.0; motor = ENGINES[spec.engine]; winch = false; rope = null; cockpit = null; boost = 0; drown = 0
 	for c in get_children(): c.free()
 	wheels.clear(); head.clear(); lamp_mats.clear(); glow.clear()
 	mass = spec.mass; center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.com - .08, .05); var m: float = mass
@@ -164,6 +182,7 @@ func setup(k: String) -> void:
 			if mt == null: continue
 			var film: ShaderMaterial = null; var nm: String = mt.resource_name; var q := mt.duplicate() as BaseMaterial3D; mi.set_surface_override_material(i, q)
 			if nm.begins_with("Paint"): q.clearcoat_enabled = true; q.clearcoat = 1.0; q.clearcoat_roughness = .03; q.metallic = .28; q.metallic_specular = .5; q.roughness = .34
+			if nm.begins_with(BODY_PAINT.get(k, "Paint")) and on_body: paint.append([q, q.albedo_color, q.albedo_texture])
 			if not nm in ["Tyre"] and k not in ["rock-crawler", "desert-prerunner"] and on_body: q.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, .55); q.roughness = .03; q.metallic = .2; glass.append(q)
 			if on_body and (nm.begins_with("Glass") or nm == Cockpit.PANES.get(k, "") or (k == "bronco" and nm.begins_with("Lens_Clear"))):
@@ -194,7 +213,23 @@ func setup(k: String) -> void:
 	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[k][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
 	body.add_child(screen); screen.transform = global_transform.affine_inverse() * body.global_transform; screen.transform = screen.transform.affine_inverse(); screen.build(self, tris)
 	gear_parts = RunningGear.new(); add_child(gear_parts); gear_parts.build(self)
-	set_lights(lights_on); _lamps()
+	set_lights(lights_on); _lamps(); repaint()
+
+func repaint() -> void:
+	var c: Variant = COLORS[tune.color][1]; var f: Array = FINISH[tune.finish]
+	for p: Array in paint:
+		var q: BaseMaterial3D = p[0]; q.albedo_color = p[1] if c == null else c; q.albedo_texture = p[2] if c == null else null
+		if c != null or tune.finish > 0: q.metallic = f[1]; q.roughness = f[2]; q.clearcoat_enabled = f[3] > 0; q.clearcoat = f[3]
+
+## Garage: paint changes at once, everything else rebuilds the car on the spot.
+func choose(what: String, i: int) -> void:
+	tune[what] = i; tunes[kind] = tune.duplicate()
+	if what in ["color", "finish"]: repaint(); return
+	var p := global_position; var y := atan2(global_basis.z.x, global_basis.z.z); setup(kind); place(p, y)
+
+func toggle_engine() -> void:
+	if ignition: ignition = false; crank = 0.0
+	elif crank <= 0: crank = .95
 
 func _overlay(like: ShaderMaterial, nm: String) -> ShaderMaterial:
 	var o := like.duplicate() as ShaderMaterial; var pane: bool = nm == Cockpit.PANES.get(kind, ""); o.set_meta("wheel", like.get_meta("wheel")); o.set_meta("paint", nm.begins_with("Paint")); o.set_meta("shell", not like.get_meta("wheel") and not pane and not nm.begins_with("Lens")); overlays.append(o); return o
@@ -212,7 +247,7 @@ func set_lights(on: bool) -> void:
 var lamp_state := -1
 ## Tail lamps glow with the headlights, flare up on the brakes; white lamps show reverse gear.
 func _lamps() -> void:
-	var braking := brake > .05 or handbrake > .5; var state := int(braking) + 2 * int(lights_on) + 4 * int(gear < 0)
+	var braking := brake > .05; var state := int(braking) + 2 * int(lights_on) + 4 * int(gear < 0)
 	if state == lamp_state and not glow.is_empty() and glow[0].has("set"): return
 	lamp_state = state
 	for m in lamp_mats:
@@ -319,29 +354,33 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	for w in wheels:
 		var hd := (fwd * cos(w.turn) + T.basis.x * sin(w.turn)) if w.front else fwd; var f := (hd - w.normal * hd.dot(w.normal)).normalized(); var sd := w.normal.cross(f); var pv := st.linear_velocity + st.angular_velocity.cross(w.point - com); vel.append(Vector2(pv.dot(f), pv.dot(sd))); dirs.append([f, sd])
 	var thr := (throttle if shift_t <= 0 else .0) * (1.0 - .75 * drown); var two := rear_only and not low_range
+	if crank > 0: crank -= dt; engine = 24.0 + 5.0 * sin(crank * 55.0); if crank <= 0: ignition = true; engine = 125.0
+	var off := not ignition
+	if off: thr = 0.0
 	boost = move_toward(boost, thr * World.ss(700, motor.peak, engine * 9.549), dt * motor.lag) if motor.lag > 0 else 1.0
 	if low_range: # crawling: the throttle eases off before the wheels dig in
 		var sl := 0.0; for w in wheels: if w.contact: sl = maxf(sl, absf(w.w * w.r) - av)
 		thr *= lerpf(1.0, .35, World.ss(1.2, 4.0, sl))
 	var hold: float = motor.hold * (2.2 if low_range else 1.0)
 	for _k in N:
-		var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
+		var e0 := engine; var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
 		if rpm > red: tq = 0
 		var te := tq * thr - (18.0 + engine * .13) * hold * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
 		var mean := 0.0; for w in wheels: mean += w.w * (.25 if not two else (0.0 if w.front else .5))
 		var inp := mean * ratio; var sr := clampf(inp / maxf(engine, 40), -1, 2); var tc := .0115 * engine * engine * (1.0 - sr) * (1.0 + .75 * maxf(1.0 - maxf(sr, 0), 0)); if sr > 1: tc *= .7
 		if thr < .02 and brake > .1 and av < 1.5: tc *= .15
 		tc = clampf(tc, -350, spec.torque * 2.1); engine = clampf(engine + (te - tc) / .32 * h, 60, red / 9.549 * 1.06); var part := tc * ratio * .9
+		if off: part = 0.0; engine = maxf(e0 - (150.0 * h if crank <= 0 else 0.0), 0.0)
 		for i in 4:
 			var w := wheels[i]; var drive := part * (.25 if not two else (0.0 if w.front else .5)); var sf: Array = SURF[w.surf]; var vx := vel[i].x; var vy := vel[i].y; var vs := Vector2(w.w * w.r - vx, -vy); var F := Vector2.ZERO
 			if w.contact and w.load > 1:
-				var K := w.load * 26.0; var mu: float = sf[0] * spec.grip * (1.0 - weather.wetness * (.14 if w.surf != "sand" else -.08)); mu *= clampf(1.12 - w.load / (share * 9.81) * .10, .72, 1.12) # load sensitivity
+				var K := w.load * 26.0; var mu: float = sf[0] * spec.grip * tyre.get(w.surf, 1.0) * (1.0 - weather.wetness * (.14 if w.surf != "sand" else -.08)); mu *= clampf(1.12 - w.load / (share * 9.81) * .10, .72, 1.12) # load sensitivity
 				if w.water > .25: mu *= .85
 				if aired: mu *= 1.05 if w.surf == "rock" else 1.18
 				w.z += (vs - w.z * absf(w.w * w.r) / .40) * h; var lim2 := mu * (1.0 - .20 * clampf(vs.length() / 7.0, 0, 1)) * w.load; F = w.z * K + vs * w.load * .05
 				if F.length() > lim2: F = F.normalized() * lim2; w.z = w.z.limit_length(lim2 / K)
 			else: w.z = Vector2.ZERO
-			acc[i] += F / N; var bt := brake * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front else 0.0)
+			acc[i] += F / N; var bt := brake * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front or parked else 0.0)
 			if brake > 0 and av > 4 and absf(vs.x) > av * .28: bt *= .35 # ABS
 			var res: float = bt + (w.load * sf[1] * w.r if w.contact else 6.0) + w.water * absf(w.w) * 9.0; w.w += (drive - F.x * w.r) / Iw * h; w.w = move_toward(w.w, 0, res / Iw * h); w.slip = vs.length(); w.side = F.y
 		for i in [0, 2]: # differentials: solid when locked, otherwise the brakes hold back a wheel that spins, harder in low range, so the other one keeps pulling
@@ -431,7 +470,7 @@ func set_mud(v: float) -> void: bands = Vector4(1, .8, .45, .2) * v; rim = v; mu
 
 func drive(gas: float, brk: float, turn: float, hand: float) -> void:
 	## gas and brake as pressed by the player; the box picks reverse from standstill
-	steer_in = turn; handbrake = hand
+	steer_in = turn; handbrake = maxf(hand, float(parked))
 	if gear >= 0:
 		if brk > .1 and speed < .8 and gas < .1 and hand < .5: gear = -1; shift_t = .15
 	elif gas > .1 and speed > -.8: gear = 1; shift_t = .15

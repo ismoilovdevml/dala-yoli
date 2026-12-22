@@ -41,7 +41,7 @@ func _ready() -> void:
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
 
 func _keys() -> void:
-	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V]}
+	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V], engine = [KEY_Z], park = [KEY_X], garage = [KEY_N]}
 	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
 	for k: String in m:
 		InputMap.add_action(k, .12)
@@ -69,7 +69,7 @@ func _snap() -> void: cam_yaw = heading(); cam_pos = Vector3.ZERO; orbit = Vecto
 func _load() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and not OS.has_environment("OFFROAD_TEST") else null
 	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
-		car.setup(d.car); for k: String in d.found: found[k] = true
+		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
 		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
 		saved = d
 	else: car.setup("lc300"); var s := world.poi("start"); world.collide(s); car.place(s, .9)
@@ -86,7 +86,7 @@ func to_trail() -> void:
 
 func save() -> void:
 	if OS.has_environment("OFFROAD_TEST"): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
@@ -123,8 +123,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: orbit.x = wrapf(orbit.x - e.relative.x * .0035, -PI, PI); orbit.y = clampf(orbit.y + e.relative.y * .0025, -.5, 1.0); orbit_t = 2.6
 	if e.is_action_pressed("menu"):
 		if hud.map.visible: hud.toggle_map()
+		elif hud.garage.visible: hud.toggle_garage(); save()
 		else: hud.toggle_menu(); save()
 	elif e.is_action_pressed("map"): hud.toggle_map()
+	elif e.is_action_pressed("garage"): hud.toggle_garage(); save()
+	elif e.is_action_pressed("engine"):
+		car.toggle_engine()
+		if car.crank > 0: sound.once("starter", .30)
+		hud.toast("Dvigatel yondi" if car.crank > 0 else "Dvigatel o'chirildi", "" if car.crank > 0 else "Tabiat ovozini tinglang.  Z — yoqish")
+	elif e.is_action_pressed("park"): car.parked = not car.parked; sound.once("clunk", .3); hud.toast("Ruchnoy tortildi" if car.parked else "Ruchnoy tushirildi", "X — tushirish" if car.parked else "")
 	elif e.is_action_pressed("cam"): mode = (mode + 1) % 6; car.clear_glass(mode == 5); cine = Vector3.ZERO
 	elif e.is_action_pressed("light"): car.set_lights(not car.lights_on)
 	elif e.is_action_pressed("low"):
@@ -144,10 +151,11 @@ func _unhandled_input(e: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
 	world.collide(car.global_position, 1 if OS.has_feature("web") else 1000); world.tracks_update(car.global_position)
 	if not car.auto_input:
-		if hud.menu.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
+		if hud.menu.visible or hud.garage.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
 		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
-	if stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F — lebyodka bilan tortish     R — yo'lga qaytish")
+	if stuck > .7 and (car.parked or not car.ignition): stuck = -4.0; hud.toast("Dvigatel o'chiq" if not car.ignition else "Ruchnoy tortilgan", "Z — yoqish" if not car.ignition else "X — tushirish")
+	elif stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F — lebyodka bilan tortish     R — yo'lga qaytish")
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
 	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq — mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
@@ -175,7 +183,14 @@ func _process(dt: float) -> void:
 	var dark: bool = weather.night > (.25 if was_dark else .45)
 	if dark != was_dark: was_dark = dark; car.set_lights(dark)
 
+var show_a := 2.4
+func _showroom(dt: float) -> void: # garage: slowly round the car, which stands left of the panel
+	show_a += dt * .22; var fo := car.global_position + Vector3(0, .95, 0); var p := fo + Vector3(sin(show_a), .28, cos(show_a)) * 6.4; p.y = maxf(p.y, maxf(world.height(p.x, p.z), world.water(p.x, p.z)) + .7)
+	cam.fov = 48; cam.h_offset = 1.25; cam.look_at_from_position(p, fo); cam_pos = Vector3.ZERO
+
 func _camera(dt: float) -> void:
+	if hud.garage.visible: _showroom(dt); return
+	cam.h_offset = 0.0
 	var t := car.get_global_transform_interpolated(); var v := car.linear_velocity; var sp := v.length(); orbit_t -= dt
 	if Input.get_connected_joypads().size() > 0: var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if s.length() > .2: orbit = Vector2(-s.x * 2.4, s.y * .6); orbit_t = .4
 	if orbit_t < 0 and sp > 2: orbit = orbit.lerp(Vector2.ZERO, 1.0 - exp(-dt * 2.2))

@@ -8,6 +8,7 @@ func _yaw_to(p: Vector3) -> float: var d := p - c.global_position; return wrapf(
 func _tilt() -> float: return rad_to_deg(acos(clampf(c.global_basis.y.y, -1, 1)))
 func _ready() -> void:
 	c = g.car; c.auto_input = true; g.weather.day_minutes = 1e9; g.weather.kind = 0; g.weather.jump(); var k := OS.get_environment("CASE"); if OS.has_environment("CAR"): c.setup(OS.get_environment("CAR"))
+	if OS.has_environment("POWER"): c.choose("power", int(OS.get_environment("POWER")))
 	if OS.has_environment("SEASON"): g.weather.season = int(OS.get_environment("SEASON")); g.weather.kind = 2; g.weather.jump()
 	call_deferred("_run", k)
 func _run(k: String) -> void:
@@ -25,6 +26,14 @@ func _run(k: String) -> void:
 				n += 1; var p0 := Vector3(x, 0, z); w.collide(p0); c.place(p0, atan2(-nn.x, -nn.z)); c.drive(0, 1, 0, 1); await _wait(1.5); var p := c.global_position; await _wait(4); var held := p.distance_to(c.global_position); p = c.global_position; c.low_range = true
 				for i in 6 * 120: c.drive(.9, 0, 0, 0); await get_tree().physics_frame
 				c.low_range = false; print("KM slope %.0f deg on %s: brake drift %.2f m in 4 s; low range climbed %.1f m up, tilt %.0f" % [a, c.wheels[0].surf, held, c.global_position.y - p.y, _tilt()])
+		"park": # handbrake left on, engine off, on the steepest ground a car can stand on
+			var r := RandomNumberGenerator.new(); r.seed = 3; var n := 0
+			while n < 4:
+				var x := r.randf_range(-1300, 900); var z := r.randf_range(-1200, 1200); var nn := w.normal(x, z); var m := w.surface(x, z); var a := rad_to_deg(acos(nn.y))
+				if a < 12 + n * 3 or a > 15 + n * 3 or m.b > .1 or w.water(x, z) > -900 or w.height(x, z) > 230: continue
+				var p0 := Vector3(x, 0, z); w.collide(p0); c.place(p0, atan2(-nn.x, -nn.z) + (PI if n % 2 == 1 else 0.0)); c.drive(0, 1, 0, 1); await _wait(1.5); c.parked = true; if c.ignition: c.toggle_engine()
+				var p := c.global_position; for i in 8 * 120: c.drive(0, 0, 0, 0); await get_tree().physics_frame
+				print("KM park %.0f deg on %s, nose %s: moved %.2f m in 8 s" % [a, c.wheels[2].surf, "down" if n % 2 == 1 else "up", p.distance_to(c.global_position)]); n += 1
 		"descent": # engine braking: rolls down a 15-20 degree slope in 4L with both feet off the pedals
 			var r := RandomNumberGenerator.new(); r.seed = 5; var n := 0
 			while n < 2:
