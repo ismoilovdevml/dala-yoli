@@ -1,0 +1,108 @@
+class_name Hud extends CanvasLayer
+## Driving HUD, map, garage menu. Text is Uzbek; keys are listed in the help panel.
+signal pick_car(id: String)
+signal set_season(i: int)
+signal set_weather(i: int)
+signal set_hour(h: float)
+signal travel(id: String)
+signal quality(i: int)
+signal music(on: bool)
+var game: Node
+var speed := Label.new()
+var gear := Label.new()
+var info := Label.new()
+var toast_l := Label.new()
+var sub := Label.new()
+var goal := Label.new()
+var fps := Label.new()
+var menu := PanelContainer.new()
+var map := Control.new()
+var compass := Control.new()
+var tacho := Control.new()
+var hint := Label.new()
+var toast_t := 0.0
+var root := Control.new()
+var bold: SystemFont
+var hour_s: HSlider
+const NAMES := {start = "Lager", gate = "Tosh darvoza", cape = "Shimoliy burun", beach = "Dengiz yoqasi", forest = "Janubiy o'rmon", southpeak = "Janub tepaligi", lakeside = "Ko'l bo'yi", falls = "Daryo darasi", waterfall = "Katta sharshara", glacier = "Muzlik", basalt = "Bazalt ustunlar", "pass" = "Qorli dovon", ridge = "Shamol tizmasi", northwood = "Shimol o'rmoni", ford = "Daryo kechuvi", delta = "Daryo etagi", snow = "Oq cho'qqi", lakenorth = "Ko'l shimoli", westmeadow = "G'arb yaylovi", fjordhead = "Fyord boshi", fjordmouth = "Fyord og'zi", surf = "To'lqinlar sohili", blacksand = "Qora qum", palmbay = "Palmazor qo'ltig'i"}
+
+func _text(l: Label, size: int, c := Color.WHITE, w := 500) -> Label:
+	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "Segoe UI", "sans-serif"]); f.font_weight = w; var s := LabelSettings.new(); s.font = f; s.font_size = size; s.font_color = c; s.shadow_color = Color(0, 0, 0, .7); s.shadow_size = 7; s.shadow_offset = Vector2(0, 1); l.label_settings = s; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
+
+func _at(c: Control, preset: int, off: Rect2) -> void:
+	root.add_child(c); c.set_anchors_preset(preset); c.offset_left = off.position.x; c.offset_top = off.position.y; c.offset_right = off.end.x; c.offset_bottom = off.end.y
+
+func build() -> void:
+	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); bold = SystemFont.new(); bold.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "sans-serif"]); bold.font_weight = 600
+	_at(tacho, Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -250, 210, 210)); tacho.mouse_filter = Control.MOUSE_FILTER_IGNORE; tacho.draw.connect(_draw_tacho)
+	_at(_text(speed, 58, Color.WHITE, 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -188, 210, 70)); speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(gear, 20, Color(1, .78, .42), 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -112, 210, 24)); gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(info, 20, Color(.93, .95, .96)), Control.PRESET_BOTTOM_LEFT, Rect2(40, -128, 800, 64))
+	_at(compass, Control.PRESET_CENTER_TOP, Rect2(-260, 22, 520, 46)); compass.mouse_filter = Control.MOUSE_FILTER_IGNORE; compass.draw.connect(_draw_compass)
+	_at(_text(goal, 20, Color(1, .86, .6)), Control.PRESET_CENTER_TOP, Rect2(-300, 72, 600, 24)); goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(toast_l, 44, Color.WHITE, 600), Control.PRESET_CENTER_TOP, Rect2(-600, 150, 1200, 60)); toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(sub, 24, Color(1, .88, .68)), Control.PRESET_CENTER_TOP, Rect2(-600, 208, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
+	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -52, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — qo'l tormozi    C — kamera    L — chiroq    R — yo'lga qaytish    T — vaqtni surish    Q — past uzatma    E — blokirovka    M — xarita    Esc — menyu"
+	_map(); _menu()
+
+func _btn(t: String, f: Callable) -> Button:
+	var b := Button.new(); b.text = t; b.pressed.connect(f); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36); return b
+
+func _menu() -> void:
+	var th := Theme.new(); th.default_font = bold; th.default_font_size = 15; var mk := func(c: Color, r := 8, b := Color.TRANSPARENT) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6; s.border_color = b; s.set_border_width_all(1 if b.a > 0 else 0); return s
+	th.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, .07))); th.set_stylebox("hover", "Button", mk.call(Color(1, .72, .35, .28))); th.set_stylebox("pressed", "Button", mk.call(Color(1, .72, .35, .5))); th.set_stylebox("focus", "Button", mk.call(Color(1, 1, 1, .0), 8, Color(1, .78, .42, .9))); th.set_stylebox("panel", "PanelContainer", mk.call(Color(.05, .065, .075, .92), 16)); menu.theme = th
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 18)
+	pad.add_child(v); menu.add_child(pad); _at(menu, Control.PRESET_CENTER, Rect2(-430, -330, 860, 660)); menu.visible = false
+	var sec := func(t: String, cols: int, items: Array) -> void:
+		v.add_child(_text(Label.new(), 14, Color(1, .8, .5), 600)); (v.get_child(-1) as Label).text = t; var g := GridContainer.new(); g.columns = cols; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
+		for b: Button in items: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
+	var a := []; for k: String in Vehicle.SPECS: a.append(_btn(Vehicle.SPECS[k].title, func() -> void: pick_car.emit(k)))
+	sec.call("Mashina", 4, a); a = []; for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: set_season.emit(i)))
+	sec.call("Fasl", 4, a); a = []; for i in 7: a.append(_btn(Weather.KINDS[i] if i != 2 else "Yomg'ir / qor", func() -> void: set_weather.emit(i)))
+	sec.call("Ob-havo", 7, a); a = []; for q in [["Quyosh chiqishi", 6.25], ["Ertalab", 8.5], ["Tush", 12.5], ["Quyosh botishi", 17.55], ["Tun", 22.0]]: a.append(_btn(q[0], func() -> void: set_hour.emit(q[1])))
+	var fl := _btn("Vaqt: to'xtagan", func() -> void: pass); fl.pressed.connect(func() -> void: game.weather.flow = not game.weather.flow; fl.text = "Vaqt: o'zi yuradi" if game.weather.flow else "Vaqt: to'xtagan"); a.append(fl)
+	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
+	a.append(_btn("Musiqa: yoq/o'chir", func() -> void: music.emit(true))); sec.call("Grafika va ovoz", 4, a)
+	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 2, a)
+
+func toggle_menu() -> void:
+	menu.visible = not menu.visible; map.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu.visible else Input.MOUSE_MODE_CAPTURED
+	if menu.visible: (menu.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+
+func _map() -> void:
+	_at(map, Control.PRESET_CENTER, Rect2(-380, -380, 760, 760)); map.visible = false; map.draw.connect(_draw_map); map.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			for k: String in NAMES: if game.found.has(k) and (_mp(game.world.info.poi[k][0], game.world.info.poi[k][2]) - e.position).length() < 16: travel.emit(k); return)
+func toggle_map() -> void: map.visible = not map.visible; menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map.visible else Input.MOUSE_MODE_CAPTURED
+func _mp(x: float, z: float) -> Vector2: return Vector2((x + 2048) / 4096, (z + 2048) / 4096) * 760
+var map_tex: Texture2D
+func _draw_map() -> void:
+	if map_tex == null: map_tex = load("res://assets/world/map.jpg")
+	map.draw_rect(Rect2(-10, -10, 780, 780), Color(.05, .06, .07, .9)); map.draw_texture_rect(map_tex, Rect2(0, 0, 760, 760), false)
+	for k: String in NAMES:
+		var p := _mp(game.world.info.poi[k][0], game.world.info.poi[k][2]); var f: bool = game.found.has(k); map.draw_circle(p, 7, Color(0, 0, 0, .6)); map.draw_circle(p, 5, Color(1, .78, .4) if f else Color(1, 1, 1, .55)); map.draw_string_outline(bold, p + Vector2(10, 5), NAMES[k] if f else "?", 0, -1, 14, 5, Color(0, 0, 0, .7)); map.draw_string(bold, p + Vector2(10, 5), NAMES[k] if f else "?", 0, -1, 14)
+	var c: Vehicle = game.car; var q := _mp(c.global_position.x, c.global_position.z); var d := Vector2(c.global_basis.z.x, c.global_basis.z.z).normalized(); var n := Vector2(-d.y, d.x); map.draw_colored_polygon(PackedVector2Array([q + d * 14, q - d * 8 + n * 8, q - d * 4, q - d * 8 - n * 8]), Color(.95, .25, .12))
+	map.draw_string(bold, Vector2(12, 750), "Topilgan joyni bosing — o'sha yerga ko'chasiz", 0, -1, 14, Color(1, 1, 1, .8))
+
+func _draw_tacho() -> void:
+	var c := Vector2(105, 105); var a0 := PI * .78; var a1 := PI * 2.22; var r: float = clampf(game.car.engine * 9.549 / 6000.0, 0, 1); tacho.draw_arc(c, 92, a0, a1, 64, Color(0, 0, 0, .35), 9, true); tacho.draw_arc(c, 92, a0, a1, 64, Color(1, 1, 1, .22), 4, true); tacho.draw_arc(c, 92, lerpf(a0, a1, .87), a1, 16, Color(1, .25, .15, .6), 4, true); tacho.draw_arc(c, 92, a0, lerpf(a0, a1, r), 64, Color(1, .8, .45) if r < .87 else Color(1, .3, .2), 5, true)
+	for i in 4: # wheel state: load and slip
+		var w: Vehicle.Wheel = game.car.wheels[i]; var p := c + Vector2(-9 if w.left else 9, 56 + (0 if w.front else 17)); tacho.draw_rect(Rect2(p - Vector2(3.5, 6), Vector2(7, 12)), Color(1, 1, 1, .25) if not w.contact else (Color(1, .35, .2) if w.slip > 3 else Color(.6, .9, .55)))
+
+func _draw_compass() -> void:
+	var f: Vector3 = -game.cam.global_basis.z; var h := atan2(f.x, -f.z); var w := 520.0; compass.draw_rect(Rect2(0, 42, w, 1), Color(1, 1, 1, .35))
+	var put := func(b: float, t: String, c: Color, s: int) -> void: var d := wrapf(b - h, -PI, PI); if absf(d) < 1.05: var x := w * .5 + d / 1.05 * w * .5; var al := 1.0 - pow(absf(d) / 1.05, 3); var sz := bold.get_string_size(t, 0, -1, s); var cc := Color(c, c.a * al); compass.draw_string_outline(bold, Vector2(x - sz.x * .5, 34), t, 0, -1, s, 4, Color(0, 0, 0, .4 * al)); compass.draw_string(bold, Vector2(x - sz.x * .5, 34), t, 0, -1, s, cc)
+	for q in [["Shim", 0.0], ["Sharq", PI / 2], ["Jan", PI], ["G'arb", -PI / 2]]: put.call(q[1], q[0], Color.WHITE, 17)
+	for i in 24: if i % 6 != 0: put.call(i * TAU / 24, "·", Color(1, 1, 1, .6), 17)
+	if game.target != "": var p: Array = game.world.info.poi[game.target]; var c: Vector3 = game.car.global_position; put.call(atan2(p[0] - c.x, -(p[2] - c.z)), "◆", Color(1, .75, .3), 22)
+
+func toast(t: String, s: String) -> void: toast_l.text = t; sub.text = s; toast_t = 5.0
+
+func _process(dt: float) -> void:
+	toast_t = maxf(toast_t - dt, 0); var a := clampf(toast_t, 0, 1); toast_l.modulate.a = a; sub.modulate.a = a; var c: Vehicle = game.car; speed.text = str(int(absf(c.speed) * 3.6)); var gt := "R" if c.gear < 0 else str(c.gear); gear.text = "%s   %s%s" % [gt, "4L" if c.low_range else "4H", "   BLOK" if c.lock else ""]
+	info.text = "%s\n%s   ·   balandlik %d m   ·   qiyalik %d°" % [Vehicle.SPECS[c.kind].title, game.weather.label(), int(c.global_position.y), int(rad_to_deg(acos(clampf(c.global_basis.y.y, -1, 1))))]
+	if game.target != "": var p: Array = game.world.info.poi[game.target]; goal.text = "◆ Yangi joy: %d m      Topildi: %d / %d" % [int(Vector2(p[0] - c.global_position.x, p[2] - c.global_position.z).length()), game.found.size(), NAMES.size()]
+	else: goal.text = "Barcha joylar topildi!"
+	fps.text = "%d FPS" % Engine.get_frames_per_second(); tacho.queue_redraw(); compass.queue_redraw(); if map.visible: map.queue_redraw()
+	hint.modulate.a = move_toward(hint.modulate.a, 0.0 if game.played > 14.0 else 1.0, dt)

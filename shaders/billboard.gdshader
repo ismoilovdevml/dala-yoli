@@ -1,0 +1,27 @@
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords, diffuse_lambert_wrap;
+#include "world.gdshaderinc"
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform float near = 300.0;
+const float SIZE[6] = float[](15.947, 19.826, 10.798, 13.740, 15.298, 13.585);
+varying vec2 uv; varying flat float rnd; varying flat float fade; varying flat float kind;
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); kind = floor(INSTANCE_CUSTOM.x + .5); rnd = hash12(o.xz);
+	int k = int(kind); float d = distance(o.xz, cam_pos.xz); fade = smoothstep(near - 12.0, near, d);
+	vec3 f = normalize(vec3(cam_pos.x - o.x, 0.0, cam_pos.z - o.z)), r = vec3(f.z, 0.0, -f.x);
+	vec2 q = UV; q.y = 1.0 - q.y; float m = INSTANCE_CUSTOM.y > .5 ? 1.0 : -1.0;
+	VERTEX = o + r * (q.x - .5) * SIZE[k] * s * m + vec3(0, q.y * SIZE[k] * s, 0) + tree_lean(o.xz, q.y * SIZE[k] * s, TIME);
+	NORMAL = normalize(r * (q.x - .5) * 3.2 * m + vec3(0, .25 + q.y * .5, 0) + f * .55);
+	uv = (vec2(mod(kind, 4.0), floor(kind / 4.0)) + clamp(vec2(q.x, 1.0 - q.y), .002, .998)) * vec2(.25, .5);
+	if (fade <= 0.0) VERTEX = o;
+}
+void fragment() {
+	vec4 t = texture(atlas, uv); float lv = max(textureQueryLod(atlas, uv).x, 0.0);
+	if (fade < .999 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715)))) > fade) discard;
+	ALPHA = t.a * (1.0 + lv * .3); ALPHA_SCISSOR_THRESHOLD = .4;
+	vec3 c = t.rgb * (1.0 + (rnd - .5) * .5); c = mix(c, c * vec3(1.5, 1.12, .6), .25 * smoothstep(.45, 1.0, rnd));
+	float con = step(kind, 2.5); c = season_leaf(c, rnd, uv.y > .0 ? con : 1.0); c = mix(c, vec3(.62, .67, .74), snow_cover * (con > .5 ? .5 : .3) * smoothstep(.1, .3, t.g + .15));
+	if (con < .5 && winter > .01 && hash12(floor(uv * vec2(700.0, 350.0))) < winter * .5) discard;
+	ALBEDO = c * (kind < 2.5 ? 1.25 : 1.15); ROUGHNESS = .9; SPECULAR = .1; BACKLIGHT = c * vec3(.9, 1.1, .4) * (kind < 2.5 ? .5 : 1.4);
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+}

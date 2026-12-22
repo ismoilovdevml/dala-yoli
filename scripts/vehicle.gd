@@ -1,0 +1,317 @@
+class_name Vehicle extends RigidBody3D
+## Off-road vehicle simulation. Forward is +Z, left is +X (matches the models).
+## Per wheel: enveloping multi-ray contact, progressive long-travel suspension, and a transient
+## (bristle deflection) tyre with combined slip, so the car holds on slopes, digs, slides and hops.
+
+const SPECS := {
+	"lc300": {title = "Toyota Land Cruiser 300", mass = 2700.0, torque = 650.0, hz = 1.42, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.68},
+	"lc200": {title = "Toyota Land Cruiser 200", mass = 2750.0, torque = 615.0, hz = 1.4, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.05, grip = 1.0, com = 0.68},
+	"lc70": {title = "Toyota Land Cruiser 70", mass = 1950.0, torque = 430.0, hz = 1.5, bump = 0.19, droop = 0.27, wheel = 1.05, lift = 0.05, grip = 1.03, com = 0.64},
+	"tacoma": {title = "Toyota Tacoma TRD", mass = 2150.0, torque = 440.0, hz = 1.42, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.045, grip = 1.02, com = 0.62},
+	"hilux": {title = "Toyota Hilux", mass = 2250.0, torque = 500.0, hz = 1.48, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.62},
+	"runner4": {title = "Toyota 4Runner", mass = 2300.0, torque = 460.0, hz = 1.45, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.65},
+	"raptor": {title = "Ford F-150 Raptor", mass = 2850.0, torque = 740.0, hz = 1.3, bump = 0.25, droop = 0.3, wheel = 1.05, lift = 0.027, grip = 1.04, com = 0.66},
+	"ranger": {title = "Ford Ranger Raptor", mass = 2450.0, torque = 583.0, hz = 1.34, bump = 0.22, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.03, com = 0.63},
+	"bronco": {title = "Ford Bronco", mass = 2350.0, torque = 563.0, hz = 1.36, bump = 0.21, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.04, com = 0.64},
+	"wrangler": {title = "Jeep Wrangler", mass = 2050.0, torque = 470.0, hz = 1.4, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.62},
+	"def110": {title = "Land Rover Defender 110 klassik", mass = 2150.0, torque = 400.0, hz = 1.45, bump = 0.2, droop = 0.3, wheel = 1.05, lift = 0.04, grip = 1.04, com = 0.7},
+	"defender": {title = "Land Rover Defender", mass = 2550.0, torque = 550.0, hz = 1.38, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.041, grip = 1.0, com = 0.68},
+	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55},
+	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6},
+}
+const SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
+	"grass": [.72, .035, 0.0, .010, Color(.35, .32, .2)], "forest": [.66, .045, .01, .016, Color(.25, .19, .12)], "dirt": [.74, .025, 0.0, .013, Color(.42, .36, .29)],
+	"mud": [.44, .10, .10, .014, Color(.14, .115, .09)], "rock": [.95, .014, 0.0, .006, Color(.5, .47, .43)], "gravel": [.64, .04, .02, .020, Color(.45, .42, .37)],
+	"sand": [.55, .11, .09, .006, Color(.72, .62, .46)], "snow": [.45, .06, .035, .004, Color(.95, .97, 1.0)], "riverbed": [.52, .06, .02, .028, Color(.4, .4, .38)]}
+const GEARS := [4.7, 3.1, 2.1, 1.6, 1.25, 1.0]
+const FINAL := 3.7
+
+class Wheel:
+	var node: Node3D
+	var rest: Vector3
+	var r: float
+	var front: bool
+	var left: bool
+	var w := 0.0            # spin, rad/s
+	var spin := 0.0
+	var s := 0.0            # hub offset from ride height
+	var ps := 0.0
+	var z := Vector2.ZERO   # tyre deflection: x along, y across
+	var load := 0.0
+	var contact := false
+	var point := Vector3.ZERO
+	var normal := Vector3.UP
+	var slip := 0.0         # sliding speed at the contact patch, m/s
+	var side := 0.0
+	var surf := "grass"
+	var water := 0.0
+	var fx := 0.0
+	var dig := 0.0          # how deep a spinning wheel has burrowed, m
+
+var world: World
+var weather: Node
+var spec: Dictionary
+var kind := ""
+var wheels: Array[Wheel] = []
+var body: Node3D
+var steering_wheel: Node3D
+var overlay: ShaderMaterial
+var lamp_mats: Array[StandardMaterial3D] = []
+var head: Array[SpotLight3D] = []
+var throttle := 0.0
+var brake := 0.0
+var steer_in := 0.0
+var handbrake := 0.0
+var steer := 0.0
+var kick := 0.0             # steering feedback from ruts and rocks
+var kick_v := 0.0
+var gear := 1
+var low_range := false
+var lock := false
+var engine := 90.0          # rad/s
+var shift_t := 0.0
+var speed := 0.0            # signed forward speed, m/s
+var g_force := Vector3.ZERO
+var mud := 0.0
+var wet := 0.0
+var submerged := 0.0
+var shake := 0.0
+## Foot of the windscreen (height, forward), measured with tests/hood.gd: the bonnet camera sits there.
+const HOOD := {"lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
+## Skin of the car in front of its lamps: [head and fog lamps, tail lamps], left side, measured with tests/lampz.gd.
+const LAMPS := {
+	"lc300": [[Vector3(.72, 1.10, 2.28), Vector3(.80, .70, 2.32)], [Vector3(.80, 1.20, -2.31)]],
+	"lc200": [[Vector3(.78, 1.02, 2.18)], [Vector3(.75, 1.15, -2.35)]],
+	"lc70": [[Vector3(.53, .98, 1.77)], [Vector3(.82, .90, -1.76)]],
+	"tacoma": [[Vector3(.70, .98, 2.49)], [Vector3(.84, 1.00, -2.63)]],
+	"hilux": [[Vector3(.72, 1.00, 2.36)], [Vector3(.82, .90, -2.57)]],
+	"runner4": [[Vector3(.70, .98, 2.20)], [Vector3(.75, 1.00, -2.27)]],
+	"raptor": [[Vector3(.80, .90, 2.57), Vector3(.80, .70, 2.57)], [Vector3(.93, .80, -2.71)]],
+	"ranger": [[Vector3(.74, 1.02, 2.37)], [Vector3(.84, 1.00, -2.61)]],
+	"bronco": [[Vector3(.69, 1.02, 2.33)], [Vector3(.74, 1.12, -2.04)]],
+	"wrangler": [[Vector3(.49, 1.03, 1.77)], [Vector3(.72, 1.07, -1.77)]],
+	"def110": [[Vector3(.64, 1.02, 2.24)], [Vector3(.72, .87, -2.36)]],
+	"defender": [[Vector3(.65, 1.00, 2.28)], [Vector3(.64, 1.17, -2.10), Vector3(.64, 1.00, -2.10)]],
+	"rock-crawler": [[Vector3(.25, 1.82, .35)], [Vector3(.30, .92, -1.90)]],
+	"desert-prerunner": [[Vector3(.64, .93, 2.12), Vector3(.72, .62, 2.34)], [Vector3(.85, 1.04, -3.04)]],}
+var glow: Array[Dictionary] = [] # {mat, kind}: camera-facing glow of every lamp
+var tail_light: OmniLight3D
+var lights_on := false
+var auto_input := false     # scripted tests drive the car themselves
+var prev_v := Vector3.ZERO
+signal hit(strength: float, what: String) # what: tree, rock or ground
+signal splash(at: Vector3, strength: float)
+var was_wet := false
+
+func setup(k: String) -> void:
+	kind = k; spec = SPECS[k]
+	for c in get_children(): c.free()
+	wheels.clear(); head.clear(); lamp_mats.clear(); glow.clear()
+	mass = spec.mass; center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.com - .08, .05); var m: float = mass
+	inertia = Vector3(m * 1.85, m * 2.0, m * .58); can_sleep = false; continuous_cd = true; contact_monitor = true; max_contacts_reported = 6; linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = .15
+	var pm := PhysicsMaterial.new(); pm.friction = .35; pm.bounce = .05; physics_material_override = pm
+	var scene: Node = load("res://assets/cars/%s.glb" % k).instantiate(); add_child(scene)
+	body = scene.find_child("Body", true, false); body.position.y += spec.lift; steering_wheel = scene.find_child("Steering_Wheel", true, false); steering_wheel.reparent(body)
+	for c in scene.find_children("Spare_Wheel*", "Node3D", true, false):
+		if c.get_parent() != body: c.reparent(body)
+	overlay = ShaderMaterial.new(); overlay.shader = load("res://shaders/dirt.gdshader")
+	for n in ["FL", "FR", "RL", "RR"]:
+		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
+		w.rest.x *= 1.03; w.node.position = w.rest; wheels.append(w)
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; mi.layers = 2 # layer 2: reflects the probe, is not drawn into it
+		var on_body: bool = body.is_ancestor_of(mi) or mi == body
+		for i in mi.mesh.get_surface_count():
+			var mt := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if mt == null: continue
+			var nm: String = mt.resource_name; var q := mt.duplicate() as BaseMaterial3D; mi.set_surface_override_material(i, q)
+			if nm.begins_with("Paint"): q.clearcoat_enabled = true; q.clearcoat = 1.0; q.clearcoat_roughness = .03; q.metallic = .28; q.metallic_specular = .5; q.roughness = .34
+			if not nm in ["Tyre"] and k not in ["rock-crawler", "desert-prerunner"] and on_body: q.cull_mode = BaseMaterial3D.CULL_DISABLED
+			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, .55); q.roughness = .03; q.metallic = .2
+			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, .14); q.roughness = .02
+			if nm.begins_with("Chrome"): q.metallic = 1.0; q.roughness = .14
+			if nm.begins_with("Lens_Tail"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.55, .02, .015, .6); q.roughness = .05
+			for lamp: String in ["LED_Red", "Lens_Red", "Lens_Tail", "LED", "Projector"]: # exported names carry suffixes such as "LED.001"
+				if nm.begins_with(lamp): q.set_meta("lamp", lamp); lamp_mats.append(q); break
+			if nm.begins_with("Tyre") or nm.begins_with("Tread") or nm == "Sidewall": q.roughness = .92
+			if on_body and not nm.begins_with("Glass") and mi != steering_wheel and not steering_wheel.is_ancestor_of(mi): q.next_pass = overlay
+	var L: float = wheels[0].rest.z - wheels[2].rest.z; var crawler := k == "rock-crawler"
+	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
+		var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = b[0]; x.margin = .04; c.shape = x; c.position = b[1]; add_child(c)
+	for sd in [-.62, .62]:
+		var l := SpotLight3D.new(); l.position = Vector3(sd, .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
+	for side in 2:
+		for at: Vector3 in LAMPS[k][side]:
+			for sd in [-1.0, 1.0]:
+				if side == 0: _glow(Vector3(at.x * sd, at.y, at.z), "head" if at.y > .8 else "fog")
+				else: _glow(Vector3(at.x * sd, at.y, at.z), "tail"); _glow(Vector3((at.x - .02) * sd, at.y - .10, at.z), "back")
+	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[k][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
+	set_lights(lights_on); _lamps()
+
+func _glow(at: Vector3, what: String) -> void:
+	var o := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); o.mesh = q; o.position = at; o.layers = 2; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.extra_cull_margin = 2
+	if at.z < 0: o.rotation.y = PI
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/lamp.gdshader"); m.set_shader_parameter("beam", 1.0 if what == "head" else 0.0)
+	m.set_shader_parameter("size", {head = .62, fog = .26, tail = .34, back = .22}[what]); m.set_shader_parameter("color", Color(1, .045, .02) if what == "tail" else Color(1, .93, .82)); o.material_override = m; body.add_child(o); glow.append({mat = m, kind = what})
+
+func set_lights(on: bool) -> void:
+	lights_on = on
+	for l in head: l.light_energy = 14.0 if on else 0.0; l.visible = on
+
+var lamp_state := -1
+## Tail lamps glow with the headlights, flare up on the brakes; white lamps show reverse gear.
+func _lamps() -> void:
+	var braking := brake > .05 or handbrake > .5; var state := int(braking) + 2 * int(lights_on) + 4 * int(gear < 0)
+	if state == lamp_state and not glow.is_empty() and glow[0].has("set"): return
+	lamp_state = state
+	for m in lamp_mats:
+		var n: String = m.get_meta("lamp"); var red := n in ["LED_Red", "Lens_Red", "Lens_Tail"]; var e := 0.0
+		if red: e = 1.5 if braking else (.45 if lights_on else 0.0) # more than this and the tone mapper washes red out to pink
+		else: e = 9.0 if lights_on else .9 # driving lights burn by day as well
+		m.emission_enabled = e > 0; m.emission = Color(1, .01, .005) if red else Color(1, .95, .85); m.emission_energy_multiplier = e
+	for g in glow:
+		g.set = true; var p := 0.0
+		match g.kind:
+			"head": p = .85 if lights_on else .10
+			"fog": p = .7 if lights_on else .0
+			"tail": p = 1.0 if braking else (.22 if lights_on else 0.0)
+			"back": p = 1.1 if gear < 0 else 0.0
+		g.mat.set_shader_parameter("power", p)
+	tail_light.light_energy = 1.6 if braking else (.35 if lights_on else 0.0); tail_light.visible = braking or lights_on
+
+func place(at: Vector3, yaw: float) -> void:
+	var n := world.normal(at.x, at.z); var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - n * f.dot(n)).normalized(); var b := Basis(n.cross(f), n, f)
+	global_transform = Transform3D(b, Vector3(at.x, world.height(at.x, at.z) + .25, at.z)); linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO; prev_v = Vector3.ZERO
+	for w in wheels: w.dig = 0; w.w = 0; w.z = Vector2.ZERO; w.s = 0; w.ps = 0
+	gear = 1; reset_physics_interpolation()
+
+func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
+	if absf(p.y - world.height(p.x, p.z)) > .12: return "rock"
+	var m := world.surface(p.x, p.z); var alt := p.y - World.SNOW_LINE
+	if n.y < .74: return "rock"
+	if alt > 0 or (weather.snow > .45 and m.r < .7) or weather.snow > .8: return "snow"
+	if m.a > .4 and p.y > 3.0: return "riverbed"
+	if p.y < 3.4 and (p.x > 700 or p.z < -1350): return "sand"
+	var rain: float = weather.wetness
+	if m.r > .45: return "mud" if m.g + rain * .45 > .58 else "dirt"
+	return "forest" if m.b > .5 else "grass"
+
+# ------------------------------------------------------------------ simulation
+func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	if world == null or wheels.is_empty(): return
+	var dt := st.step; var T := st.transform; var up := T.basis.y; var fwd := T.basis.z; var space := st.get_space_state(); var com := T * center_of_mass
+	speed = st.linear_velocity.dot(fwd); var av := absf(speed); var m: float = spec.mass; var share := m * .25
+	var a := (st.linear_velocity - prev_v) / dt; prev_v = st.linear_velocity; g_force = g_force.lerp(T.basis.inverse() * a / 9.81, .12)
+	# steering: slower and shallower with speed, plus kick from the front tyres
+	var lim := lerpf(.62, .13, clampf(av / 32.0, 0, 1) ** .7); steer = move_toward(steer, steer_in * lim, dt * lerpf(1.9, .75, clampf(av / 25.0, 0, 1)))
+	var align := 0.0; for w in wheels: if w.front: align += w.fx * (1.0 if w.left else -1.0) * .00001 - w.side * .0000015
+	kick_v += (align * 160.0 - kick * 420.0 - kick_v * 16.0) * dt; kick = clampf(kick + kick_v * dt, -.09, .09); var ang := steer + kick
+	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP); q.exclude = [get_rid()]; q.hit_from_inside = false
+	var ks: float = share * pow(TAU * spec.hz, 2); var sag := share * 9.81 / ks; var cs := 2.0 * sqrt(ks * share); var bump: float = spec.bump; var droop: float = spec.droop; shake = 0.0; submerged = 0.0
+	# ---- contacts and suspension
+	for w in wheels:
+		var hd := (fwd * cos(ang) + T.basis.x * sin(ang)) if w.front else fwd; var top := T * (w.rest + Vector3(0, bump + .35, 0)); var best := -9.0; w.contact = false
+		for k in 5:
+			var th := (k - 2) * .42; var o := top + hd * w.r * sin(th); var rc := w.r * cos(th); q.from = o; q.to = o - up * (.35 + bump + droop + rc); var h := space.intersect_ray(q)
+			if h.is_empty() or h.normal.dot(up) < .25: continue
+			var s := bump + .35 + rc - o.distance_to(h.position)
+			if s > best: best = s; w.point = h.position; w.normal = h.normal; w.contact = true
+		if w.contact:
+			w.surf = surface_at(w.point, w.normal, null); var sf: Array = SURF[w.surf]; var rp: float = sf[3]
+			best += (sin(w.point.x * 7.3 + w.point.z * 4.1) + sin(w.point.x * 3.1 - w.point.z * 8.7) + sin((w.point.x + w.point.z) * 17.0) * .6) * rp * clampf(av * .4, 0, 1) # small stones and clods
+			# a wheel that spins on the spot in soft ground digs itself in; rolling out of the hole undoes it
+			var soft: float = {"mud": .16, "sand": .14, "snow": .13, "riverbed": .06, "dirt": .05 + .05 * weather.wetness, "forest": .05, "grass": .035}.get(w.surf, 0.0)
+			w.dig = clampf(w.dig + (clampf((w.slip - 1.2) / 6.0, 0, 1) * clampf(1.0 - av / 5.0, 0, 1) * .09 - av * .035) * dt, 0.0, soft); best -= w.dig
+			w.s = best
+		else: w.s = maxf(w.ps - 3.5 * dt, -droop)
+		var v := (w.s - w.ps) / dt; w.ps = w.s; v = clampf(v, -6, 6); shake += absf(v)
+		if w.contact:
+			var n := ks * (w.s + sag) * (1.0 + maxf(w.s, 0) * 1.6) + v * cs * (.34 if v > 0 else .52) # progressive spring, digressive damping
+			if w.s > bump * .62: n += ks * 6.0 * (w.s - bump * .62) + (maxf(v, 0) * cs * .9 if v > 0 else v * cs * 1.5) # bump stop: soaks the hit up instead of throwing the car back
+			w.load = clampf(n, 0, m * 9.81 * 2.2)
+		else: w.load = 0.0
+	for i in [0, 2]: # anti-roll bars
+		var l := wheels[i]; var r := wheels[i + 1]
+		if l.contact and r.contact: var f := (l.s - r.s) * ks * (.36 if i == 0 else .20); l.load = maxf(l.load + f, 0); r.load = maxf(r.load - f, 0)
+	# ---- drivetrain + tyres, substepped
+	var N := 8; var h := dt / N; var ratio := 0.0
+	if shift_t > 0: shift_t -= dt
+	if gear > 0: ratio = GEARS[gear - 1] * FINAL
+	elif gear < 0: ratio = -3.9 * FINAL
+	if low_range: ratio *= 2.6
+	var Iw := 1.9 * pow(spec.wheel, 2); var acc: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]; var vel: Array[Vector2] = []; var dirs: Array = []
+	for w in wheels:
+		var hd := (fwd * cos(ang) + T.basis.x * sin(ang)) if w.front else fwd; var f := (hd - w.normal * hd.dot(w.normal)).normalized(); var sd := w.normal.cross(f); var pv := st.linear_velocity + st.angular_velocity.cross(w.point - com); vel.append(Vector2(pv.dot(f), pv.dot(sd))); dirs.append([f, sd])
+	var thr := throttle if shift_t <= 0 else .0
+	for _k in N:
+		var rpm := engine * 9.549; var tq: float = spec.torque * maxf(0, 1.0 - pow((rpm - 2700.0) / 4100.0, 2)); if rpm > 5400: tq = 0
+		var te := tq * thr - (18.0 + engine * .11) * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
+		var mean := 0.0; for w in wheels: mean += w.w * .25
+		var inp := mean * ratio; var sr := clampf(inp / maxf(engine, 40), -1, 2); var tc := .0115 * engine * engine * (1.0 - sr) * (1.0 + .75 * maxf(1.0 - maxf(sr, 0), 0)); if sr > 1: tc *= .7
+		if thr < .02 and brake > .1 and av < 1.5: tc *= .15
+		tc = clampf(tc, -350, 1100); engine = clampf(engine + (te - tc) / .32 * h, 60, 590); var drive := tc * ratio * .25 * .9
+		for i in 4:
+			var w := wheels[i]; var sf: Array = SURF[w.surf]; var vx := vel[i].x; var vy := vel[i].y; var vs := Vector2(w.w * w.r - vx, -vy); var F := Vector2.ZERO
+			if w.contact and w.load > 1:
+				var K := w.load * 26.0; var mu: float = sf[0] * spec.grip * (1.0 - weather.wetness * (.14 if w.surf != "sand" else -.08)); mu *= clampf(1.12 - w.load / (share * 9.81) * .10, .72, 1.12) # load sensitivity
+				if w.water > .25: mu *= .85
+				w.z += (vs - w.z * absf(w.w * w.r) / .40) * h; var lim2 := mu * (1.0 - .20 * clampf(vs.length() / 7.0, 0, 1)) * w.load; F = w.z * K + vs * w.load * .05
+				if F.length() > lim2: F = F.normalized() * lim2; w.z = w.z.limit_length(lim2 / K)
+			else: w.z = Vector2.ZERO
+			acc[i] += F / N; var bt := brake * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front else 0.0)
+			if brake > 0 and av > 4 and absf(vs.x) > av * .28: bt *= .35 # ABS
+			var res: float = bt + (w.load * sf[1] * w.r if w.contact else 6.0) + w.water * absf(w.w) * 9.0; w.w += (drive - F.x * w.r) / Iw * h; w.w = move_toward(w.w, 0, res / Iw * h); w.slip = vs.length(); w.side = F.y
+		for i in [0, 2]: # differentials: limited slip normally, solid when locked
+			var a0 := (wheels[i].w + wheels[i + 1].w) * .5; var b := 1.0 if lock else (.03 if i == 0 else .07); wheels[i].w = lerpf(wheels[i].w, a0, b); wheels[i + 1].w = lerpf(wheels[i + 1].w, a0, b)
+		var fa := (wheels[0].w + wheels[1].w) * .5; var ra := (wheels[2].w + wheels[3].w) * .5; var c := (fa + ra) * .5; var cb := .5 if handbrake < .1 else 0.0
+		for i in 4: wheels[i].w += (c - (fa if i < 2 else ra)) * cb
+	# ---- apply
+	var water_drag := 0.0
+	for i in 4:
+		var w := wheels[i]; w.fx = acc[i].x; var hub := T * (w.rest + Vector3(0, minf(w.s, bump), 0)); var lv := world.water(hub.x, hub.z); var was := w.water; w.water = clampf((lv - (hub.y - w.r)) / (w.r * 2.0), 0, 1)
+		if w.water > .04 and was <= .04 and st.linear_velocity.length() > 2: splash.emit(Vector3(hub.x, lv, hub.z), clampf(st.linear_velocity.length() / 10.0, .2, 1.5))
+		water_drag += w.water * .25
+		if not w.contact: continue
+		var sf: Array = SURF[w.surf]; var F: Vector3 = w.normal * w.load + dirs[i][0] * acc[i].x + dirs[i][1] * -(-acc[i].y); var pv: Vector2 = vel[i]
+		F -= (dirs[i][0] * pv.x + dirs[i][1] * pv.y).limit_length(1.0) * w.load * (sf[2] + w.dig * .9)                     # ploughing through soft ground
+		st.apply_force(F, w.point + up * w.r * .18 - T.origin)
+	for i in 6: # buoyancy and drag of the body itself
+		var lp := Vector3(.6 if i % 2 else -.6, .55, (i / 2 - 1) * 1.6); var p := T * lp; var lv := world.water(p.x, p.z); var dep := clampf(lv - p.y, 0, 1.1)
+		if dep > 0: submerged += dep / 6.0; var pv := st.linear_velocity + st.angular_velocity.cross(p - com); st.apply_force(Vector3.UP * dep * 1000 * 9.81 * .9 - pv * (dep * 900.0) - pv * pv.length() * dep * 260.0, p - T.origin)
+	var vv := st.linear_velocity; st.apply_central_force(weather.push(T.origin) * m); st.apply_central_force(-vv * vv.length() * .85 - vv * water_drag * 850.0)
+	var down := 0; for w in wheels: if w.contact: down += 1
+	if down < 4 and up.y > .3: st.apply_torque(-fwd * st.angular_velocity.dot(fwd) * m * (1.1 if down < 3 else .5)) # a driver catches the roll before it becomes a rollover
+	if not (wheels[0].contact or wheels[1].contact or wheels[2].contact or wheels[3].contact): st.apply_torque(T.basis.x * throttle * -m * .25 + T.basis.x * brake * m * .35)
+	for i in st.get_contact_count():
+		var im := st.get_contact_impulse(i).length() / m
+		if im > .35:
+			var what := "ground"; var co := st.get_contact_collider_object(i) as CollisionObject3D
+			if co: var ow := co.shape_owner_get_owner(co.shape_find_owner(st.get_contact_collider_shape(i))) as CollisionShape3D; if ow: what = "tree" if ow.shape is CylinderShape3D or ow.shape is CapsuleShape3D else ("rock" if ow.shape is ConvexPolygonShape3D else "ground")
+			hit.emit(im, what); break
+	# ---- gearbox
+	if gear > 0 and shift_t <= 0:
+		var e := engine * 9.549; var wm := absf(speed) / wheels[0].r * absf(ratio) * 9.549
+		if wm > lerpf(2300, 4700, throttle) and gear < 6: gear += 1; shift_t = .22
+		elif gear > 1 and wm < lerpf(1150, 2300, throttle): gear -= 1; shift_t = .18
+	# ---- dirt build-up
+	var sl := 0.0
+	for w in wheels: if w.contact and w.surf in ["mud", "dirt", "sand", "riverbed", "forest"]: sl += absf(w.w * w.r) * (.0007 if w.surf == "mud" else .00012) + w.slip * (.0012 if w.surf == "mud" else .0001)
+	mud = clampf(mud + sl * dt - (submerged * 1.2 + weather.rain * .010) * dt, 0, 1); wet = move_toward(wet, 1.0 if submerged > .02 or weather.rain > .2 else 0.0, dt * (.8 if submerged > .02 else .06))
+
+func drive(gas: float, brk: float, turn: float, hand: float) -> void:
+	## gas and brake as pressed by the player; the box picks reverse from standstill
+	steer_in = turn; handbrake = hand
+	if gear >= 0:
+		if brk > .1 and speed < .8 and gas < .1: gear = -1; shift_t = .15
+	elif gas > .1 and speed > -.8: gear = 1; shift_t = .15
+	if gear < 0: throttle = brk; brake = gas
+	else: throttle = gas; brake = brk
+
+func _process(dt: float) -> void:
+	if wheels.is_empty(): return
+	for w in wheels:
+		w.spin = fmod(w.spin + w.w * dt, TAU); var y: float = clampf(w.s, -spec.droop, spec.bump); w.node.position = w.node.position.lerp(w.rest + Vector3(0, y - (.03 if w.surf in ["mud", "sand", "snow"] and w.contact else .0), 0), 1.0 - exp(-dt * 45))
+		var camber := y * (.25 if w.left else -.25); w.node.basis = (Basis(Vector3.UP, steer + kick if w.front else 0.0) * Basis(Vector3(0, 0, 1), camber) * Basis(Vector3(1, 0, 0), w.spin)).scaled(Vector3.ONE * spec.wheel)
+	steering_wheel.rotation.z = -(steer + kick) * 9.0
+	var idle := sin(Time.get_ticks_msec() * .001 * engine * .5) * .0012 * clampf(1.6 - engine / 260.0, .15, 1); body.position.y = lerpf(body.position.y, .04 + spec.lift + idle, .5); body.rotation.z = idle * 1.2
+	overlay.set_shader_parameter("mud", mud); overlay.set_shader_parameter("wet", wet); _lamps()

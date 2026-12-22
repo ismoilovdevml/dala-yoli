@@ -1,0 +1,28 @@
+extends Node
+## OFFROAD_TEST=keys : presses every key the way a player does and checks that the game reacts (works headless).
+var g: Node
+func _tap(k: Key) -> void:
+	for on in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; Input.parse_input_event(e)
+		for i in 4: await get_tree().process_frame
+func _ready() -> void: call_deferred("_run")
+func _ok(n: String, b: bool) -> void: print("KM %s %s" % ["ok  " if b else "FAIL", n])
+func _run() -> void:
+	var c: Vehicle = g.car
+	for i in 30: await get_tree().physics_frame
+	var m: int = g.mode; await _tap(KEY_C); _ok("C camera", g.mode != m)
+	var l: bool = c.lights_on; await _tap(KEY_L); _ok("L lights", c.lights_on != l)
+	l = c.low_range; await _tap(KEY_Q); _ok("Q low range", c.low_range != l)
+	l = c.lock; await _tap(KEY_E); _ok("E lock", c.lock != l)
+	l = g.hud.root.visible; await _tap(KEY_H); _ok("H hides the HUD", g.hud.root.visible != l); await _tap(KEY_H)
+	l = g.hud.fps.visible; await _tap(KEY_F3); _ok("F3 fps", g.hud.fps.visible != l)
+	await _tap(KEY_M); _ok("M opens the map", g.hud.map.visible); await _tap(KEY_M); _ok("M closes the map", not g.hud.map.visible)
+	await _tap(KEY_ESCAPE); _ok("Esc opens the menu", g.hud.menu.visible); await _tap(KEY_ESCAPE); _ok("Esc closes the menu", not g.hud.menu.visible)
+	var at := Vector3(150, 0, 215); g.world.collide(at); c.place(at, .4)
+	for i in 60: await get_tree().physics_frame
+	var p := c.global_position; await _tap(KEY_R)
+	for i in 60: await get_tree().physics_frame
+	_ok("R back to the trail (moved %.0f m)" % p.distance_to(c.global_position), p.distance_to(c.global_position) > 30)
+	p = c.global_position; g.go("gate")
+	for i in 60: await get_tree().physics_frame
+	_ok("map travel (moved %.0f m)" % p.distance_to(c.global_position), p.distance_to(c.global_position) > 100); get_tree().quit()

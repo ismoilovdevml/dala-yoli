@@ -1,0 +1,98 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+#include "world.gdshaderinc"
+uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray nra : filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec3 wp;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wp.y = ground(wp.xz) - COLOR.r * 6.0;
+	VERTEX.y = wp.y - MODEL_MATRIX[3].y;
+	NORMAL = ground_normal(wp.xz);
+	TANGENT = vec3(1, 0, 0); BINORMAL = vec3(0, 0, 1);
+}
+
+struct Acc { vec3 c; vec3 n; float r; float ao; float w; };
+void lay(inout Acc s, float layer, float w, vec2 uv, vec2 dx, vec2 dy, vec3 tint, float keep, float ns, float far) {
+	if (w < .02) return;
+	vec4 a = textureGrad(alb, vec3(uv, layer), dx, dy);
+	vec4 n = textureGrad(nra, vec3(uv, layer), dx, dy);
+	if (far > .01) a.rgb = mix(a.rgb, textureGrad(alb, vec3(uv.yx * .137, layer), dx.yx * .137, dy.yx * .137).rgb, far * .6);
+	float l = dot(a.rgb, vec3(.3, .55, .15));
+	a.rgb = mix(tint * l * 4.0, a.rgb * tint, keep);
+	float k = w * w * (.08 + a.a) ; k = pow(k, 1.5);
+	s.c += a.rgb * k; s.n += vec3((n.r * 2.0 - 1.0) * ns, 0, -(n.g * 2.0 - 1.0) * ns) * k; s.r += n.b * k; s.ao += n.a * k; s.w += k;
+}
+
+void fragment() {
+	vec2 p = wp.xz; float d = distance(cam_pos, wp);
+	vec2 nn = texture(normal_tex, map_uv(p)).rg * 2.0 - 1.0;
+	vec3 N = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), .02)), nn.y);
+	vec4 m = texture(mask_tex, map_uv(p)), m2 = texture(mask2_tex, map_uv(p));
+	float jit = fbm3(p * .35) - .5, slope = 1.0 - N.y;
+	float rock = smoothstep(.20, .33, slope + jit * .10);
+	float snow = snow_on(wp, N, jit) * mix(1.0, .55, m.r * (1.0 - smoothstep(280.0, 340.0, wp.y))) * smoothstep(.2, 1.2, wp.y);
+	float sand = smoothstep(5.0, 2.2, wp.y + jit * 3.0) * smoothstep(1500.0, 900.0, -p.x + 1500.0);
+	float peb = smoothstep(.25, .7, m.a + jit * .5) * (1.0 - sand);
+	float tr = smoothstep(.25, .75, m.r + jit * .55);
+	float mud = tr * smoothstep(.35, .7, m.g + jit * .4), dirt = tr - mud;
+	float forest = smoothstep(.15, .7, m.b + jit * .5);
+	float base = (1.0 - rock) * (1.0 - tr);
+	float ice = smoothstep(.3, .6, m2.g + jit * .2), lava = smoothstep(.25, .6, m2.r + jit * .5) * (1.0 - tr) * (1.0 - rock);
+	float g = base * (1.0 - forest) * (1.0 - sand) * (1.0 - peb), f = base * forest * (1.0 - sand) * (1.0 - peb);
+	vec2 dx = dFdx(p), dy = dFdy(p); float far = smoothstep(18.0, 120.0, d);
+	Acc s = Acc(vec3(0), vec3(0), 0.0, 0.0, 1e-5);
+	vec3 md = meadow(p, wp.y, m.b);
+	float ns = 1.0 - smoothstep(60.0, 400.0, d) * .7, ik = 1.0 - snow;
+	lay(s, 0.0, g * ik * (1.0 - lava), p * .37, dx * .37, dy * .37, md, 0.0, .9 * ns, far);
+	lay(s, 1.0, f * ik, p * .31, dx * .31, dy * .31, vec3(.42, .41, .30), 1.0, ns, far);
+	lay(s, 2.0, mud * ik, p * .42, dx * .42, dy * .42, vec3(.105, .088, .070), 0.0, 1.2 * ns, far);
+	lay(s, 3.0, dirt * ik, p * .36, dx * .36, dy * .36, mix(vec3(.128, .118, .105), vec3(.150, .128, .098), fbm3(p * .013)), 0.0, 1.3 * ns, far);
+	lay(s, 5.0, snow, p * .25, dx * .25, dy * .25, vec3(1.22, 1.28, 1.40), 1.0, .6 * ns, 0.0);
+	lay(s, 6.0, sand * ik * (1.0 - rock), p * .4, dx * .4, dy * .4, mix(vec3(.040, .040, .044), vec3(.30, .225, .145), m2.a), 0.0, ns, far); // black volcanic sand, golden in the south
+	lay(s, 7.0, peb * base * ik, p * .5, dx * .5, dy * .5, vec3(.112, .114, .118), .0, 1.4 * ns, far);
+	vec3 col = s.c, nd = s.n; float ro = s.r, ao = s.ao, w = s.w;
+	if (rock * ik > .02) { // triplanar scanned rock, at two scales so cliffs read from afar
+		vec3 b = pow(abs(N), vec3(3.0)); b /= b.x + b.y + b.z; float k = 0.0; vec3 rc = vec3(0), rn = vec3(0); float rr = 0.0, ra = 0.0;
+		vec3 q = wp * .17, qx = dFdx(q), qy = dFdy(q);
+		for (int i = 0; i < 3; i++) {
+			if (b[i] < .06) continue;
+			vec2 u = i == 0 ? q.zy : (i == 1 ? q.xz : q.xy), ux = i == 0 ? qx.zy : (i == 1 ? qx.xz : qx.xy), uy = i == 0 ? qy.zy : (i == 1 ? qy.xz : qy.xy);
+			vec4 a = textureGrad(alb, vec3(u, 4.0), ux, uy), n = textureGrad(nra, vec3(u, 4.0), ux, uy);
+			vec4 a2 = textureGrad(alb, vec3(u * .16 + .3, 4.0), ux * .16, uy * .16), n2 = textureGrad(nra, vec3(u * .16 + .3, 4.0), ux * .16, uy * .16);
+			vec2 t = (n.rg * 2.0 - 1.0) * ns * 1.2 + (n2.rg * 2.0 - 1.0) * 1.3;
+			rc += mix(a.rgb, a2.rgb, .3 + .4 * far) * (.55 + .9 * a2.a) * b[i]; rn += (i == 0 ? vec3(0, -t.y, t.x) : (i == 1 ? vec3(t.x, 0, -t.y) : vec3(t.x, -t.y, 0))) * b[i];
+			rr += n.b * b[i]; ra += n.a * n2.a * b[i];
+		}
+		float strata = .82 + .36 * vnoise(vec2(wp.y * .22 + fbm3(p * .02) * 5.0, 3.0));
+		rc = mix(rc, vec3(dot(rc, vec3(.33))), .75) * mix(vec3(.50, .53, .57), vec3(.62, .57, .52), fbm3(p * .008)) * strata; float ledge = smoothstep(.52, .78, N.y + (fbm3(p * .5) - .5) * .7 + rn.x * .15) * smoothstep(255.0, 170.0, wp.y) * smoothstep(5.0, 12.0, wp.y); rc = mix(rc, moss_col(p), ledge * .9);
+		k = pow(rock * rock * ik * .75, 1.5);
+		col += rc * k; nd += rn * k; ro += rr * k; ao += ra * k; w += k;
+	}
+	if (lava * ik > .02) { // hummocks of moss with bare basalt showing in the cracks
+		vec4 a = textureGrad(alb, vec3(p * .21, 4.0), dx * .21, dy * .21), n = textureGrad(nra, vec3(p * .21, 4.0), dx * .21, dy * .21); float up = smoothstep(.25, .6, a.a + (N.y - .82) * 1.4 + jit * .5);
+		vec4 f1 = textureGrad(alb, vec3(p * 1.1, 0.0), dx * 1.1, dy * 1.1), fn = textureGrad(nra, vec3(p * 1.1, 0.0), dx * 1.1, dy * 1.1); vec3 lc = mix(vec3(dot(a.rgb, vec3(.33))) * .42, moss_col(p) * mix(1.0, dot(f1.rgb, vec3(.33)) * 5.5, .75) * (.7 + .5 * a.a), up); n.rg = mix(n.rg, n.rg * .35 + fn.rg * .65, up); float k = pow(lava * lava * ik, 1.5); col += lc * k; nd += vec3(n.r * 2.0 - 1.0, 0, -(n.g * 2.0 - 1.0)) * 1.1 * ns * k; ro += .95 * k; ao += n.a * k; w += k;
+	}
+	col /= w; nd /= w; ro /= w; ao /= w;
+	if (ice > .01) { // glacier: blue in the crevasses, dirty bands of ash
+		float c1 = fbm3(p * .11), hd2 = ground(p) - .25 * (ground(p + vec2(5, 0)) + ground(p - vec2(5, 0)) + ground(p + vec2(0, 5)) + ground(p - vec2(0, 5))); float deep = smoothstep(.15, -1.1, hd2 + (c1 - .5) * .6), ash = smoothstep(.55, .75, fbm3(vec2(dot(p, vec2(.35, .94)) * .09, dot(p, vec2(.94, -.35)) * .006)));
+		vec3 ic = mix(vec3(.62, .73, .79), vec3(.07, .30, .44), deep); ic = mix(ic, vec3(.10, .10, .105), ash * .55); col = mix(col, ic, ice * (1.0 - snow * .6)); ro = mix(ro, mix(.55, .18, deep), ice); nd = mix(nd, vec3(c1 - .5, 0, fbm3(p * .13 + 9.0) - .5) * .8, ice * .7);
+	}
+	// tyre tracks around the car, then puddles in wet ruts
+	float near = smoothstep(50.0, 40.0, max(abs(p.x - car_pos.x), abs(p.y - car_pos.z)));
+	if (near > 0.0) {
+		vec2 tu = p / TRACK; float e = 1.0 / 2048.0, t = texture(track_tex, tu).r * near;
+		vec2 tg = vec2(texture(track_tex, tu + vec2(e, 0)).r - texture(track_tex, tu - vec2(e, 0)).r, texture(track_tex, tu + vec2(0, e)).r - texture(track_tex, tu - vec2(0, e)).r) * near;
+		float soft = 1.0 - rock; nd += vec3(tg.x, 0, tg.y) * .75 * soft; ao *= 1.0 - t * .35 * soft;
+		col *= 1.0 - t * soft * mix(.34, .20, snow); ro = mix(ro, ro * .75, t * m.g);
+	}
+	float hd = ground(p) - .25 * (ground(p + vec2(2.2, 0)) + ground(p - vec2(2.2, 0)) + ground(p + vec2(0, 2.2)) + ground(p - vec2(0, 2.2)));
+	float pud = smoothstep(.02, .075, -hd - .02 + jit * .05 + rain_wet * .035) * smoothstep(.5, .78, m.g + rain_wet * .4) * smoothstep(.55, .9, m.r) * step(.988, N.y + .03) * ik;
+	float damp = max(max(m.g * .35, rain_wet * .8), pud) * ik + smoothstep(.9, .15, wp.y) * sand * .7;
+	col *= 1.0 - damp * .38; ro = mix(ro, ro * .55, damp);
+	col = mix(col, vec3(.045, .035, .024), pud * .85); ro = mix(ro, .04, pud); { float rr = 0.0; if (rain_wet > .3 && pud > .1 && d < 40.0) { vec2 g = p * 5.0, c = floor(g), h = hash22(c); float q = fract(TIME * 1.3 + h.x), l = length(fract(g) - .5); rr = sin((l - q * .5) * 60.0) * smoothstep(.08, .0, abs(l - q * .5)) * (1.0 - q); } nn += rr * .25; N = normalize(vec3(nn.x, N.y, nn.y)); } nd *= 1.0 - pud * .97;
+	col *= .86 + .28 * fbm3(p * .02 + 9.0);
+	ALBEDO = col; ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(.35, .5, pud);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + nd), 0.0)).xyz);
+}

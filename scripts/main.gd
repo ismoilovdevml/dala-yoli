@@ -1,0 +1,156 @@
+extends Node3D
+## Wires the game together: input, cameras, discovery, saving, and scripted runs for testing.
+const SAVE := "user://save.json"
+var world := World.new()
+var weather := Weather.new()
+var car := Vehicle.new()
+var cam := Camera3D.new()
+var fx := Fx.new()
+var sound := Sound.new()
+var life := Wildlife.new()
+var hud := Hud.new()
+var found := {}
+var target := ""
+var played := 0.0
+var mode := 0              # 0 chase, 1 near chase, 2 bonnet, 3 wheel, 4 cinematic
+var orbit := Vector2.ZERO
+var orbit_t := 0.0
+var cam_pos := Vector3.ZERO
+var cam_yaw := 0.0
+var cam_vel := Vector3.ZERO
+var jolt := 0.0
+var fixed := false         # a test script owns the camera
+var cine := Vector3.ZERO
+var stuck := 0.0
+var was_dark := false
+var probe_lit := -99.0
+var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
+
+func _ready() -> void:
+	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
+	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(1)
+	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); hud.game = self; add_child(hud); hud.build()
+	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
+	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
+	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe)
+	_next(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
+	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
+	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
+
+func _keys() -> void:
+	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B]}
+	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
+	for k: String in m:
+		InputMap.add_action(k, .12)
+		for c: int in m[k]: var e := InputEventKey.new(); e.physical_keycode = c; InputMap.action_add_event(k, e)
+		if pad.has(k): var j := InputEventJoypadMotion.new(); j.axis = pad[k][0]; j.axis_value = pad[k][1]; InputMap.action_add_event(k, j)
+		if pb.has(k): var j := InputEventJoypadButton.new(); j.button_index = pb[k]; InputMap.action_add_event(k, j)
+
+func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
+
+func set_quality(i: int) -> void:
+	var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if RenderingServer.get_current_rendering_driver_name() == "metal" else Viewport.SCALING_3D_MODE_FSR2; var win := get_window()
+	# Retina panels have ~6 million pixels. The two faster presets draw a 1920-wide picture that the display enlarges; the best one fills every pixel.
+	win.content_scale_size = Vector2i(1920, 1080); win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if i == 2 else Window.CONTENT_SCALE_MODE_VIEWPORT
+	v.scaling_3d_scale = [.58, .75, .55][i]; v.mesh_lod_threshold = [6.0, 4.0, 1.5][i]; weather.sun.directional_shadow_blend_splits = i == 2
+	weather.env.ssil_enabled = i == 2; weather.env.ssao_enabled = i > 0; weather.sun.directional_shadow_max_distance = [180, 280, 420][i]; weather.env.volumetric_fog_enabled = i > 0; weather.env.sdfgi_enabled = false
+
+func go(k: String) -> void:
+	var p := world.poi(k); world.stream(p, 1 << 30); world.collide(p); var yaw := 0.0; var best := 1e9
+	for t in world.info.trails: # face along the nearest trail
+		for i in range(0, t.size() - 1): var d := Vector2(t[i][0] - p.x, t[i][1] - p.z).length(); if d < best: best = d; yaw = atan2(t[i + 1][0] - t[i][0], t[i + 1][1] - t[i][1])
+	car.place(p, yaw); _snap()
+
+func _snap() -> void: cam_yaw = heading(); cam_pos = Vector3.ZERO; orbit = Vector2.ZERO
+
+func _load() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and not OS.has_environment("OFFROAD_TEST") else null
+	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
+		car.setup(d.car); for k: String in d.found: found[k] = true
+		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+	else: car.setup("lc300"); var s := world.poi("start"); world.collide(s); car.place(s, .9)
+
+## Puts the car back on the nearest trail, facing along it.
+func to_trail() -> void:
+	var p := Vector2(car.global_position.x, car.global_position.z); var b := 1e9; var at := Vector3.ZERO; var yaw := 0.0
+	for L: Array in world.info.trails:
+		for i in range(1, L.size() - 1):
+			var q := Vector2(L[i][0], L[i][1]); var d := q.distance_squared_to(p)
+			if d < b and world.water(q.x, q.y) < world.height(q.x, q.y): b = d; at = Vector3(q.x, 0, q.y); yaw = atan2(L[i + 1][0] - q.x, L[i + 1][1] - q.y)
+	if absf(wrapf(yaw - heading(), -PI, PI)) > PI / 2: yaw += PI
+	world.collide(at); car.place(at, yaw); stuck = 0.0; _snap()
+
+func save() -> void:
+	if OS.has_environment("OFFROAD_TEST"): return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), hour = weather.hour, season = weather.season, kind = weather.kind, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+
+func quit_game() -> void: save(); get_tree().quit()
+func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
+
+func _next() -> void:
+	target = ""; var b := 1e9
+	for k: String in Hud.NAMES: if not found.has(k): var d := world.poi(k).distance_to(car.global_position); if d < b: b = d; target = k
+
+func _rumble(a: float, t: float) -> void: for j in Input.get_connected_joypads(): Input.start_joy_vibration(j, a * .6, a, t)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: orbit.x = wrapf(orbit.x - e.relative.x * .0035, -PI, PI); orbit.y = clampf(orbit.y + e.relative.y * .0025, -.5, 1.0); orbit_t = 2.6
+	if e.is_action_pressed("menu"):
+		if hud.map.visible: hud.toggle_map()
+		else: hud.toggle_menu(); save()
+	elif e.is_action_pressed("map"): hud.toggle_map()
+	elif e.is_action_pressed("cam"): mode = (mode + 1) % 5; cine = Vector3.ZERO
+	elif e.is_action_pressed("light"): car.set_lights(not car.lights_on)
+	elif e.is_action_pressed("low"):
+		if absf(car.speed) < 8: car.low_range = not car.low_range; sound.once("clunk", .3) 
+	elif e.is_action_pressed("lock"): car.lock = not car.lock; sound.once("clunk", .3)
+	elif e.is_action_pressed("hide"): hud.root.visible = not hud.root.visible
+	elif e.is_action_pressed("fps"): hud.fps.visible = not hud.fps.visible
+	elif e.is_action_pressed("reset"): to_trail()
+	elif e.is_action_pressed("photo"): var p := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/DalaYoli-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(p); hud.toast("Surat saqlandi", p)
+
+func _physics_process(dt: float) -> void:
+	world.collide(car.global_position); world.tracks_update(car.global_position)
+	if not car.auto_input:
+		if hud.menu.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
+		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
+	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
+	if stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "R — eng yaqin yo'lga qaytish")
+	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
+	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
+	if maxf(absf(p.x), absf(p.z)) > 2036 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
+	if target != "" and Engine.get_physics_frames() % 30 == 0:
+		for k: String in Hud.NAMES:
+			if not found.has(k) and Vector2(world.info.poi[k][0] - p.x, world.info.poi[k][2] - p.z).length() < 24: found[k] = true; hud.toast(Hud.NAMES[k], "Yangi joy topildi — %d / %d" % [found.size(), Hud.NAMES.size()]); sound.once("discover", .5, 1.0); save()
+		_next()
+
+func _process(dt: float) -> void:
+	played += dt; if not fixed: _camera(minf(dt, .05))
+	var at := car.global_position + Vector3(0, 1.3, 0)
+	# moving the probe is what redraws it: do so every few metres, and when the light has changed
+	var lit: float = weather.sun.light_energy + weather.cover * 2.0 + weather.night * 3.0 + weather.hour * .5
+	if probe.global_position.distance_to(at) > 9.0 or absf(lit - probe_lit) > .3: probe.global_position = at + Vector3(0, randf() * .02, 0); probe_lit = lit
+	var e := cam.global_position; weather.eye = e; RenderingServer.global_shader_parameter_set("cam_pos", e); RenderingServer.global_shader_parameter_set("car_pos", car.get_global_transform_interpolated().origin); world.stream(e, 5); world.flow(e, dt);
+	if Input.is_action_pressed("time") and not hud.menu.visible: weather.hour = fposmod(weather.hour + dt * 1.5, 24.0)
+	# lamps come on at dusk and go off at dawn; L still overrides them in between
+	var dark: bool = weather.night > (.25 if was_dark else .45)
+	if dark != was_dark: was_dark = dark; car.set_lights(dark)
+
+func _camera(dt: float) -> void:
+	var t := car.get_global_transform_interpolated(); var v := car.linear_velocity; var sp := v.length(); orbit_t -= dt
+	if Input.get_connected_joypads().size() > 0: var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)); if s.length() > .2: orbit = Vector2(-s.x * 2.4, s.y * .6); orbit_t = .4
+	if orbit_t < 0 and sp > 2: orbit = orbit.lerp(Vector2.ZERO, 1.0 - exp(-dt * 2.2))
+	var tm := Time.get_ticks_msec() * .001; var sh := Vector3(sin(tm * 47), sin(tm * 59 + 1), sin(tm * 41 + 2)) * (jolt * .10 + minf(car.shake * .0011, .012)); cam.fov = lerpf(cam.fov, [60, 62, 72, 62, 34][mode] + minf(sp * .42, 15) * (0.0 if mode == 4 else 1.0), 1.0 - exp(-dt * 3))
+	match mode:
+		0, 1:
+			var h := atan2(v.x, v.z) if sp > 3.0 and car.speed > 0 else atan2(t.basis.z.x, t.basis.z.z); h = lerp_angle(atan2(t.basis.z.x, t.basis.z.z), h, .35); cam_yaw = lerp_angle(cam_yaw, h, 1.0 - exp(-dt * (3.2 + sp * .05))); var d := (6.4 if mode == 0 else 4.7) + minf(sp * .045, 1.3); var pit := .20 + orbit.y * .9; var y := cam_yaw + orbit.x
+			var fo := t.origin + Vector3(0, 1.42, 0); var want := fo + Vector3(-sin(y) * cos(pit) * d, sin(pit) * d + .35, -cos(y) * cos(pit) * d)
+			if cam_pos == Vector3.ZERO: cam_pos = want - fo
+			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
+			p.y = maxf(p.y, world.height(p.x, p.z) + .55); p.y = maxf(p.y, world.water(p.x, p.z) + .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
+		2: var hd: Vector2 = Vehicle.HOOD[car.kind]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); cam.look_at_from_position(b + sh * .6, b + t.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), t.basis.y)
+		3: var b := t * Vector3(1.75, .72, -1.9); b.y = maxf(b.y, world.height(b.x, b.z) + .3); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
+		4:
+			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
+				var f := v.normalized() if sp > 2 else t.basis.z; cine = t.origin + f * 34 + f.cross(Vector3.UP).normalized() * randf_range(6, 11) * [-1, 1].pick_random(); cine.y = maxf(world.height(cine.x, cine.z), world.water(cine.x, cine.z)) + randf_range(1.0, 3.6)
+			cam.look_at_from_position(cine, t.origin + Vector3(0, 1.0, 0)); cam.fov = clampf(560.0 / maxf(cine.distance_to(t.origin), 8), 16, 58)

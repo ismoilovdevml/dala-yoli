@@ -1,0 +1,144 @@
+# Dala Yo'li
+
+**A calm off-road trip through wild nature.** No races, no timers: pick a truck, pick the weather and drive
+through mountains, fjords, black-sand beaches and flower meadows. Built with [Godot 4.8](https://godotengine.org).
+
+![A red Hilux on a forest trail among lupines](docs/lupines.jpg)
+
+| ![Lupine meadow above the glacier lake](docs/lakeday.jpg) | ![Sunrise through the stone gate](docs/sunrise.jpg) |
+|:--:|:--:|
+| Lupine meadow above the glacier lake | Sunrise through the stone gate |
+
+| ![Early light on the black sand](docs/blacksand.jpg) | ![The waterfall](docs/waterfall.jpg) |
+|:--:|:--:|
+| Early light on the black sand | The waterfall |
+
+| ![The fjord](docs/fjordview.jpg) | ![The basalt wall](docs/columns.jpg) |
+|:--:|:--:|
+| The fjord | The basalt wall |
+
+| ![Evening in the bay](docs/sunset.jpg) | ![Palm bay](docs/palmsea.jpg) |
+|:--:|:--:|
+| Evening in the bay | Palm bay |
+
+| ![Basalt stacks by the sea](docs/stacks.jpg) | ![Autumn](docs/autumn.jpg) |
+|:--:|:--:|
+| Basalt stacks by the sea | Autumn |
+
+| ![Winter](docs/snow.jpg) | ![Night drive](docs/night.jpg) |
+|:--:|:--:|
+| Winter | Night drive |
+
+| ![A tornado bends the trees around it](docs/tornado.jpg) | ![A foggy day](docs/fog.jpg) |
+|:--:|:--:|
+| A tornado bends the trees around it | A foggy day |
+
+All pictures are taken in the game.
+
+## What is in it
+
+- A 4 x 4 km map with 35 trails: Iceland (lava, basalt, glacier, icebergs, waterfall), Alaska (spruce forest,
+  snowy ranges), a fjord and a palm beach
+- 14 off-road vehicles with simulated suspension, tyres, low range and a differential lock; wheels leave
+  tracks, dig into soft ground and throw mud, sand, snow and water
+- Four seasons, any time of day, and seven kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale, tornado
+- Grass and trees that bend with the wind, surf that breaks on the shore, deer and birds
+- Recorded sounds of wind, sea, rain, thunder, birds and night
+
+The menus are in Uzbek.
+
+## Run it on a Mac
+
+Developed on an Apple Silicon Mac (M4 Pro, macOS), the only machine it has been tested on. Other
+systems that run Godot 4.8 with Forward+ may work. The download is about 500 MB.
+
+1. Install Godot 4.8 with [Homebrew](https://brew.sh), or get it from [godotengine.org](https://godotengine.org/download/macos/):
+
+   ```bash
+   brew install --cask godot
+   ```
+
+2. Get the game and let Godot prepare the files (needed once, takes about 5 to 10 minutes; the progress line may stand still for a while):
+
+   ```bash
+   git clone --depth 1 https://github.com/ismoilovdevml/dala-yoli.git
+   cd dala-yoli
+   godot --path . --import
+   ```
+
+3. Play:
+
+   ```bash
+   godot --path .
+   ```
+
+If the picture is not smooth, press **Esc** and choose a lower graphics level.
+To open the project in the editor: `godot -e --path .`
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Throttle / brake, reverse | W / S or arrows | RT / LT |
+| Steer | A / D or arrows | Left stick |
+| Handbrake | Space | A |
+| Look around | Mouse | Right stick |
+| Camera (far, near, bonnet, wheel, cinematic) | C | Y |
+| Low range (below 30 km/h) | Q | LB |
+| Differential lock | E | RB |
+| Headlights | L | D-pad up |
+| Back to the nearest trail | R | X |
+| Move time forward (it stands still otherwise; the menu can let it run) | T (hold) | |
+| Map (click a discovered place to travel) | M | Back |
+| Garage, season, weather, time, graphics | Esc | Start |
+| Hide HUD / FPS counter / photo | H / F3 / F12 | |
+
+Progress is saved to `user://save.json`.
+
+## Layout
+
+- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `world` (terrain,
+  streaming, collision, tyre tracks), `weather`, `fx`, `sound`, `wildlife`, `hud`
+- `shaders/` - terrain, sea, rivers, sky with ray-marched clouds, grass, foliage, rock, ice, tornado
+- `tools/` - generators for the files in `assets/`. The world and the vehicles can be built on a Linux server:
+  `tools/gen_world_remote.sh root@<server>` and `tools/build_cars_remote.sh`
+- `tests/` - each file starts with a line that explains it. Run one with `OFFROAD_TEST=<name> godot --path .`, for example:
+
+```bash
+OFFROAD_TEST=keys godot --headless --path .                                             # every key does its job
+OFFROAD_TEST=drive CASE=trail TRAIL=4 CAR=hilux godot --headless --path . --fixed-fps 120   # drive a trail
+OUT=/tmp OFFROAD_TEST=gallery godot --path .                                            # the pictures above
+```
+
+Issues and pull requests are welcome.
+
+## Licence and credits
+
+The code is under the [MIT licence](LICENSE). **Assets keep their own licences:**
+
+| Asset | Author | Licence |
+|---|---|---|
+| Ground textures, rocks, cliffs, fern, log, stump | [Poly Haven](https://polyhaven.com) | CC0 |
+| Leaf and bark textures | [ez-tree](https://github.com/dgreenheck/ez-tree) | [MIT](licenses/ez-tree-MIT.txt) |
+| Recorded sounds | Joseph Sardin, [BigSoundBank](https://bigsoundbank.com) | CC0 |
+| Deer ("Old Deer Male") | [OpenGameArt](https://opengameart.org) | CC0 |
+| Wheels, rock crawler, desert prerunner | Vinish.Dev, off-road 4x4 set | CC BY 4.0 |
+| [Hilux](https://sketchfab.com/3d-models/toyota-hilux-srx-2019-62355d6e59954b18b2670719bf09f9bf) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Land Cruiser 200](https://sketchfab.com/3d-models/toyota-land-cruiser-j200-2017-374e85a6e18743429f6d9c0e7bbffb3c) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Land Cruiser 300 (source model titled "Prado 2022")](https://sketchfab.com/3d-models/toyota-land-cruiser-prado-2022-0790bb931fda440da8404c9d6ec97f9a) | Raed Almaharmah, Sketchfab | CC BY 4.0 |
+| [Land Cruiser 70](https://sketchfab.com/3d-models/limited-time-offertoyota-land-cruiser-lj70-b2df8ec40fa54a9c932f576761ef85de) | AFX/CGMotion, Sketchfab | CC BY 4.0 |
+| [4Runner](https://sketchfab.com/3d-models/2015-toyota-4runner-ba1216e61c974d0195143edaaab274fd) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Tacoma](https://sketchfab.com/3d-models/2019-toyota-tacoma-8bb91f037ec64151ba72279c50ce5c20) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [F-150 Raptor](https://sketchfab.com/3d-models/ford-f150-raptor-c640e4e7c68545e09a9348494c2c13a1) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Ranger Raptor](https://sketchfab.com/3d-models/ford-ranger-raptor-fffd6f07668a467095718c5e062348e2) | haraldina, Sketchfab | CC BY 4.0 |
+| [Bronco](https://sketchfab.com/3d-models/2021-ford-bronco-wildtrak-0876db48ce354f3a81f6cbd307b0324e) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Wrangler](https://sketchfab.com/3d-models/jeep-wrangler-3d-model-531f120594d946be8cd9d87b5095f856) | Suyog modak, Sketchfab | CC BY 4.0 |
+| [Defender 2021](https://sketchfab.com/3d-models/2021-land-rover-defender-110-26f042fcf1594890a529bfb41f0fae0d) | David_Holiday, Sketchfab | CC BY 4.0 |
+| [Defender 110 classic](https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f) | meeww, Sketchfab | CC BY 4.0 |
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) models were changed: rescaled, repainted and fitted
+with wheels and gear. Terrain, plants, engine sound and music were generated for this project.
+
+This is a non-commercial fan project. It is not affiliated with or endorsed by Toyota, Ford, Jeep, Land Rover
+or any other manufacturer; names and designs belong to their owners. The licence labels of the models are their
+uploaders' own claims, so clear the rights yourself before any commercial use.

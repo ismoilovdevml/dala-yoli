@@ -1,0 +1,424 @@
+class_name World extends Node3D
+## Terrain, water, vegetation, rocks and landmarks. Everything is read from assets/world (see tools/gen_world.py).
+
+const N := 4096
+const HALF := 2048.0
+const DIR := "res://assets/world/"
+const CHUNK := 64.0
+const NC := 64
+const SNOW_LINE := 262.0
+const TPX := 20.0        # tyre-track pixels per metre
+const TN := 2048         # tyre-track window, pixels
+
+var info: Dictionary
+var heights: PackedFloat32Array
+var mask: PackedByteArray
+var levels: PackedFloat32Array
+var alb: TextureLayered
+var nra: TextureLayered
+var layers: Array[Layer] = []
+var solid: Dictionary = {}          # chunk -> StaticBody3D
+var track_img: Image
+var track_tex: ImageTexture
+var track_dirty := false
+var track_cell := Vector2i(999999, 999999)
+var rock_shapes: Array[Shape3D] = []
+
+class Layer:
+	var name: String
+	var kinds: int
+	var buf: PackedFloat32Array
+	var idx: PackedInt32Array
+	var meshes: Array[Mesh]
+	var r0: float
+	var r1: float
+	var shadow: bool
+	var live := {}
+
+static func ss(a: float, b: float, x: float) -> float:
+	var t := clampf((x - a) / (b - a), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+func _bytes(n: String) -> PackedByteArray:
+	var b := FileAccess.get_file_as_bytes(DIR + n)
+	assert(b.size() > 0, "missing world file " + n)
+	return b
+
+# ------------------------------------------------------------------ queries
+func height(x: float, z: float) -> float:
+	var u := clampf(x + HALF, 0.0, N - 2.0); var v := clampf(z + HALF, 0.0, N - 2.0)
+	var i := int(u); var j := int(v); var fx := u - i; var fz := v - j; var k := j * N + i
+	return lerpf(lerpf(heights[k], heights[k + 1], fx), lerpf(heights[k + N], heights[k + N + 1], fx), fz)
+
+func normal(x: float, z: float) -> Vector3:
+	return Vector3(height(x - 1, z) - height(x + 1, z), 2.0, height(x, z - 1) - height(x, z + 1)).normalized()
+
+## trail, wetness, forest, pebbles in 0..1
+func surface(x: float, z: float) -> Color:
+	var i := clampi(int((x + HALF) * 0.5), 0, 2047); var j := clampi(int((z + HALF) * 0.5), 0, 2047); var k := (j * 2048 + i) * 4
+	return Color(mask[k] / 255.0, mask[k + 1] / 255.0, mask[k + 2] / 255.0, mask[k + 3] / 255.0)
+
+## Water surface height, or -999 where there is none.
+func water(x: float, z: float) -> float:
+	var i := clampi(int((x + HALF) * 0.25), 0, 1023); var j := clampi(int((z + HALF) * 0.25), 0, 1023)
+	return levels[j * 1024 + i]
+
+## Metres to the nearest waterline (negative on the water) and the ocean swell there, 0..1.
+var shore_b := PackedByteArray()
+func shore_at(x: float, z: float) -> Vector2:
+	var k := (clampi(int((z + HALF) * .25), 0, 1023) * 1024 + clampi(int((x + HALF) * .25), 0, 1023)) * 4; return Vector2(shore_b.decode_half(k), shore_b.decode_half(k + 2))
+
+func poi(n: String) -> Vector3:
+	var p: Array = info.poi[n]
+	return Vector3(p[0], height(p[0], p[2]), p[2])
+
+# ------------------------------------------------------------------ build
+func build() -> void:
+	rip.resize(20); info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "info.json"))
+	var hb := _bytes("height.bin"); heights = hb.to_float32_array()
+	mask = _bytes("mask.bin"); levels = _bytes("water_level.bin").to_float32_array()
+	_global("height_tex", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hb)))
+	var ni := Image.create_from_data(N, N, false, Image.FORMAT_RG8, _bytes("normal.bin")); ni.generate_mipmaps()
+	_global("normal_tex", ImageTexture.create_from_image(ni))
+	var mi := Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, mask); mi.generate_mipmaps()
+	_global("mask_tex", ImageTexture.create_from_image(mi))
+	track_img = Image.create_empty(TN, TN, false, Image.FORMAT_R8); track_tex = ImageTexture.create_from_image(track_img)
+	_global("track_tex", track_tex)
+	_global("mask2_tex", _mips(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGBA8, _bytes("mask2.bin")))); var rn := RandomNumberGenerator.new(); rn.seed = 5; var nb := PackedFloat32Array(); nb.resize(65536)
+	for i in 65536: nb[i] = rn.randf()
+	var nm := Image.create_from_data(256, 256, false, Image.FORMAT_RF, nb.to_byte_array()); nm.convert(Image.FORMAT_RH); _global("noise_tex", ImageTexture.create_from_image(nm))
+	alb = load("res://assets/ground/albedo_h.webp"); nra = load("res://assets/ground/normal_ra.webp")
+	_terrain(); _backdrop(); _water(); _plants(); _grass(); _landmarks(); _iceland()
+
+func _mips(i: Image) -> ImageTexture: i.generate_mipmaps(); return ImageTexture.create_from_image(i)
+
+func _global(n: StringName, v: Variant) -> void:
+	_keep.append(v); RenderingServer.global_shader_parameter_set(n, v)
+var _keep: Array = []
+
+func mat(sh: String, params := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
+	for k in params: m.set_shader_parameter(k, params[k])
+	return m
+
+func _grid(cells: int, size: float, skirt: bool) -> ArrayMesh:
+	var v := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var n := cells + 1; var s := size / cells
+	for j in n:
+		for i in n: v.append(Vector3(i * s, 0, j * s)); c.append(Color(0, 0, 0))
+	for j in cells:
+		for i in cells:
+			var a := j * n + i
+			ix.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])
+	if skirt:
+		var ring: Array[int] = []
+		for i in cells: ring.append(i)
+		for j in cells: ring.append(j * n + cells)
+		for i in cells: ring.append(cells * n + cells - i)
+		for j in cells: ring.append((cells - j) * n)
+		var b := v.size()
+		for k in ring: v.append(v[k]); c.append(Color(1, 0, 0))
+		for k in ring.size():
+			var q := (k + 1) % ring.size()
+			ix.append_array([ring[k], b + k, ring[q], ring[q], b + k, b + q])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+
+func _terrain() -> void:
+	var m := mat("terrain", {alb = alb, nra = nra}); var b := _bytes("bounds.bin").to_float32_array()
+	var lod := [[128, 0.0, 190.0], [64, 190.0, 420.0], [32, 420.0, 900.0], [16, 900.0, 0.0]]
+	var ms: Array[ArrayMesh] = []
+	for l in lod: ms.append(_grid(l[0], 128.0, true))
+	for j in 32:
+		for i in 32:
+			var k := (j * 32 + i) * 2; var box := AABB(Vector3(0, b[k] - 6.5, 0), Vector3(128, b[k + 1] - b[k] + 7.0, 128))
+			for l in 4:
+				var o := MeshInstance3D.new(); o.mesh = ms[l]; o.material_override = m; o.custom_aabb = box
+				o.position = Vector3(i * 128 - HALF, 0, j * 128 - HALF); o.visibility_range_begin = lod[l][1]; o.visibility_range_end = lod[l][2]
+				o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				o.gi_mode = GeometryInstance3D.GI_MODE_STATIC if l < 2 else GeometryInstance3D.GI_MODE_DISABLED
+				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(o)
+
+func _backdrop() -> void:
+	var fi := Image.create_from_data(2048, 2048, false, Image.FORMAT_RF, _bytes("far.bin"))
+	var m := mat("far", {far_tex = ImageTexture.create_from_image(fi), alb = alb}); var g := _grid(128, 2048.0, false)
+	for j in 8:
+		for i in 8:
+			var o := MeshInstance3D.new(); o.mesh = g; o.material_override = m; o.custom_aabb = AABB(Vector3(0, -80, 0), Vector3(2048, 2100, 2048))
+			o.position = Vector3(i * 2048 - 8192, 0, j * 2048 - 8192); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(o)
+
+func _still(mesh: Mesh, m: Material, at := Vector3.ZERO, shadow := false) -> MeshInstance3D:
+	var o := MeshInstance3D.new(); o.mesh = mesh; o.material_override = m; o.position = at; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); return o
+
+func _water() -> void:
+	var wn := load("res://assets/ground/water_n.png")
+	shore_b = _bytes("shore.bin"); var foam := load("res://assets/ground/foam.png"); var si := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGH, shore_b); var shore := ImageTexture.create_from_image(si)
+	var sea := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore}); sea_node = _still(_disc(), sea, Vector3(0, .001, 0)); sea_node.custom_aabb = AABB(Vector3(-14000, -3, -14000), Vector3(28000, 6, 28000))
+	var lm := PlaneMesh.new(); lm.size = Vector2(860, 620); lm.subdivide_width = 170; lm.subdivide_depth = 120
+	var lake := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore, swell = 0.0, deep = Color(.010, .10, .11), shallow = Color(.09, .38, .36)}); _still(lm, lake, Vector3(info.lake.x, info.lake.level, info.lake.z))
+	var rm := mat("water", {wn = wn, foam_tex = foam, river = true, deep = Color(.02, .10, .09), shallow = Color(.13, .33, .28)})
+	waters = [sea, lake, rm]
+	for r in info.river_rows.size():
+		var a := _bytes("river%d.bin" % r).to_float32_array(); var cols := int(info.river_cols); var rows := int(info.river_rows[r])
+		var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var nn := PackedVector3Array()
+		for k in rows * cols: v.append(Vector3(a[k * 6], a[k * 6 + 1], a[k * 6 + 2])); uv.append(Vector2(a[k * 6 + 3], a[k * 6 + 4])); c.append(Color(a[k * 6 + 5], 0, 0)); nn.append(Vector3.UP)
+		for j in rows - 1:
+			for i in cols - 1: var q := j * cols + i; ix.append_array([q, q + cols, q + 1, q + 1, q + cols, q + cols + 1])
+		var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_COLOR] = c; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_INDEX] = ix
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); rm.set_shader_parameter("two", true); _still(am, rm)
+
+var waters: Array[ShaderMaterial] = []
+var sea_node: MeshInstance3D
+var rip := PackedVector4Array()
+var rip_n := 0
+var clock := 0.0
+## One disc of water that follows the camera: metre-wide cells close by, so that breaking waves have a shape, kilometres at the rim.
+func _disc() -> ArrayMesh:
+	var radii: Array[float] = [0.0]; var r := 0.0
+	while r < 13500.0: r += maxf(.8, r * .026); radii.append(r)
+	var n := 240; var v := PackedVector3Array(); var ix := PackedInt32Array(); var nn := PackedVector3Array()
+	for q in radii: for i in n: var a := TAU * i / n; v.append(Vector3(cos(a) * q, 0, sin(a) * q)); nn.append(Vector3.UP)
+	for j in radii.size() - 1:
+		for i in n: var k := (i + 1) % n; var a := j * n; ix.append_array([a + i, a + n + i, a + n + k, a + i, a + n + k, a + k])
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); return m
+
+## A ring on the water, left by a wheel.
+func ripple(at: Vector3, k: float) -> void: rip[rip_n] = Vector4(at.x, at.z, clock, k); rip_n = (rip_n + 1) % rip.size()
+
+func flow(eye: Vector3, dt: float) -> void:
+	clock += dt; sea_node.position = Vector3(roundf(eye.x), 0, roundf(eye.z))
+	for m in waters: m.set_shader_parameter("now", clock); m.set_shader_parameter("rip", rip)
+
+func meshes_of(path: String) -> Dictionary:
+	var d := {}; var s: Node = load(path).instantiate()
+	for c in s.find_children("*", "MeshInstance3D", true, false): d[String(c.name)] = c.mesh
+	s.free(); return d
+
+func _layer(file: String, n: String, ms: Array[Mesh], r0: float, r1: float, shadow := true) -> Layer:
+	var l := Layer.new(); l.name = n; l.kinds = int(info.kinds[file]); l.meshes = ms; l.r0 = r0; l.r1 = r1; l.shadow = shadow
+	for o in layers:
+		if o.name.get_slice(":", 0) == file: l.buf = o.buf; l.idx = o.idx
+	if l.buf.is_empty(): l.buf = _bytes(file + ".bin").to_float32_array(); l.idx = _bytes(file + ".idx").to_int32_array()
+	layers.append(l); return l
+
+func _plants() -> void:
+	var t := meshes_of("res://assets/plants/trees.glb"); var P := "res://assets/plants/"
+	var wood := ["pine", "pine", "pine", "birch", "birch", "oak"]
+	for lod in 2:
+		var ms: Array[Mesh] = []; var rng := Vector2(-20, 58) if lod == 0 else Vector2(46, 205)
+		for k in 6:
+			var m: Mesh = t["tree%d_l%d" % [k, lod]].duplicate(); var w: String = wood[k]
+			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % w), nrm = load(P + "bark_%s_n.jpg" % w), lod = rng, tint = Color(1.25, 1.2, 1.15) if w == "birch" else Color(.85, .78, .72)}))
+			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = 1.0 if k < 3 else 0.0, tint = Color(1.15, 1.15, 1.1) if k < 3 else Color(1, 1, .95), back = Color(.25, .32, .08) if k < 3 else Color(.42, .5, .10)}))
+			ms.append(m)
+		for f in ["trees", "lone"]: _layer(f, f + ":%d" % lod, ms, 0.0 if lod == 0 else 20.0, 62.0 if lod == 0 else 208.0)
+	var pl := meshes_of(P + "palms.glb"); var ptex := load(P + "leaf_palm.png")
+	for lod in 2:
+		var ms: Array[Mesh] = []; var rng := Vector2(-20, 120) if lod == 0 else Vector2(108, 900)
+		for k in 3:
+			var m: Mesh = pl["palm%d_l%d" % [k, lod]].duplicate(); m.surface_set_material(0, mat("bark", {tex = load(P + "bark_oak.jpg"), nrm = load(P + "bark_oak_n.jpg"), lod = rng, tint = Color(1.15, 1.02, .85)}))
+			m.surface_set_material(1, mat("foliage", {tex = ptex, lod = rng, conifer = 1.0, hue = .2, sway = 1.6, tint = Color(1.35, 1.35, 1.1), back = Color(.40, .50, .10)})); ms.append(m)
+		_layer("palms", "palms:%d" % lod, ms, 0.0 if lod == 0 else 100.0, 124.0 if lod == 0 else 905.0)
+	var s := meshes_of(P + "small.glb"); var bm: Array[Mesh] = []
+	for k in 2:
+		var m: Mesh = s["bush%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + ("leaf_ash.png" if k == 0 else "leaf_oak.png")), lod = Vector2(-20, 110), tint = Color(1.1, 1.15, .9), hue = .5})); bm.append(m)
+	_layer("bushes", "bushes:0", bm, 0, 112)
+	var fl := meshes_of(P + "floor.glb"); var fm: Array[Mesh] = []
+	for k in 4:
+		var m: Mesh = fl["fern%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + "fern.png"), lod = Vector2(-20, 62), grown = false, sway = .5, tint = Color(1.2, 1.25, 1), cut = .35})); fm.append(m)
+	_layer("ferns", "ferns:0", fm, 0, 64, false)
+	var lg: Array[Mesh] = []
+	for n in ["log", "stump"]:
+		var m: Mesh = fl[n + "0"].duplicate(); m.surface_set_material(0, _rock(P + n, .8)); lg.append(m)
+	_layer("logs", "logs:0", lg, 0, 180)
+	var rk := meshes_of("res://assets/rocks/rocks.glb"); var rm: Array[Mesh] = []
+	for n in ["mossa0", "mossa1", "mossa3", "mossa4", "mossb4", "mossb6", "boulder0", "nama0"]:
+		var m: Mesh = rk[n].duplicate(); m.surface_set_material(0, _rock("res://assets/rocks/" + n.substr(0, n.length() - 1), .55)); rm.append(m); rock_shapes.append(m.create_convex_shape(true, true))
+	_layer("rocks", "rocks:0", rm, 0, 420)
+	var cl := meshes_of("res://assets/rocks/cliffs.glb"); var cm: Array[Mesh] = []
+	for n in ["cliffa", "cliffb"]:
+		var m: Mesh = cl[n + "0"].duplicate(); m.surface_set_material(0, _rock("res://assets/rocks/" + n, .5, Vector3(.8, .8, .8))); cm.append(m)
+	_layer("cliffs", "cliffs:0", cm, 0, 1500)
+	# billboards for everything further away
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + "billboards.png"), near = 193.0}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
+	for c in idx.size() - 1:
+		if idx[c + 1] > idx[c]:
+			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26
+
+func _rock(base: String, moss: float, tint := Vector3.ONE) -> ShaderMaterial:
+	return mat("rock", {tex = load(base + ".jpg"), nrm = load(base + "_n.jpg"), arm = load(base + "_arm.jpg"), moss = moss, tint = tint})
+
+func _multi(mesh: Mesh, buf: PackedFloat32Array, custom := false) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.mesh = mesh; mm.instance_count = buf.size() / (16 if custom else 12); mm.buffer = buf
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); return o
+
+func _grass() -> void:
+	var s := meshes_of("res://assets/plants/small.glb")
+	#        mesh, period, spacing, ring, kind, seed, patch scale, patch range
+	var sets := [
+		["grass_near0", 44.0, .46, Vector2(-9, 21), 0, 0.0, 0.0, Vector2.ZERO], ["grass_near1", 44.0, .80, Vector2(-9, 21), 0, 3.0, 0.0, Vector2.ZERO],
+		["grass_mid", 130.0, 1.0, Vector2(17, 62), 0, 1.0, 0.0, Vector2.ZERO], ["grass_far", 420.0, 3.0, Vector2(54, 205), 0, 2.0, 0.0, Vector2.ZERO],
+		["lupine0", 150.0, 1.15, Vector2(-9, 74), 1, 11.0, .016, Vector2(.55, .66)], ["lupine1", 190.0, 2.0, Vector2(-9, 94), 1, 11.0, .016, Vector2(.52, .62)],
+		["daisy", 76.0, 1.0, Vector2(-9, 37), 2, 21.0, .03, Vector2(.42, .60)], ["yellow", 76.0, 1.1, Vector2(-9, 37), 2, 31.0, .024, Vector2(.46, .62)],
+		["poppy", 90.0, 1.3, Vector2(-9, 44), 2, 41.0, .018, Vector2(.52, .66)], ["blue", 60.0, 1.1, Vector2(-9, 29), 2, 51.0, .03, Vector2(.46, .62)],
+		["pampas0", 170.0, 1.5, Vector2(-9, 84), 3, 61.0, .012, Vector2(.57, .68)], ["pampas1", 230.0, 2.4, Vector2(-9, 114), 3, 61.0, .012, Vector2(.55, .66)]]
+	for g in sets: # each carpet is K x K tiles sharing one MultiMesh; stream() keeps them around the camera so the GPU can cull tiles
+		var n := int(g[1] / g[2] / K); var tile: float = n * g[2]; var buf := PackedFloat32Array(); buf.resize(n * n * 12); var r := RandomNumberGenerator.new(); r.seed = int(g[5]) + 7; var k := 0
+		for j in n:
+			for i in n:
+				var a := r.randf() * TAU; var c := cos(a); var d := sin(a)
+				buf[k] = c; buf[k + 2] = d; buf[k + 3] = (i + .5) * g[2] - tile * .5; buf[k + 5] = 1.0; buf[k + 8] = -d; buf[k + 10] = c; buf[k + 11] = (j + .5) * g[2] - tile * .5; k += 12
+		var m := mat("grass", {spacing = g[2], ring = g[3], kind = g[4], seed = g[5], patch_scale = g[6], patch = g[7]}); var first := _multi(s[g[0]], buf); var nodes: Array[MultiMeshInstance3D] = [first]
+		for i in K * K - 1: var o := MultiMeshInstance3D.new(); o.multimesh = first.multimesh; add_child(o); nodes.append(o)
+		for o in nodes: o.layers = 4; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		carpets.append({nodes = nodes, tile = tile, ring = g[3]})
+
+const K := 6
+var carpets: Array[Dictionary] = []
+func _carpet(eye: Vector3) -> void:
+	for c in carpets:
+		var t: float = c.tile; var per := t * K; var half := t * .71
+		for i in K * K:
+			var x := (i % K) * t; var z := (i / K) * t; x += roundf((eye.x - x) / per) * per; z += roundf((eye.z - z) / per) * per
+			var o: MultiMeshInstance3D = c.nodes[i]; var d := Vector2(x - eye.x, z - eye.z).length(); o.visible = d - half < c.ring.y and d + half > c.ring.x - 5.0 and maxf(absf(x), absf(z)) < HALF + t
+			if o.visible and (o.position.x != x or o.position.z != z or o.position.y == 0.0):
+				var lo := 1e9; var hi := -1e9
+				for a in 9: var h := height(x + (a % 3 - 1) * t * .5, z + (a / 3 - 1) * t * .5); lo = minf(lo, h); hi = maxf(hi, h)
+				o.position = Vector3(x, .001, z); o.custom_aabb = AABB(Vector3(-t * .6, lo - 3, -t * .6), Vector3(t * 1.2, hi - lo + 7, t * 1.2))
+
+func _landmarks() -> void:
+	var st := meshes_of("res://assets/rocks/stones.glb"); var m := mat("rock", {alb = alb, nra = nra, triplanar = true, moss = .75, tint = Vector3(1.15, 1.05, .9)}); var g := poi("gate")
+	var put := func(k: int, at: Vector3, basis: Basis) -> void:
+		var b := StaticBody3D.new(); b.transform = Transform3D(basis, at); var o := MeshInstance3D.new(); o.mesh = st["stone%d" % k]; o.material_override = m; o.gi_mode = GeometryInstance3D.GI_MODE_STATIC; b.add_child(o)
+		var c := CollisionShape3D.new(); c.shape = o.mesh.create_convex_shape(true, true); b.add_child(c); add_child(b)
+	# The gate frames the bay; the trail runs between its pillars.
+	var ax := Vector3(-.17, 0, 1).normalized(); var yaw := atan2(ax.x, ax.z) + PI / 2; var gy := height(g.x, g.z)
+	for sd in [-1, 1]:
+		var p: Vector3 = g + ax * 4.3 * sd; put.call(0 if sd < 0 else 1, Vector3(p.x, height(p.x, p.z) + 4.3, p.z), Basis(Vector3.UP, yaw + (.2 if sd > 0 else 0.0)) * Basis(Vector3(0, 0, 1), .05 * sd))
+	put.call(2, Vector3(g.x, gy + 9.9, g.z), Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), PI / 2 + .03) * Basis(Vector3.UP, .5))
+	for i in 9:
+		var a := (i + .5) / 9.0 * TAU; var p := g + Vector3(cos(a), 0, sin(a)) * (17.0 + 2.0 * sin(i * 2.7))
+		if info.trails.any(func(tr: Array) -> bool: return tr.any(func(q: Array) -> bool: return Vector2(q[0] - p.x, q[1] - p.z).length() < 8.0)): continue
+		put.call(3 + i % 3, Vector3(p.x, height(p.x, p.z) + 1.0, p.z), Basis(Vector3.UP, i * 1.9) * Basis(Vector3(1, 0, 0), .12 * sin(i * 3.1)))
+
+## Basalt columns, sea stacks, the waterfall and the icebergs drifting in the lake.
+func _iceland() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 6:
+		var a := i * TAU / 6 + .5236; var b := a + TAU / 6; var p := Vector3(cos(a), 0, sin(a)); var q := Vector3(cos(b), 0, sin(b)); var n := (p + q).normalized(); var up := Vector3.UP
+		for t in [[p, q, q + up, n], [p, q + up, p + up, n], [up, p + up, q + up, up]]:
+			for v in 3: st.set_normal(t[3]); st.add_vertex(t[v])
+	var buf := _bytes("columns.bin").to_float32_array(); var rockm := mat("rock", {alb = alb, nra = nra, triplanar = true, moss = .55, tint = Vector3(.62, .64, .68), column = true}); var cols := _multi(st.commit(), buf); cols.material_override = rockm
+	for i in range(0, buf.size(), 12): # the seaside columns can be reached by car
+		if buf[i + 3] < 900 or buf[i + 7] < -1.5: continue
+		var b := StaticBody3D.new(); var c := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = buf[i]; cy.height = buf[i + 5]; c.shape = cy; b.position = Vector3(buf[i + 3], buf[i + 7] + buf[i + 5] * .5, buf[i + 11]); b.add_child(c); add_child(b)
+	# waterfall: a parabola from the lip to the pool, in three layers
+	var f: Array = info.fall; fall_at = Vector3(f[0], f[3], f[4] + 1.0); var top := Vector3(f[0], f[1] + .1, f[2] - 1.5); var drop: float = f[1] - f[3]
+	for l in 3:
+		var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var w := 3.0 + l * .35; var pt := func(u: float, v: float) -> Vector3: return Vector3(top.x + (u - .5) * 2.0 * w * (1.0 + v * .5), top.y - drop * v * v - .15 * v, top.z + 1.5 + v * (7.0 + l * .7) + (.6 * cos((u - .5) * 3.0)))
+		for j in 24:
+			for i in 8:
+				for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: var u: float = (i + c[0]) / 8.0; var v: float = (j + c[1]) / 24.0; s.set_uv(Vector2(u, v * v)); s.set_normal(Vector3(0, .25, 1).normalized()); s.add_vertex(pt.call(u, v))
+		_still(s.commit(), mat("fall", {layer = float(l), speed = 1.0 + l * .12}))
+	fall_at.z = top.z + 8.5
+	var ps := GPUParticles3D.new(); ps.amount = 130; ps.lifetime = 5.5; ps.preprocess = 5; ps.position = fall_at + Vector3(0, 1, 0); ps.visibility_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 60, 80)); var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(4, .5, 2.5); pm.direction = Vector3(0, 1, .6); pm.spread = 40; pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 5.5; pm.gravity = Vector3(.3, -.5, .3); pm.scale_min = 4; pm.scale_max = 10
+	var fade := Gradient.new(); fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, .16), Color(1, 1, 1, 0)]); fade.offsets = PackedFloat32Array([0, .25, 1]); var gt := GradientTexture1D.new(); gt.gradient = fade; pm.color_ramp = gt; ps.process_material = pm
+	var gr := Gradient.new(); gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); var puff := GradientTexture2D.new(); puff.gradient = gr; puff.fill = GradientTexture2D.FILL_RADIAL; puff.fill_from = Vector2(.5, .5); puff.fill_to = Vector2(.5, 0)
+	var sm := StandardMaterial3D.new(); sm.albedo_texture = puff; sm.albedo_color = Color(.86, .91, .94); sm.vertex_color_use_as_albedo = true; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.proximity_fade_enabled = true; sm.proximity_fade_distance = 2.0; sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; var qm := QuadMesh.new(); qm.material = sm; ps.draw_pass_1 = qm; ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ps)
+	# icebergs: scanned boulders squashed, sharpened and re-shaded as glacier ice
+	var rk := meshes_of("res://assets/rocks/rocks.glb"); var names := ["boulder0", "nama0", "mossb4", "mossa3"]; var r := RandomNumberGenerator.new(); r.seed = 12; var im := mat("ice"); var lv: float = info.lake.level
+	for i in 70:
+		var a := r.randf() * TAU; var q := sqrt(r.randf()) * .86; var x: float = info.lake.x + cos(a) * q * 330 - 40; var z: float = info.lake.z + sin(a) * q * 215; if height(x, z) > lv - 1.2: continue
+		var s := pow(r.randf(), 2.4) * 9.0 + .8; var o := MeshInstance3D.new(); o.mesh = rk[names[i % 4]]; var bb := o.mesh.get_aabb(); s /= maxf(bb.size.x, bb.size.z) * .5; o.material_override = im; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		var bas := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3(1, 0, 0), r.randf_range(-.35, .35)); o.transform = Transform3D(bas.scaled_local(Vector3(s, s * r.randf_range(.7, 1.25), s)), Vector3(x, lv - s * bb.size.y * .18, z)); add_child(o)
+var fall_at := Vector3.ZERO
+
+func stream(eye: Vector3, budget: int) -> void:
+	_carpet(eye)
+	var cx := int((eye.x + HALF) / CHUNK); var cz := int((eye.z + HALF) / CHUNK)
+	for l in layers:
+		var r := int(ceil(l.r1 / CHUNK)) + 1
+		for key: int in l.live.keys():
+			var d := _cdist(eye, key)
+			if d > l.r1 + 30.0 or d + 91.0 < l.r0 - 25.0:
+				for o in l.live[key]: o.queue_free()
+				l.live.erase(key)
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var x := cx + dx; var z := cz + dz
+				if x < 0 or z < 0 or x >= NC or z >= NC: continue
+				var key := z * NC + x
+				if l.live.has(key): continue
+				var d := _cdist(eye, key)
+				if d > l.r1 or d + 91.0 < l.r0: continue
+				var made: Array[Node3D] = []
+				for k in l.kinds:
+					var a := l.idx[key * l.kinds + k]; var b := l.idx[key * l.kinds + k + 1]
+					if b > a:
+						var o := _multi(l.meshes[k], l.buf.slice(a * 12, b * 12)); o.extra_cull_margin = 3.0
+						if not l.shadow: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						made.append(o)
+				l.live[key] = made
+				if not made.is_empty(): budget -= 1
+				if budget <= 0: return
+
+func _cdist(e: Vector3, key: int) -> float: # distance to the chunk square
+	var x := (key % NC) * CHUNK - HALF; var z := (key / NC) * CHUNK - HALF
+	return Vector2(maxf(maxf(x - e.x, e.x - x - CHUNK), 0), maxf(maxf(z - e.z, e.z - z - CHUNK), 0)).length()
+
+## Collision exists only around the car: height field, tree trunks and rocks.
+func collide(at: Vector3) -> void:
+	for key: int in solid.keys():
+		if _cdist(at, key) > 70.0: solid[key].queue_free(); solid.erase(key)
+	var cx := int((at.x + HALF) / CHUNK); var cz := int((at.z + HALF) / CHUNK)
+	for z in range(maxi(cz - 1, 0), mini(cz + 2, NC)):
+		for x in range(maxi(cx - 1, 0), mini(cx + 2, NC)):
+			var key := z * NC + x
+			if solid.has(key) or _cdist(at, key) > 40.0: continue
+			var b := StaticBody3D.new(); var o := Vector3(x * CHUNK - HALF + 32, 0, z * CHUNK - HALF + 32); b.position = o; var hm := HeightMapShape3D.new(); hm.map_width = 65; hm.map_depth = 65; var d := PackedFloat32Array()
+			for j in 65:
+				var row := mini(z * 64 + j, N - 1) * N + x * 64; d.append_array(heights.slice(row, row + 65))
+			hm.map_data = d; var c := CollisionShape3D.new(); c.shape = hm; b.add_child(c)
+			for l in layers:
+				if l.name in ["trees:0", "lone:0", "palms:0", "rocks:0", "logs:0"]:
+					for i in range(l.idx[key * l.kinds], l.idx[(key + 1) * l.kinds]):
+						var k := i * 12; var q := l.buf; var t := Transform3D(Vector3(q[k], q[k + 4], q[k + 8]), Vector3(q[k + 1], q[k + 5], q[k + 9]), Vector3(q[k + 2], q[k + 6], q[k + 10]), Vector3(q[k + 3], q[k + 7], q[k + 11]) - o); var s := t.basis.x.length(); var e := CollisionShape3D.new()
+						if l.name == "rocks:0":
+							if s < .3: continue
+							var kind := 0
+							while i >= l.idx[key * 8 + kind + 1]: kind += 1
+							e.shape = _scaled(rock_shapes[kind], s); e.transform = Transform3D(t.basis.orthonormalized(), t.origin)
+						elif l.name == "logs:0":
+							if i >= l.idx[key * 2 + 1]: continue
+							var cap := CapsuleShape3D.new(); cap.radius = .14 * s; cap.height = 3.0 * s; e.shape = cap; e.transform = Transform3D(t.basis.orthonormalized() * Basis(Vector3(0, 0, 1), PI / 2), t.origin + Vector3(0, .14 * s, 0))
+						else:
+							var cy := CylinderShape3D.new(); cy.radius = .21 * s; cy.height = 6.0; e.shape = cy; e.position = t.origin + Vector3(0, 3, 0)
+						b.add_child(e)
+			add_child(b); solid[key] = b
+
+func _scaled(s: ConvexPolygonShape3D, k: float) -> ConvexPolygonShape3D:
+	var c := ConvexPolygonShape3D.new(); var p := s.points
+	for i in p.size(): p[i] *= k
+	c.points = p; return c
+
+# ------------------------------------------------------------------ tyre tracks (toroidal 128 m window)
+## One contact patch: a tread pattern laid along `dir`, `along` metres travelled so lugs line up between steps.
+func stamp(p: Vector3, amount: float, width: float, dir := Vector2(0, 1), along := 0.0) -> void:
+	var u := p.x * TPX; var v := p.z * TPX; var hw := width * .5; var hl := .12; var r := int(ceil(maxf(hw, hl) * TPX * 1.3))
+	for j in range(-r, r + 1):
+		for i in range(-r, r + 1):
+			var x := floori(u) + i; var y := floori(v) + j; var q := Vector2((x + .5 - u) / TPX, (y + .5 - v) / TPX); var a := q.dot(dir); var s := q.x * dir.y - q.y * dir.x
+			if absf(a) > hl or absf(s) > hw * 1.25: continue
+			var edge := clampf((hw * 1.25 - absf(s)) / (hw * .4), 0, 1); var lug := .5 + .5 * sin((along + a) * 39.0 + (PI if s > 0 else 0.0) + absf(s) * 9.0)
+			var d := amount * edge * lerpf(.58, 1.0, smoothstep(.25, .75, lug)) * (1.0 if absf(s) > .018 else .7); var m := posmod(x, TN); var n := posmod(y, TN)
+			if track_img.get_pixel(m, n).r < d: track_img.set_pixel(m, n, Color(d, 0, 0))
+	track_dirty = true
+
+func tracks_update(at: Vector3) -> void:
+	var cw := TN / 32; var cm := cw / TPX; var c := Vector2i(floori(at.x / cm), floori(at.z / cm))
+	if c != track_cell: # clear the strip that is about to wrap around in front of the car
+		track_img.fill_rect(Rect2i(posmod(c.x + 16, 32) * cw, 0, cw, TN), Color.BLACK); track_img.fill_rect(Rect2i(0, posmod(c.y + 16, 32) * cw, TN, cw), Color.BLACK)
+		track_cell = c; track_dirty = true
+	if track_dirty and Engine.get_process_frames() != track_frame: track_tex.update(track_img); track_dirty = false; track_frame = Engine.get_process_frames()
+var track_frame := -1
