@@ -80,6 +80,18 @@ systems that run Godot 4.8 with Forward+ may work. The download is about 500 MB.
 If the picture is not smooth, press **Esc** and choose a lower graphics level.
 To open the project in the editor: `godot -e --path .`
 
+## Browser build
+
+The Web preset in `export_presets.cfg` uses the Compatibility renderer and lighter settings. Install the Web export
+templates, then:
+
+```bash
+godot --headless --path . --import
+mkdir -p build/web && godot --headless --path . --export-release Web build/web/index.html
+```
+
+Serve `build/web` over HTTPS. The download is about 480 MB compressed, and it runs much slower than the desktop game.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |

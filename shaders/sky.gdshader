@@ -1,5 +1,7 @@
 shader_type sky;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 render_mode use_half_res_pass;
+#endif
 // Single-scattering atmosphere, ray-marched moving clouds, moon and stars.
 uniform sampler3D noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(0.0, .3, 1.0);
@@ -51,9 +53,17 @@ vec4 clouds(vec3 d, vec2 px, int N, int LN) {
 }
 void sky() {
 	vec3 d = EYEDIR; d.y = abs(d.y);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	{ // no half-resolution pass in this renderer
+#else
 	if (AT_HALF_RES_PASS) { vec4 c = clouds(d, FRAGCOORD.xy, 30, 4); COLOR = c.rgb; ALPHA = c.a; }
 	else {
+#endif
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec3 c = atmos(d, AT_CUBEMAP_PASS ? 6 : 12); vec4 cl = AT_CUBEMAP_PASS ? clouds(d, FRAGCOORD.xy, 8, 2) : clouds(d, FRAGCOORD.xy, 10, 2);
+#else
 		vec3 c = atmos(d, AT_CUBEMAP_PASS ? 6 : 12); vec4 cl = AT_CUBEMAP_PASS ? clouds(d, FRAGCOORD.xy, 8, 2) : vec4(HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
+#endif
 		if (!AT_CUBEMAP_PASS) {
 			float mu = dot(d, sun_dir); vec3 st = sun_through(vec3(0, RP + 200.0, 0)); c += st * (smoothstep(.99995, .99998, mu) * 260.0 + pow(max(mu, 0.0), 900.0) * .9);
 			float mo = smoothstep(.99990, .99993, dot(d, moon_dir)); float nt = smoothstep(.02, -.12, sun_dir.y); c += vec3(.9, .92, 1.0) * mo * (.25 + nt);

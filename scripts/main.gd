@@ -29,11 +29,12 @@ var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 
 func _ready() -> void:
 	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
-	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(1)
+	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(0 if OS.has_feature("web") else 1)
 	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
 	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
-	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe)
+	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if not OS.has_feature("web"): add_child(probe) # redrawing it stalls a browser frame
 	_next(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
 	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
 	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
@@ -50,7 +51,7 @@ func _keys() -> void:
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
 
 func set_quality(i: int) -> void:
-	var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if RenderingServer.get_current_rendering_driver_name() == "metal" else Viewport.SCALING_3D_MODE_FSR2; var win := get_window()
+	var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if RenderingServer.get_current_rendering_driver_name() == "metal" else Viewport.SCALING_3D_MODE_BILINEAR if OS.has_feature("web") else Viewport.SCALING_3D_MODE_FSR2; var win := get_window()
 	# Retina panels have ~6 million pixels. The two faster presets draw a 1920-wide picture that the display enlarges; the best one fills every pixel.
 	win.content_scale_size = Vector2i(1920, 1080); win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if i == 2 else Window.CONTENT_SCALE_MODE_VIEWPORT
 	v.scaling_3d_scale = [.58, .75, .55][i]; v.mesh_lod_threshold = [6.0, 4.0, 1.5][i]; weather.sun.directional_shadow_blend_splits = i == 2
@@ -122,7 +123,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("photo"): var p := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/DalaYoli-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(p); hud.toast("Surat saqlandi", p)
 
 func _physics_process(dt: float) -> void:
-	world.collide(car.global_position); world.tracks_update(car.global_position)
+	world.collide(car.global_position, 1 if OS.has_feature("web") else 1000); world.tracks_update(car.global_position)
 	if not car.auto_input:
 		if hud.menu.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
 		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
@@ -143,8 +144,8 @@ func _process(dt: float) -> void:
 	var at := car.global_position + Vector3(0, 1.3, 0)
 	# moving the probe is what redraws it: do so every few metres, and when the light has changed
 	var lit: float = weather.sun.light_energy + weather.cover * 2.0 + weather.night * 3.0 + weather.hour * .5
-	if probe.global_position.distance_to(at) > 9.0 or absf(lit - probe_lit) > .3: probe.global_position = at + Vector3(0, randf() * .02, 0); probe_lit = lit
-	var e := cam.global_position; weather.eye = e; RenderingServer.global_shader_parameter_set("cam_pos", e); RenderingServer.global_shader_parameter_set("car_pos", car.get_global_transform_interpolated().origin); world.stream(e, 5); world.flow(e, dt);
+	if probe.is_inside_tree() and (probe.global_position.distance_to(at) > 9.0 or absf(lit - probe_lit) > .3): probe.global_position = at + Vector3(0, randf() * .02, 0); probe_lit = lit
+	var e := cam.global_position; weather.eye = e; RenderingServer.global_shader_parameter_set("cam_pos", e); RenderingServer.global_shader_parameter_set("car_pos", car.get_global_transform_interpolated().origin); world.stream(e, 1 if OS.has_feature("web") else 5); world.flow(e, dt);
 	if Input.is_action_pressed("time") and not hud.menu.visible: weather.hour = fposmod(weather.hour + dt * 1.5, 24.0)
 	# lamps come on at dusk and go off at dawn; L still overrides them in between
 	var dark: bool = weather.night > (.25 if was_dark else .45)

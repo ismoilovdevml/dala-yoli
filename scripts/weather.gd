@@ -43,7 +43,7 @@ func build() -> void:
 	for i in n: im.append(Image.create_from_data(n, n, false, Image.FORMAT_R8, b.slice(i * n * n, (i + 1) * n * n)))
 	var t3 := ImageTexture3D.new(); t3.create(Image.FORMAT_R8, n, n, n, false, im)
 	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("noise", t3)
-	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_64 if OS.has_feature("web") else Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 8.0; env.set("tonemap_agx_contrast", 1.45)
 	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.4; env.ssao_power = 1.4; env.ssil_enabled = false
