@@ -15,9 +15,10 @@ uniform vec3 shallow : source_color = vec3(.05, .36, .36);
 #include "water.gdshaderinc"
 varying vec3 wp;
 
+float power(float v) { return .55 + .45 * v + .6 * max(v - 1.6, 0.0); } // same as World.sea_power
 struct Surf { float h; float f; float off; float ex; float amp; };
 Surf sea(vec2 p) {
-	vec2 sh = textureLod(shore_tex, map_uv(p), 0.0).rg; Surf s; s.off = -sh.r; s.ex = sh.g * swell; float w = .55 + .45 * wind, t = now;
+	vec2 sh = textureLod(shore_tex, map_uv(p), 0.0).rg; Surf s; s.off = -sh.r; s.ex = sh.g * swell; float w = power(wind), t = now;
 	float n = vnoise(p * .010), n2 = vnoise(p * .031 + 40.0), ph = s.off / 27.0 + t / 7.5 + n * 1.9, id = floor(ph); s.f = ph - id;
 	s.amp = s.ex * w * (.30 + .85 * smoothstep(.25, .75, vnoise(vec2(id * 7.3, 0.0) + p * .006) * .7 + n2 * .4));
 	float open = s.ex * smoothstep(30.0, 260.0, s.off) * w;
@@ -25,7 +26,7 @@ Surf sea(vec2 p) {
 	float face = smoothstep(0.0, .15, s.f), back = 1.0 - smoothstep(.12, .85, s.f); back *= back;
 	float a = .85 * smoothstep(150.0, 48.0, s.off) * mix(.10, 1.0, smoothstep(0.0, 34.0, s.off));
 	float f0 = fract(t / 7.5 + n * 1.9), run = smoothstep(0.0, .28, f0) * (1.0 - smoothstep(.30, 1.0, f0));
-	s.h = open * o + s.amp * a * face * back + (.36 * s.amp * run - .05 * s.ex) * smoothstep(38.0, 2.0, s.off) + (1.0 - s.ex) * .018 * sin(t * 1.3 + s.off * 1.1 + n * 9.0);
+	s.h = open * o + s.amp * a * face * back + (.36 * min(s.amp, 2.4) * run - .05 * s.ex) * smoothstep(38.0, 2.0, s.off) + (1.0 - s.ex) * .018 * sin(t * 1.3 + s.off * 1.1 + n * 9.0);
 	return s;
 }
 void vertex() {
@@ -37,7 +38,7 @@ void fragment() {
 	float d = -VERTEX.z, t = now; vec2 p = wp.xz; Surf s = sea(p); vec2 g = vec2(0.0);
 	float fade = smoothstep(1800.0, 250.0, d);
 	if (fade > 0.0) { float e = .45 + d * .006; g = vec2(sea(p + vec2(e, 0)).h - s.h, sea(p + vec2(0, e)).h - s.h) / e * fade; }
-	float near = smoothstep(260.0, 20.0, d), w = mix(.35, .55 + .45 * wind, swell);
+	float near = smoothstep(260.0, 20.0, d), w = mix(.35, power(wind), swell);
 	vec2 a = texture(wn, p * .043 + vec2(t * .016, t * .010)).rg - .5, b = texture(wn, p.yx * .13 - vec2(t * .034, -t * .022)).rg - .5, c = texture(wn, p * .41 + vec2(t * .07, -t * .05)).rg - .5, l = texture(wn, p * .0083 - vec2(t * .003, 0)).rg - .5;
 	vec3 wk = wake(p, now);
 	vec2 n = (a * .55 + b * .42 * smoothstep(900.0, 60.0, d) + c * .26 * near + l * .6) * w * .62 + wk.xy * .8 - g;

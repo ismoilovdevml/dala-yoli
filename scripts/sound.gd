@@ -72,14 +72,14 @@ func _process(dt: float) -> void:
 			"mud": m += k + w.slip * .12
 			"snow", "packed": sn += k
 			"asphalt": g += k * .16
-			_: g += k * .2; sn += k * .1
+			_: g += k * .10; sn += k * .05
 		sk += maxf(w.slip - 1.5, 0) * .25 * (1.0 if w.surf in ["rock", "asphalt", "gravel", "dirt"] else .3)
-	_vol("gravel", clampf(g / 16.0, 0, 1) * .75, .75 + g * .018); _vol("mud", clampf(m / 7.0, 0, 1) * .85, .75 + m * .03); _vol("snow", clampf(sn / 11.0, 0, 1) * .7, .85 + sn * .02); _vol("skid", clampf(sk / 10.0, 0, 1) * .16, .7 + sk * .03)
+	_vol("gravel", clampf(g / 20.0, 0, 1) * .26, .75 + g * .018); _vol("mud", clampf(m / 9.0, 0, 1) * .36, .75 + m * .03); _vol("snow", clampf(sn / 14.0, 0, 1) * .30, .85 + sn * .02); _vol("skid", clampf(sk / 10.0, 0, 1) * .09, .7 + sk * .03)
 	# where the listener is decides what nature sounds like
 	var p := weather.eye; var land := world.surface(p.x, p.z); var sh := world.shore_at(p.x, p.z); var h := p.y; var woods: float = land.b; var sea := maxf(World.ss(350, 700, p.x), World.ss(-1150, -1400, p.z)) * sh.y; var hush := lerpf(1.0, .45, clampf(av / 22.0, 0, 1)) # tyres and engine mask quiet sounds
 	gust = lerpf(gust, .55 + .45 * sin(clock * .31) * sin(clock * .137 + 1.0) + .25 * sin(clock * .83), 1.0 - exp(-dt * 1.5)); var wind := weather.wind * gust; var high := World.ss(150, 330, h)
 	_vol("breeze", clampf(.10 + wind * .22 + high * .2, 0, .7) * (1.0 - woods * .4) * hush); _vol("leaves", clampf(wind * .42, 0, .9) * World.ss(.05, .5, woods + .12) * (.3 if weather.season == 3 else 1.0) * hush)
-	_vol("gale", World.ss(1.5, 3.4, weather.wind) * (.35 + .55 * gust) + high * .12, .92 + .12 * gust); _vol("howl", World.ss(1.9, 3.6, weather.wind) * .35 * gust + high * .16 * gust, .9 + gust * .2); _vol("rush", clampf(av * av * .00062, 0, .5), .8 + av * .012)
+	_vol("gale", World.ss(1.5, 3.4, weather.wind) * (.35 + .55 * gust) + high * .12, .92 + .12 * gust); _vol("howl", World.ss(1.9, 3.6, weather.wind) * .35 * gust + high * .16 * gust, .9 + gust * .2); _vol("rush", clampf(av * av * .00040, 0, .28), .8 + av * .012)
 	_vol("surf", (1.0 - World.ss(20, 330, absf(sh.x))) * sea * (.55 + .2 * weather.wind) * hush); _vol("gulls", (1.0 - World.ss(60, 380, absf(sh.x))) * World.ss(.3, .8, sea) * .40 * (1.0 - weather.night) * (1.0 - weather.rain) * hush)
 	_vol("lap", (1.0 - World.ss(6, 60, absf(sh.x))) * (1.0 - sea) * .45 * hush)
 	var near := 0.0

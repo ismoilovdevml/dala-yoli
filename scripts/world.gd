@@ -79,15 +79,18 @@ func shore_at(x: float, z: float) -> Vector2:
 	var k := (clampi(int((z + HALF) * .25), 0, 1023) * 1024 + clampi(int((x + HALF) * .25), 0, 1023)) * 4; return Vector2(shore_b.decode_half(k), shore_b.decode_half(k + 2))
 
 ## Height of the ocean over its rest level and the speed of its water: a copy of sea() in shaders/sea.gdshader, so the waves you see are the waves you feel.
+## Wave scale by wind: calm .8 -> about .9, gale 3.5 -> about 3.3. Same formula in sea.gdshader.
+static func sea_power(v: float) -> float: return .55 + .45 * v + .6 * maxf(v - 1.6, 0.0)
+
 func wave(x: float, z: float) -> Vector3: # height, push towards the land m/s, 1 where the sea has swell
 	var sh := shore_at(x, z); var off := -sh.x; var ex := sh.y
 	if ex < .05 or off < -30.0: return Vector3.ZERO
-	var w := .55 + .45 * wind; var t := clock; var n := _vn(x * .010, z * .010); var n2 := _vn(x * .031 + 40.0, z * .031 + 40.0); var ph := off / 27.0 + t / 7.5 + n * 1.9; var id := floorf(ph); var f := ph - id
+	var w := sea_power(wind); var t := clock; var n := _vn(x * .010, z * .010); var n2 := _vn(x * .031 + 40.0, z * .031 + 40.0); var ph := off / 27.0 + t / 7.5 + n * 1.9; var id := floorf(ph); var f := ph - id
 	var amp := ex * w * (.30 + .85 * ss(.25, .75, _vn(id * 7.3 + x * .006, z * .006) * .7 + n2 * .4)); var open := ex * ss(30, 260, off) * w
 	var o := sin(x * .079 + z * .017 + t * .88) * .40 + sin(x * .120 - z * .052 + t * 1.13 + n * 5.0) * .24 + sin(x * .205 + z * .110 + t * 1.5) * .11 + sin(x * .33 - z * .25 + t * 2.0 + n2 * 6.0) * .06
 	var face := ss(0, .15, f); var back := 1.0 - ss(.12, .85, f); back *= back; var a := .85 * (1.0 - ss(48, 150, off)) * lerpf(.10, 1.0, ss(0, 34, off))
 	var f0 := fposmod(t / 7.5 + n * 1.9, 1.0); var run := ss(0, .28, f0) * (1.0 - ss(.30, 1.0, f0)); var near := 1.0 - ss(2, 38, off)
-	return Vector3(open * o + amp * a * face * back + (.36 * amp * run - .05 * ex) * near, amp * (face * back * 4.2 - .9) * (1.0 - ss(70, 130, off)), 1.0)
+	return Vector3(open * o + amp * a * face * back + (.36 * minf(amp, 2.4) * run - .05 * ex) * near, minf(amp, 2.6) * (face * back * 4.2 - .9) * (1.0 - ss(70, 130, off)), 1.0)
 
 ## What the water does around p: [plane (height at p, slope x, slope z), current, true at the sea].
 func water_plane(p: Vector3) -> Array:

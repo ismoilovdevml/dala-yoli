@@ -10,8 +10,8 @@ uniform vec3 patch_at = vec3(1e6, 1e6, 0.0); // centre of that patch and half it
 // Depth of a full-strength track here, m. Matches RUT in scripts/vehicle.gd.
 float rut_depth(vec2 p, float h) {
 	vec4 m = textureLod(mask_tex, map_uv(p), 0.0); float sn = max(smoothstep(.45, .8, snow_cover), smoothstep(-10.0, 15.0, h - snow_line(p)));
-	float d = mix(.022, mix(.03, .16, smoothstep(.45, .62, m.g + rain_wet * .45)), smoothstep(.3, .5, m.r));
-	return mix(max(d, .09 * smoothstep(3.8, 3.0, h)), .14, sn);
+	float d = mix(.013, mix(.02, .11, smoothstep(.45, .62, m.g + rain_wet * .45)), smoothstep(.3, .5, m.r));
+	return mix(max(d, .06 * smoothstep(3.8, 3.0, h)), .10, sn);
 }
 float pressed(vec2 p) { return textureLod(track_tex, p / TRACK, 0.0).r; }
 

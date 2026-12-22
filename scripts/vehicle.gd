@@ -20,20 +20,20 @@ const SPECS := {
 	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6, engine = "race", nose = 0.5, solid = "r"},
 }
 const SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
-	"grass": [.72, .035, 0.0, .010, Color(.35, .32, .2)], "forest": [.66, .045, .01, .016, Color(.25, .19, .12)], "dirt": [.74, .025, 0.0, .013, Color(.42, .36, .29)],
-	"mud": [.44, .10, .10, .014, Color(.14, .115, .09)], "rock": [.95, .014, 0.0, .006, Color(.5, .47, .43)], "gravel": [.64, .04, .02, .020, Color(.45, .42, .37)],
-	"sand": [.55, .11, .09, .006, Color(.72, .62, .46)], "snow": [.45, .06, .035, .004, Color(.95, .97, 1.0)], "riverbed": [.52, .06, .02, .028, Color(.4, .4, .38)],
+	"grass": [.80, .030, 0.0, .010, Color(.35, .32, .2)], "forest": [.75, .035, .01, .016, Color(.25, .19, .12)], "dirt": [.82, .022, 0.0, .013, Color(.42, .36, .29)],
+	"mud": [.54, .07, .06, .014, Color(.14, .115, .09)], "rock": [.95, .014, 0.0, .006, Color(.5, .47, .43)], "gravel": [.72, .04, .02, .020, Color(.45, .42, .37)],
+	"sand": [.62, .075, .055, .006, Color(.72, .62, .46)], "snow": [.52, .045, .025, .004, Color(.95, .97, 1.0)], "riverbed": [.62, .06, .02, .028, Color(.4, .4, .38)],
 	"asphalt": [1.0, .012, 0.0, .002, Color(.3, .3, .3)], "packed": [.56, .03, .01, .006, Color(.95, .97, 1.0)], "ash": [.60, .05, .03, .014, Color(.10, .095, .095)]}
 ## peak..peak_to: flat top of the torque curve, rpm; low: share of the torque at idle; lag: how fast the turbo builds up, 1/s; hold: engine braking.
 const ENGINES := {
-	"diesel": {peak = 1600.0, peak_to = 2900.0, red = 4300.0, low = .55, lag = 1.2, hold = 1.5, shift = .24, final = 3.7, gears = [4.7, 3.1, 2.1, 1.6, 1.25, 1.0]},
-	"diesel5": {peak = 1500.0, peak_to = 2700.0, red = 4100.0, low = .60, lag = 1.6, hold = 1.7, shift = .42, final = 4.1, gears = [4.3, 2.55, 1.55, 1.0, .82]},
-	"turbo": {peak = 2200.0, peak_to = 4600.0, red = 6100.0, low = .42, lag = 1.9, hold = .9, shift = .13, final = 3.7, gears = [4.7, 3.0, 2.15, 1.77, 1.52, 1.27, 1.0, .85]},
+	"diesel": {peak = 1600.0, peak_to = 2900.0, red = 4300.0, low = .72, lag = 2.2, hold = 1.5, shift = .24, final = 3.7, gears = [4.7, 3.1, 2.1, 1.6, 1.25, 1.0]},
+	"diesel5": {peak = 1500.0, peak_to = 2700.0, red = 4100.0, low = .74, lag = 2.4, hold = 1.7, shift = .42, final = 4.1, gears = [4.3, 2.55, 1.55, 1.0, .82]},
+	"turbo": {peak = 2200.0, peak_to = 4600.0, red = 6100.0, low = .62, lag = 2.8, hold = .9, shift = .13, final = 3.7, gears = [4.7, 3.0, 2.15, 1.77, 1.52, 1.27, 1.0, .85]},
 	"six": {peak = 3200.0, peak_to = 4700.0, red = 6000.0, low = .62, lag = 0.0, hold = 1.0, shift = .22, final = 3.9, gears = [4.2, 2.7, 1.85, 1.4, 1.0, .8]},
 	"crawler": {peak = 2000.0, peak_to = 4600.0, red = 6300.0, low = .8, lag = 0.0, hold = 1.6, shift = .16, final = 5.1, gears = [3.0, 1.9, 1.3, 1.0]},
 	"race": {peak = 3600.0, peak_to = 6200.0, red = 7200.0, low = .5, lag = 0.0, hold = 1.1, shift = .10, final = 4.6, gears = [3.1, 2.1, 1.55, 1.2, 1.0]}}
 ## Depth of the rut a tyre presses into the ground, m. shaders/terrain.gdshader lowers the ground by the same amounts.
-const RUT := {"mud": .16, "snow": .14, "sand": .09, "dirt": .03, "forest": .03, "grass": .02, "riverbed": .02, "ash": .03, "packed": .04}
+const RUT := {"mud": .11, "snow": .10, "sand": .06, "dirt": .02, "forest": .015, "grass": .012, "riverbed": .02, "ash": .03, "packed": .04}
 
 class Wheel:
 	var node: Node3D
@@ -290,8 +290,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			w.surf = surface_at(w.point, w.normal, null); var sf: Array = SURF[w.surf]; var rp: float = sf[3] * (.45 if aired else 1.0)
 			best += (sin(w.point.x * 7.3 + w.point.z * 4.1) + sin(w.point.x * 3.1 - w.point.z * 8.7) + sin((w.point.x + w.point.z) * 17.0) * .6) * rp * clampf(av * .4, 0, 1) # small stones and clods
 			# a wheel that spins on the spot in soft ground digs itself in; rolling out of the hole undoes it
-			var soft: float = {"mud": .16, "sand": .14, "snow": .13, "riverbed": .06, "dirt": .05 + .05 * weather.wetness, "forest": .05, "grass": .035, "ash": .07, "packed": .05}.get(w.surf, 0.0)
-			w.dig = clampf(w.dig + (clampf((w.slip - 1.2) / 6.0, 0, 1) * clampf(1.0 - av / 5.0, 0, 1) * .09 - av * .035) * dt, 0.0, soft); best -= w.dig
+			var soft: float = {"mud": .09, "sand": .07, "snow": .07, "riverbed": .02, "dirt": .03 * weather.wetness, "ash": .03}.get(w.surf, 0.0)
+			w.dig = clampf(w.dig + (clampf((w.slip - 2.5) / 8.0, 0, 1) * clampf(1.0 - av / 3.0, 0, 1) * .05 - .012 - av * .05) * dt, 0.0, soft); best -= w.dig
 			# its own track, or one left earlier, is lower than the ground around it, and its walls lead the wheel along
 			var deep: float = RUT.get(w.surf, 0.0) * (.7 if aired else 1.0); var sx := T.basis.x * .24; var pt := w.point; var t0 := world.track(pt.x, pt.z)
 			w.rut = lerpf(w.rut, t0 * deep, 1.0 - exp(-dt * 9.0)); w.guide = lerpf(w.guide, (world.track(pt.x + sx.x, pt.z + sx.z) - world.track(pt.x - sx.x, pt.z - sx.z)) * deep / .24, 1.0 - exp(-dt * 12.0)); best -= w.rut
@@ -325,7 +325,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		thr *= lerpf(1.0, .35, World.ss(1.2, 4.0, sl))
 	var hold: float = motor.hold * (2.2 if low_range else 1.0)
 	for _k in N:
-		var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.60, 1.0, boost)
+		var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
 		if rpm > red: tq = 0
 		var te := tq * thr - (18.0 + engine * .13) * hold * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
 		var mean := 0.0; for w in wheels: mean += w.w * (.25 if not two else (0.0 if w.front else .5))
@@ -344,8 +344,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			acc[i] += F / N; var bt := brake * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front else 0.0)
 			if brake > 0 and av > 4 and absf(vs.x) > av * .28: bt *= .35 # ABS
 			var res: float = bt + (w.load * sf[1] * w.r if w.contact else 6.0) + w.water * absf(w.w) * 9.0; w.w += (drive - F.x * w.r) / Iw * h; w.w = move_toward(w.w, 0, res / Iw * h); w.slip = vs.length(); w.side = F.y
-		for i in [0, 2]: # differentials: limited slip normally, solid when locked
-			var a0 := (wheels[i].w + wheels[i + 1].w) * .5; var b := 1.0 if lock else (.30 if low_range else (.03 if i == 0 else .07)) # in low range the brakes hold back a wheel that hangs in the air; wheels[i].w = lerpf(wheels[i].w, a0, b); wheels[i + 1].w = lerpf(wheels[i + 1].w, a0, b)
+		for i in [0, 2]: # differentials: solid when locked, otherwise the brakes hold back a wheel that spins, harder in low range, so the other one keeps pulling
+			var a0 := (wheels[i].w + wheels[i + 1].w) * .5; var b := 1.0 if lock else (.30 if low_range else (.10 if i == 0 else .14)); wheels[i].w = lerpf(wheels[i].w, a0, b); wheels[i + 1].w = lerpf(wheels[i + 1].w, a0, b)
 		var fa := (wheels[0].w + wheels[1].w) * .5; var ra := (wheels[2].w + wheels[3].w) * .5; var c := (fa + ra) * .5; var cb := 0.0 if handbrake > .1 or two else (1.0 if low_range else .5)
 		for i in 4: wheels[i].w += (c - (fa if i < 2 else ra)) * cb
 	# ---- apply
