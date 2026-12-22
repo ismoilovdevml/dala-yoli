@@ -15,6 +15,8 @@ global uniform float spring;
 global uniform float autumn;
 global uniform float winter;
 
+global uniform vec4 cloud_shade; // xy = drift, m; z = strength of cloud shadows; w = how much of the sky is covered
+
 const float SNOW_LINE = 262.0;
 const float TRACK = 102.4;     // metres covered by the tyre-track window
 
@@ -25,6 +27,11 @@ float vnoise(vec2 p) {
 	return textureLod(noise_tex, (i + f + .5) / 256.0, 0.0).r;
 }
 float fbm3(vec2 p) { return vnoise(p) * .55 + vnoise(p * 2.3 + 7.1) * .29 + vnoise(p * 5.1 + 3.7) * .16; }
+// Shadows of the clouds gliding over the land. Applied to the colour, as the sun lamp itself cannot carry a pattern.
+float shade_at(vec2 p) {
+	if (cloud_shade.z < .01) return 1.0; vec2 q = (p + cloud_shade.xy) * .0021; float n = vnoise(q) * .62 + vnoise(q * 2.7 + 5.0) * .27 + vnoise(q * 7.1) * .11;
+	return 1.0 - cloud_shade.z * smoothstep(0.0, .13, n - (1.0 - cloud_shade.w));
+}
 vec2 map_uv(vec2 p) { return (p + 2048.5) / 4096.0; }
 float ground(vec2 p) { return textureLod(height_tex, map_uv(p), 0.0).r; }
 vec3 ground_normal(vec2 p) { vec2 n = textureLod(normal_tex, map_uv(p), 0.0).rg * 2.0 - 1.0; return vec3(n.x, sqrt(max(1.0 - dot(n, n), 0.02)), n.y); }

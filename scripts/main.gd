@@ -68,7 +68,7 @@ func _load() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and not OS.has_environment("OFFROAD_TEST") else null
 	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
 		car.setup(d.car); for k: String in d.found: found[k] = true
-		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
 	else: car.setup("lc300"); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 
 ## Puts the car back on the nearest trail, facing along it.
@@ -83,7 +83,7 @@ func to_trail() -> void:
 
 func save() -> void:
 	if OS.has_environment("OFFROAD_TEST"): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), hour = weather.hour, season = weather.season, kind = weather.kind, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, found = found.keys(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()

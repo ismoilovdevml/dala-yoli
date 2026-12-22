@@ -17,6 +17,6 @@ void fragment() {
 	vec3 c = mix(meadow(p, wp.y, 0.0) * .95, mix(vec3(.020, .034, .015), vec3(.16, .085, .02), autumn * smoothstep(.45, .65, n2) * smoothstep(200.0, 90.0, wp.y)) * (.6 + n2), forest);
 	vec3 r = texture(alb, vec3(p * .012 + wp.y * .009, 4.0)).rgb; r = mix(r, vec3(dot(r, vec3(.33))), .7) * vec3(.50, .53, .57); r = mix(r, moss_col(p * .3), smoothstep(.6, .8, N.y + (n2 - .5) * .4) * smoothstep(260.0, 170.0, wp.y) * .8);
 	c = mix(c, r, rock); c = mix(c, vec3(.80, .83, .88), snow * (1.0 - forest * .55)); c = mix(c, vec3(.05, .05, .055), smoothstep(6.0, 2.0, wp.y));
-	ALBEDO = c; ROUGHNESS = .95; SPECULAR = .2;
+	ALBEDO = c * shade_at(wp.xz); ROUGHNESS = .95; SPECULAR = .2;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + vec3(n2 - .5, 0, fbm3(p * .07 + 40.0) - .5) * .7 * max(rock, forest)), 0.0)).xyz);
 }

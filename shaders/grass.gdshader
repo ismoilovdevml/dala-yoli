@@ -43,7 +43,7 @@ void vertex() {
 		vec3 g = meadow(p, h, m.b); float dry = step(.86, COLOR.b);
 		col = mix(g * mix(.80, 1.28, COLOR.b), vec3(.26, .21, .10), dry * .5); shade = mix(COLOR.g, 1.0, smoothstep(20.0, 90.0, d) * .6); col = mix(col, col * vec3(1.45, 1.25, .95), UV.y * .5);
 	} else { col = COLOR.rgb; shade = mix(.45, 1.0, smoothstep(0.0, .35, UV.y)); }
-	col = mix(col, vec3(.72, .76, .82), snow_cover * smoothstep(.1, .8, UV.y) * .8); tipv = UV.y;
+	col = mix(col, vec3(.72, .76, .82), snow_cover * smoothstep(.1, .8, UV.y) * .8); tipv = UV.y; col *= shade_at(p);
 	}
 }
 void fragment() {

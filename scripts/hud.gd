@@ -53,6 +53,7 @@ func build() -> void:
 func _btn(t: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.pressed.connect(f); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36); return b
 
+const AUTO := ["O'zi yursin: yo'q", "O'zi yursin: ha"] # day, night, weather and seasons change by themselves
 func _menu() -> void:
 	var th := Theme.new(); th.default_font = bold; th.default_font_size = 15; var mk := func(c: Color, r := 8, b := Color.TRANSPARENT) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6; s.border_color = b; s.set_border_width_all(1 if b.a > 0 else 0); return s
 	th.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, .07))); th.set_stylebox("hover", "Button", mk.call(Color(1, .72, .35, .28))); th.set_stylebox("pressed", "Button", mk.call(Color(1, .72, .35, .5))); th.set_stylebox("focus", "Button", mk.call(Color(1, 1, 1, .0), 8, Color(1, .78, .42, .9))); th.set_stylebox("panel", "PanelContainer", mk.call(Color(.05, .065, .075, .92), 16)); menu.theme = th
@@ -63,9 +64,9 @@ func _menu() -> void:
 		for b: Button in items: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
 	var a := []; for k: String in Vehicle.SPECS: a.append(_btn(Vehicle.SPECS[k].title, func() -> void: pick_car.emit(k)))
 	sec.call("Mashina", 4, a); a = []; for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: set_season.emit(i)))
-	sec.call("Fasl", 4, a); a = []; for i in 7: a.append(_btn(Weather.KINDS[i] if i != 2 else "Yomg'ir / qor", func() -> void: set_weather.emit(i)))
-	sec.call("Ob-havo", 7, a); a = []; for q in [["Quyosh chiqishi", 6.25], ["Ertalab", 8.5], ["Tush", 12.5], ["Quyosh botishi", 17.55], ["Tun", 22.0]]: a.append(_btn(q[0], func() -> void: set_hour.emit(q[1])))
-	var fl := _btn("Vaqt: to'xtagan", func() -> void: pass); fl.pressed.connect(func() -> void: game.weather.flow = not game.weather.flow; fl.text = "Vaqt: o'zi yuradi" if game.weather.flow else "Vaqt: to'xtagan"); a.append(fl)
+	sec.call("Fasl", 4, a); a = []; for i in 8: a.append(_btn(Weather.KINDS[i] if i != 2 else "Yomg'ir / qor", func() -> void: set_weather.emit(i)))
+	sec.call("Ob-havo", 8, a); a = []; for q in [["Quyosh chiqishi", 6.25], ["Ertalab", 8.5], ["Tush", 12.5], ["Quyosh botishi", 17.55], ["Tun", 22.0]]: a.append(_btn(q[0], func() -> void: set_hour.emit(q[1])))
+	var fl := _btn("", func() -> void: game.weather.flow = not game.weather.flow; game.weather.next_t = 45.0); a.append(fl); menu.visibility_changed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)]); fl.pressed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)])
 	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
 	a.append(_btn("Musiqa: yoq/o'chir", func() -> void: music.emit(true))); sec.call("Grafika va ovoz", 4, a)
 	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 2, a)

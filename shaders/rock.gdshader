@@ -26,5 +26,5 @@ void fragment() {
 	c = mix(c, moss_col(wp.xz) * (.6 + n * .8), ms); r = mix(r, .95, ms);
 	float sn = snow_on(wp, N, n - .5); c *= 1.0 - rain_wet * .35; r = mix(r, r * .5, rain_wet); c = mix(c, vec3(.82, .85, .9), sn);
 	float gh = wp.y - ground(wp.xz); c *= mix(.5, 1.0, smoothstep(-.1, .5, gh));
-	ALBEDO = c; ROUGHNESS = clamp(r, .2, 1.0); AO = a * mix(.5, 1.0, smoothstep(-.1, .6, gh)); SPECULAR = .4;
+	ALBEDO = c * shade_at(wp.xz); ROUGHNESS = clamp(r, .2, 1.0); AO = a * mix(.5, 1.0, smoothstep(-.1, .6, gh)); SPECULAR = .4;
 }

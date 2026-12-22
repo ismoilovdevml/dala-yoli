@@ -108,6 +108,6 @@ void fragment() {
 	col *= 1.0 - damp * .38; ro = mix(ro, ro * .55, damp);
 	col = mix(col, vec3(.045, .035, .024), pud * .85); ro = mix(ro, .04, pud); { float rr = 0.0; if (rain_wet > .3 && pud > .1 && d < 40.0) { vec2 g = p * 5.0, c = floor(g), h = hash22(c); float q = fract(TIME * 1.3 + h.x), l = length(fract(g) - .5); rr = sin((l - q * .5) * 60.0) * smoothstep(.08, .0, abs(l - q * .5)) * (1.0 - q); } nn += rr * .25; N = normalize(vec3(nn.x, N.y, nn.y)); } nd *= 1.0 - pud * .97;
 	col *= .86 + .28 * fbm3(p * .02 + 9.0);
-	ALBEDO = col; ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(.35, .5, pud);
+	ALBEDO = col * shade_at(p); ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(.35, .5, pud);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + nd), 0.0)).xyz);
 }

@@ -2,7 +2,7 @@ class_name Weather extends Node3D
 ## Sun, moon, sky, moving clouds, seasons, rain, snow and lightning.
 
 const SEASONS := ["Bahor", "Yoz", "Kuz", "Qish"]
-const KINDS := ["Ochiq", "Bulutli", "Yomg'ir", "Momaqaldiroq", "Tuman", "Kuchli shamol", "Tornado"]
+const KINDS := ["Ochiq", "Bulutli", "Yomg'ir", "Momaqaldiroq", "Tuman", "Kuchli shamol", "Tornado", "Qor bo'roni"]
 var hour := 17.4
 var day_minutes := 24.0      # real minutes per game day
 var season := 1
@@ -17,7 +17,22 @@ var fog := 0.0
 var wind := 1.0
 var drift := Vector2.ZERO
 var world: World
-var flow := false           # time passes on its own only if the player asks for it
+var flow := false           # time and weather change on their own only if the player asks for it
+var next_t := 60.0          # seconds until the weather changes by itself
+var days := 0
+var pace := 1.0             # how fast the weather settles; slower when it changes by itself
+var bow := 0.0
+var shower := 0.0           # remembers recent rain, for the rainbow and the steam
+var north := 0.0            # strength of the northern lights
+var bank := 0.0             # low cloud: 0 none, 1 closed
+var bank_at := Vector2(84, 160)
+var low_cloud := MeshInstance3D.new()
+var low_mat := ShaderMaterial.new()
+var steam_fx: GPUParticles3D
+var bolt := MeshInstance3D.new()
+var bolt_t := 0.0
+var meteor := -1.0
+var meteor_t := 6.0
 var night := 0.0
 var sun := DirectionalLight3D.new()
 var moon := DirectionalLight3D.new()
@@ -42,7 +57,9 @@ func build() -> void:
 	var im: Array[Image] = []; var b := FileAccess.get_file_as_bytes("res://assets/world/cloud.bin"); var n := 96
 	for i in n: im.append(Image.create_from_data(n, n, false, Image.FORMAT_R8, b.slice(i * n * n, (i + 1) * n * n)))
 	var t3 := ImageTexture3D.new(); t3.create(Image.FORMAT_R8, n, n, n, false, im)
-	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("noise", t3)
+	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("noise", t3); low_mat.shader = load("res://shaders/lowcloud.gdshader"); low_mat.set_shader_parameter("noise", t3); low_mat.render_priority = 20
+	var full := QuadMesh.new(); full.size = Vector2(2, 2); low_cloud.mesh = full; low_cloud.material_override = low_mat; low_cloud.custom_aabb = AABB(Vector3(-9000, -9000, -9000), Vector3(18000, 18000, 18000)); low_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; low_cloud.visible = false; add_child(low_cloud)
+	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(5.5, 6.0, 9.0); bm.disable_fog = true; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bolt.material_override = bm; bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bolt.visible = false; add_child(bolt)
 	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 8.0; env.set("tonemap_agx_contrast", 1.45)
@@ -55,8 +72,9 @@ func build() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 420; sun.directional_shadow_split_1 = .035; sun.directional_shadow_split_2 = .12; sun.directional_shadow_split_3 = .36; sun.directional_shadow_blend_splits = true; sun.directional_shadow_fade_start = .85
 	sun.light_angular_distance = .5; sun.shadow_bias = .04; sun.shadow_normal_bias = 1.4; add_child(sun)
-	moon.light_color = Color(.55, .68, 1.0); moon.shadow_enabled = false; moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(moon)
+	moon.light_color = Color(.55, .68, 1.0); moon.shadow_enabled = true; moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; moon.directional_shadow_max_distance = 160; moon.shadow_bias = .05; moon.shadow_normal_bias = 1.6; moon.light_angular_distance = .5; moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(moon)
 	rain_fx = _fall(9000, Vector3(17, 9, 17), .62, Vector2(.016, .85), 26.0, Color(.72, .78, .85, .22), false); snow_fx = _fall(9000, Vector3(20, 9, 20), 7.0, Vector2(.028, .028), 2.0, Color(1, 1, 1, .9), true); _twister()
+	steam_fx = _steam()
 	leaf_fx = _fall(420, Vector3(26, 7, 26), 4.0, Vector2(.085, .05), 9.0, Color(.36, .27, .10, 1), true); var lm := leaf_fx.process_material as ParticleProcessMaterial; lm.direction = Vector3(1, -.08, .45); lm.spread = 16; lm.angle_min = -180; lm.angle_max = 180; lm.angular_velocity_min = -500; lm.angular_velocity_max = 500; ((leaf_fx.draw_pass_1 as QuadMesh).material as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 
 func _fall(n: int, box: Vector3, life: float, size: Vector2, v: float, c: Color, flakes: bool) -> GPUParticles3D:
@@ -67,6 +85,34 @@ func _fall(n: int, box: Vector3, life: float, size: Vector2, v: float, c: Color,
 	if flakes: # soft round flakes instead of squares
 		var gr := Gradient.new(); gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); gr.offsets = PackedFloat32Array([.25, 1]); var gt := GradientTexture2D.new(); gt.gradient = gr; gt.width = 32; gt.height = 32; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(.5, .5); gt.fill_to = Vector2(.5, 0); s.albedo_texture = gt; s.proximity_fade_enabled = true; s.proximity_fade_distance = .3
 	q.material = s; p.draw_pass_1 = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p); return p
+
+## Thin steam that rises from warm wet ground after a shower.
+func _steam() -> GPUParticles3D:
+	var p := _fall(70, Vector3(34, .4, 34), 7.0, Vector2(7, 3.2), .5, Color(.92, .94, .97, .075), true); var m := p.process_material as ParticleProcessMaterial; m.direction = Vector3(.25, 1, .1); m.scale_min = .6; m.scale_max = 1.5; m.turbulence_enabled = false
+	var g := Gradient.new(); g.offsets = PackedFloat32Array([0, .3, 1]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt; var s := (p.draw_pass_1 as QuadMesh).material as StandardMaterial3D; s.vertex_color_use_as_albedo = true; s.proximity_fade_distance = 1.6; (s.albedo_texture as GradientTexture2D).gradient.offsets = PackedFloat32Array([0, 1]); return p
+
+## A lightning stroke: a jagged channel with branches, drawn as ribbons that face the viewer.
+func strike(at := Vector3.INF) -> void:
+	if at == Vector3.INF: var a := randf() * TAU; at = eye + Vector3(cos(a), 0, sin(a)) * randf_range(700, 2600)
+	at.y = ground.call(clampf(at.x, -2040, 2040), clampf(at.z, -2040, 2040)) if ground.is_valid() else 0.0; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var d := maxf(Vector2(at.x - eye.x, at.z - eye.z).length(), 60.0); var side := (at - eye).cross(Vector3.UP).normalized()
+	_channel(st, at + Vector3(randf_range(-160, 160), 1250, randf_range(-160, 160)), at, 7, 170.0, side, d * .0016, 3)
+	bolt.mesh = st.commit(); bolt_t = .34; bolt.visible = true; flash = 1.2 + randf() * .8 * clampf(1500.0 / d, .4, 1.4); thunder.emit(d / 340.0 * .75)
+
+func _channel(st: SurfaceTool, a: Vector3, b: Vector3, depth: int, amp: float, side: Vector3, w: float, forks: int) -> void:
+	if depth == 0:
+		var s := side * w; for v: Vector3 in [a - s, a + s, b + s, a - s, b + s, b - s]: st.add_vertex(v)
+		return
+	var m := (a + b) * .5 + Vector3(randf_range(-1, 1), randf_range(-.3, .3), randf_range(-1, 1)) * amp; _channel(st, a, m, depth - 1, amp * .52, side, w, forks); _channel(st, m, b, depth - 1, amp * .52, side, w, forks)
+	if forks > 0 and depth > 2 and randf() < .42: var l := a.distance_to(b); _channel(st, m, m + ((b - a).normalized() + Vector3(randf_range(-.8, .8), 0, randf_range(-.8, .8))).normalized() * l * .75, depth - 2, amp * .45, side, w * .42, forks - 1)
+
+## Weather that follows the season when it changes by itself; tornadoes stay a deliberate choice.
+func _wander(dt: float) -> void:
+	next_t -= dt; if next_t > 0: return
+	next_t = randf_range(110, 240); var odds: Array = [[34, 26, 22, 5, 7, 6, 0, 0], [48, 24, 12, 8, 4, 4, 0, 0], [28, 26, 20, 5, 11, 10, 0, 0], [36, 24, 20, 0, 6, 5, 0, 9]][season]; var r: float = randf() * odds.reduce(func(a: int, b: int) -> int: return a + b); var was := kind
+	for i in odds.size():
+		r -= odds[i]
+		if r <= 0: kind = i; break
+	if kind == was: kind = 0 if was != 0 else 1
 
 func _twister() -> void:
 	add_child(twister); twister.visible = false
@@ -108,31 +154,60 @@ func jump() -> void: # settle everything at once (menu choices, tests)
 	for i in 400: _settle(.25)
 
 func _settle(dt: float) -> void:
-	var t := 1.0 - exp(-dt * .5); var want := Vector4.ZERO; want[season] = 1.0; s_mix = s_mix.lerp(want, t); var wet: float = [0.0, 0.0, .75, 1.0, 0.0, 0.0, .12][kind]; var cold := season == 3
-	rain = lerpf(rain, 0.0 if cold else wet, t); snowfall = lerpf(snowfall, wet if cold else 0.0, t); cover = lerpf(cover, [.40, .68, .86, .98, .62, .66, .97][kind], t); storm = lerpf(storm, [0.0, .12, .6, 1.0, .1, .16, .80][kind], t); fog = lerpf(fog, [0.0, .06, .35, .45, 1.0, .03, .10][kind], t); wind = lerpf(wind, [.8, 1.3, 1.8, 3.2, .35, 3.5, 3.4][kind], t)
+	var t := 1.0 - exp(-dt * .5 * pace); var want := Vector4.ZERO; want[season] = 1.0; s_mix = s_mix.lerp(want, t); var wet: float = [0.0, 0.0, .75, 1.0, 0.0, 0.0, .12, 1.7][kind]; var cold := season == 3 or kind == 7
+	rain = lerpf(rain, 0.0 if cold else wet, t); snowfall = lerpf(snowfall, wet if cold else 0.0, t); cover = lerpf(cover, [lerpf(.40, .02, night), .68, .86, .98, .62, .66, .97, .97][kind], t); storm = lerpf(storm, [0.0, .12, .6, 1.0, .1, .16, .80, .55][kind], t); fog = lerpf(fog, [0.0, .06, .35, .45, 1.0, .03, .10, .62][kind], t); wind = lerpf(wind, [.8, 1.3, 1.8, 3.2, .35, 3.5, 3.4, 3.3][kind], t)
 	wetness = move_toward(wetness, rain, dt * (.05 if rain > wetness else .012)); snow = move_toward(snow, 1.0 if cold else 0.0, dt * (.03 if cold else .05))
+	shower = maxf(move_toward(shower, 0.0, dt / 150.0), smoothstep(.25, .6, rain))
 
 func _process(dt: float) -> void:
-	if flow: hour = fposmod(hour + dt * 24.0 / (day_minutes * 60.0), 24.0)
+	pace = .16 if flow else 1.0
+	if flow:
+		var h0 := hour; hour = fposmod(hour + dt * 24.0 / (day_minutes * 60.0) * lerpf(1.0, 1.7, night), 24.0); _wander(dt)
+		if hour < h0: days += 1; if days % 3 == 0: season = (season + 1) % 4 # a season lasts three days
 	_settle(dt); drift += Vector2(.8, .35) * wind * 26.0 * dt
 	var sd := sun_dir(hour); var md := (Vector3(-sd.x, absf(sd.y) * .7 + .25, .5)).normalized(); night = smoothstep(.04, -.14, sd.y); var up := clampf(sd.y, 0, 1)
 	sky_mat.set_shader_parameter("sun_dir", sd); sky_mat.set_shader_parameter("moon_dir", md); sky_mat.set_shader_parameter("cover", cover); sky_mat.set_shader_parameter("storm", storm); sky_mat.set_shader_parameter("drift", drift); _light(sd)
 	sun.look_at_from_position(Vector3.ZERO, -sd, Vector3.UP if absf(sd.y) < .98 else Vector3.RIGHT); moon.look_at_from_position(Vector3.ZERO, -md)
-	var warm := smoothstep(.0, .42, sd.y); var c := Color(1.0, .36, .12).lerp(Color(1.0, .72, .42), smoothstep(.0, .14, sd.y)).lerp(Color(1.0, .95, .88), warm); sun.light_color = c
+	var warm := smoothstep(.0, .42, sd.y); var c := Color(1.0, .36, .12).lerp(Color(1.0, .72, .42), smoothstep(.0, .14, sd.y)).lerp(Color(1.0, .95, .88), warm); sun.light_color = c.lerp(Color(.72, .80, 1.0), clampf(flash * 1.5, 0, 1))
 	var veil := lerpf(1.0, .10, smoothstep(.45, .95, cover)); sun.light_energy = smoothstep(-.035, .10, sd.y) * lerpf(2.6, 3.7, warm) * veil + flash * 3.0; sun.visible = sun.light_energy > .002; sun.light_volumetric_fog_energy = lerpf(.3, 1.3, clampf(fog * 1.5 + (1.0 - warm) * .5, 0, 1))
 	moon.light_energy = night * .85 * lerpf(1.0, .45, cover); moon.visible = moon.light_energy > .002
 	# eyes adapt: brighter exposure at night, a little lower at noon
 	env.tonemap_exposure = lerpf(lerpf(.86, .60, smoothstep(.0, .5, sd.y)), 2.6, night) * lerpf(1.0, 1.18, storm) * lerpf(1.0, .62, snow_glare * (1.0 - night) * smoothstep(.85, .4, cover)); env.ambient_light_energy = 1.0; env.ambient_light_sky_contribution = 1.0
-	var haze := lerpf(.000050, .000085, 1.0 - warm); env.fog_sky_affect = fog * .93; env.volumetric_fog_sky_affect = fog; env.fog_density = haze + fog * fog * .010 + rain * .0007 + snowfall * .0022
+	var haze := lerpf(.000050, .000085, 1.0 - warm); var fa := fog * lerpf(1.0, smoothstep(230.0, 150.0, eye.y), float(kind == 4)); env.fog_sky_affect = fa * .93; env.volumetric_fog_sky_affect = fa; var deep := fog * lerpf(1.0, smoothstep(230.0, 150.0, eye.y), float(kind == 4)); env.fog_density = haze + deep * deep * lerpf(.010, .020, smoothstep(1.0, 1.5, snowfall)) + rain * .0007 + snowfall * .0022
 	var day := Color(.58, .68, .80); var dusk := Color(.78, .52, .42); var fc := dusk.lerp(day, smoothstep(.02, .35, sd.y)).lerp(Color(.50, .54, .58), storm * .8).lerp(Color(.80, .84, .88), fog * smoothstep(.0, .3, sd.y) * .85); env.fog_aerial_perspective = .55 * (1.0 - fog); env.fog_light_color = fc; env.fog_light_energy = lerpf(.85, .012, night) * lerpf(1.0, 1.45, clampf(maxf(snowfall, rain) + fog * .5, 0, 1)) * lerpf(.55, 1.0, smoothstep(-.02, .3, sd.y)); var mist := smoothstep(4.6, 5.8, hour) * smoothstep(9.2, 7.2, hour) * lerpf(1.0, .15, clampf(wind - 1.0, 0, 1)); env.fog_height = eye.y - 5.0; env.fog_height_density = mist * .0022 + fog * .01 # morning mist lies in the valleys
-	env.volumetric_fog_density = .0004 + fog * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
+	env.volumetric_fog_density = .0004 + deep * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
 	snow_glare = lerpf(snow_glare, maxf(snow, smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
-	if storm > .85 and randf() < dt * .09: flash = 1.0 + randf(); thunder.emit(randf_range(.4, 3.0))
+	if storm > .85 and kind != 7 and randf() < dt * .10: strike()
+	if bolt_t > 0: bolt_t -= dt; bolt.visible = bolt_t > 0 and (bolt_t > .24 or (bolt_t < .17 and bolt_t > .06)); if bolt_t < .17 and bolt_t + dt >= .17: flash = maxf(flash, .9)
+	_sky_extras(dt, sd, warm)
 	if world: world.wind = wind
 	_twist(dt); var lf := World.ss(1.9, 3.4, wind) * (1.0 - snow) * (.35 if season == 1 else 1.0)
 	for f in [[rain_fx, rain], [snow_fx, snowfall], [leaf_fx, lf]]: f[0].emitting = f[1] > .03; f[0].amount_ratio = clampf(f[1], .02, 1); f[0].global_position = eye + Vector3(0, 7.5, 0)
 	var tw := twister.global_position; RenderingServer.global_shader_parameter_set("twister_at", Vector4(tw.x, tw.z, twist if twister.visible else 0.0, 0))
 	for g in [["wind", wind], ["snow_cover", snow], ["rain_wet", wetness], ["spring", s_mix.x], ["autumn", s_mix.z], ["winter", s_mix.w]]: RenderingServer.global_shader_parameter_set(g[0], g[1])
+
+func _sky_extras(dt: float, sd: Vector3, warm: float) -> void:
+	# northern lights: every clear winter night, now and then in spring and autumn
+	var clear := smoothstep(.80, .50, cover); var want: float = [.55, 0.0, .65, 1.0][season] * night * clear * (.72 + .28 * sin(clock_s * .05)); north = lerpf(north, want, 1.0 - exp(-dt * .5 * maxf(pace, .5))); sky_mat.set_shader_parameter("aurora", north); moon.light_color = Color(.55, .68, 1.0).lerp(Color(.40, 1.0, .72), north * .35)
+	clock_s += dt; meteor_t -= dt
+	if meteor >= 0: meteor += dt * 1.5; if meteor > 1: meteor = -1.0
+	elif meteor_t < 0 and night > .6: # a shooting star every quarter of a minute or so
+		meteor_t = randf_range(5, 22); meteor = 0.0; var a := randf() * TAU; var e := randf_range(.35, 1.1); var p := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)); var q := (p + Vector3(randf_range(-1, 1), randf_range(-.7, .1), randf_range(-1, 1)).normalized() * randf_range(.18, .42)).normalized(); sky_mat.set_shader_parameter("met_a", p); sky_mat.set_shader_parameter("met_b", q)
+	sky_mat.set_shader_parameter("met_k", meteor)
+	# a rainbow stands opposite a low sun once a shower thins out
+	bow = shower * smoothstep(.55, .15, rain) * smoothstep(.93, .70, cover) * smoothstep(.02, .10, sd.y) * smoothstep(.66, .52, sd.y) * (1.0 - snow); sky_mat.set_shader_parameter("rainbow", bow)
+	var mist_ := shower * smoothstep(.25, .05, rain) * smoothstep(.05, .3, sd.y) * (1.0 - snow) * smoothstep(2.2, 1.2, wind); steam_fx.emitting = mist_ > .05; steam_fx.amount_ratio = clampf(mist_, .05, 1); steam_fx.global_position = Vector3(eye.x, (ground.call(eye.x, eye.z) if ground.is_valid() else 0.0) + .5, eye.z)
+	# low cloud: fills the valleys at dawn, stays all day in fog, and drags along the slopes in dull weather
+	var dawn := smoothstep(4.2, 5.4, hour) * smoothstep(9.6, 7.6, hour) * float([.95, .85, .95, .75][season]) * smoothstep(1.7, 1.0, wind) * smoothstep(.9, .6, cover); var goal := maxf(dawn, fog * float(kind == 4)); var high := smoothstep(.55, .8, cover) * .42 * smoothstep(3.4, 2.4, wind) * (1.0 - smoothstep(.2, .7, fog))
+	var valley := goal >= high; var amt := maxf(goal, high); bank = lerpf(bank, amt, 1.0 - exp(-dt * .5 * maxf(pace, .4))); bank_at = bank_at.lerp(Vector2(82, 165) if valley else Vector2(205, 330), 1.0 - exp(-dt * .35)) if bank > .03 else (Vector2(82, 165) if valley else Vector2(205, 330))
+	low_cloud.visible = bank > .03
+	if low_cloud.visible:
+		var above := smoothstep(bank_at.x, bank_at.y, eye.y); var c := sun.light_color * sun.light_energy; var z := Vector3(.10, .22, .52) * smoothstep(-.14, .55, sd.y); var day := smoothstep(-.10, .30, sd.y); var amb := Vector3(.20, .24, .30) * day * 1.25 + z * .35 + Vector3(.010, .014, .024) * night + Vector3(.30, 1.0, .55) * north * .012 + Vector3(1, 1, 1) * flash * .25
+		low_mat.set_shader_parameter("amount", bank); low_mat.set_shader_parameter("lo", bank_at.x); low_mat.set_shader_parameter("hi", bank_at.y); low_mat.set_shader_parameter("drift", drift * .10 + Vector2(clock_s * 1.6, clock_s * .5)); low_mat.set_shader_parameter("light", Vector3(c.r, c.g, c.b) * .27 + Vector3(.03, .04, .06) * moon.light_energy); low_mat.set_shader_parameter("ambient", amb); low_mat.set_shader_parameter("sun", sd if sd.y > -.02 else Vector3(0, 1, 0)); low_mat.set_shader_parameter("thick", lerpf(.012, .022, above))
+	# cloud shadows glide over the land when the sky is broken and the sun is up
+	var sh := smoothstep(.16, .34, cover) * smoothstep(.95, .72, cover) * smoothstep(.03, .2, sd.y) * .52 * (1.0 - fog); RenderingServer.global_shader_parameter_set("cloud_shade", Vector4(drift.x * .45, drift.y * .45, sh, lerpf(.40, .62, smoothstep(.35, .75, cover))))
+	var bz := smoothstep(1.0, 1.5, snowfall); var sm := snow_fx.process_material as ParticleProcessMaterial; sm.direction = Vector3(.12 + bz * 2.2, -1, .05 + bz * .9); sm.initial_velocity_min = lerpf(1.7, 11.0, bz); sm.initial_velocity_max = lerpf(2.2, 17.0, bz)
+var clock_s := 0.0
 
 ## CPU copy of the shader's sunlight transmittance, for values that are the same for every sky pixel.
 func _through(h0: float, y: float, sd: Vector3) -> Vector3:
@@ -147,4 +222,4 @@ func _light(sd: Vector3) -> void:
 	sky_mat.set_shader_parameter("cloud_light", _through(2600, 0, sd) * 20.0 * smoothstep(-.09, .02, sd.y) + Vector3(.02, .028, .045) * smoothstep(0.0, -.12, sd.y))
 	var z := Vector3(.10, .22, .52) * smoothstep(-.14, .55, sd.y) * 1.6 + Vector3(.0050, .0085, .0170) * night; sky_mat.set_shader_parameter("zenith", z)
 
-func label() -> String: return "%02d:%02d  ·  %s  ·  %s" % [int(hour), int(fmod(hour, 1.0) * 60), SEASONS[season], "Qor" if season == 3 and kind in [2, 3] else KINDS[kind]]
+func label() -> String: return "%02d:%02d  ·  %s  ·  %s" % [int(hour), int(fmod(hour, 1.0) * 60), SEASONS[season], ("Qor" if season == 3 and kind in [2, 3] else KINDS[kind]) + ("  ·  o'zi yuradi" if flow else "")]

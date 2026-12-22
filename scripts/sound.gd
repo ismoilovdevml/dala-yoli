@@ -53,7 +53,7 @@ func build() -> void:
 	car.splash.connect(func(_a: Vector3, k: float) -> void: once("splash%d" % randi_range(1, 3), clampf(k * .55, .10, .8), lerpf(1.2, .85, clampf(k, 0, 1))))
 	world.felled.connect(func(_a: Vector3, k: float, _c: bool) -> void: once("crack", clampf(.45 + k * .4, 0, 1), lerpf(1.25, .85, clampf(k, 0, 1))))
 	world.landed.connect(func(at: Vector3, _k: float) -> void: once("fall", clampf(16.0 / maxf(at.distance_to(weather.eye), 16.0), .1, 1) * .8))
-	weather.thunder.connect(func(d: float) -> void: await get_tree().create_timer(d).timeout; once("thunder%d" % randi_range(1, 5), 1.0 - d * .20, 1.0 - d * .06))
+	weather.thunder.connect(func(d: float) -> void: await get_tree().create_timer(d).timeout; once("thunder%d" % randi_range(1, 5), 1.0 / (1.0 + d * .35), 1.0 - d * .05))
 
 var wiping := false
 func _process(dt: float) -> void:

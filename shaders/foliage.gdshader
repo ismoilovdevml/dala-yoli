@@ -33,7 +33,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.5, 1.12, .6), hue * smoothstep(.45, 1.0, rnd));
 	c = season_leaf(c, rnd, conifer); if (conifer < .5 && winter > .01 && fract(vc.b * 37.0 + UV.x * 0.0) < winter * .85) discard;
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float sn = max(snow_cover, smoothstep(-40.0, 60.0, org.y - SNOW_LINE)) * smoothstep(.35, .8, abs(up.y) * vc.g + t.g * .6); c = mix(c, vec3(.78, .82, .88), sn * .85);
-	ALBEDO = c * mix(.5, 1.0, vc.g); AO = vc.g; AO_LIGHT_AFFECT = .55; ROUGHNESS = .78; SPECULAR = .25;
-	BACKLIGHT = back * c * vec3(2.3, 1.9, 1.3) * vc.g;
+	float cs = shade_at(org.xz); c *= mix(1.0, .82, rain_wet); ALBEDO = c * mix(.5, 1.0, vc.g) * cs; AO = vc.g; AO_LIGHT_AFFECT = .55; ROUGHNESS = mix(.78, .34, rain_wet * vc.g); SPECULAR = mix(.25, .5, rain_wet);
+	BACKLIGHT = cs * back * c * vec3(2.3, 1.9, 1.3) * vc.g;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
