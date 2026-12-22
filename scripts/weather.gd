@@ -45,6 +45,10 @@ var rain_fx: GPUParticles3D
 var snow_fx: GPUParticles3D
 var s_mix := Vector4(0, 1, 0, 0)
 signal thunder(delay: float)
+# The browser's renderer has neither volumetric haze nor much light from the sky, so there a plain colour and thicker air stand in for them.
+var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var fill := 6.0  # strength of that light
+var haze_gl := .00015
 signal season_came(i: int) # a new season began by itself
 var twister := Node3D.new()
 var twist := 0.0             # 0 no tornado, 1 full strength
@@ -64,6 +68,7 @@ func build() -> void:
 	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_64 if OS.has_feature("web") else Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 8.0; env.set("tonemap_agx_contrast", 1.45)
+	if gl: env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.set("tonemap_agx_contrast", 1.06)
 	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.4; env.ssao_power = 1.4; env.ssil_enabled = false
 	env.sdfgi_enabled = false
 	env.glow_enabled = true; env.glow_intensity = .35; env.glow_bloom = .02; env.glow_hdr_threshold = 1.3; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
@@ -175,9 +180,10 @@ func _process(dt: float) -> void:
 	var veil := lerpf(1.0, .10, smoothstep(.45, .95, cover)); sun.light_energy = smoothstep(-.035, .10, sd.y) * lerpf(2.6, 3.7, warm) * veil + flash * 3.0; sun.visible = sun.light_energy > .002; sun.light_volumetric_fog_energy = lerpf(.3, 1.3, clampf(fog * 1.5 + (1.0 - warm) * .5, 0, 1))
 	moon.light_energy = night * .62 * lerpf(1.0, .22, smoothstep(.40, .95, cover)); moon.visible = moon.light_energy > .002; moon.light_volumetric_fog_energy = lerpf(.10, .55, fog) # clear night air must not glow in front of the mountains
 	# eyes adapt: brighter exposure at night, a little lower at noon
-	env.tonemap_exposure = lerpf(lerpf(.86, .60, smoothstep(.0, .5, sd.y)), 2.6, night) * lerpf(1.0, 1.18, storm) * lerpf(1.0, .62, snow_glare * (1.0 - night) * smoothstep(.85, .4, cover)); env.ambient_light_energy = 1.0; env.ambient_light_sky_contribution = 1.0
+	env.tonemap_exposure = lerpf(lerpf(.86, .60, smoothstep(.0, .5, sd.y)), 2.6, night) * lerpf(1.0, 1.18, storm) * lerpf(1.0, .62, snow_glare * (1.0 - night) * smoothstep(.85, .4, cover)); env.ambient_light_energy = fill if gl else 1.0; env.ambient_light_sky_contribution = 0.0 if gl else 1.0
 	var haze := lerpf(.000050, .000085, 1.0 - warm); var fa := fog * lerpf(1.0, smoothstep(230.0, 150.0, eye.y), float(kind == 4)); env.fog_sky_affect = fa * .93; env.volumetric_fog_sky_affect = fa; var deep := fog * lerpf(1.0, smoothstep(230.0, 150.0, eye.y), float(kind == 4)); env.fog_density = haze + deep * deep * lerpf(.010, .020, smoothstep(1.0, 1.5, snowfall)) + rain * .0007 + snowfall * .0022
-	var day := Color(.58, .68, .80); var dusk := Color(.78, .52, .42); var fc := dusk.lerp(day, smoothstep(.02, .35, sd.y)).lerp(Color(.50, .54, .58), storm * .8).lerp(Color(.80, .84, .88), fog * smoothstep(.0, .3, sd.y) * .85); env.fog_aerial_perspective = .55 * (1.0 - fog); env.fog_light_color = fc; env.fog_light_energy = lerpf(.85, .012, night) * lerpf(1.0, 1.45, clampf(maxf(snowfall, rain) + fog * .5, 0, 1)) * lerpf(.55, 1.0, smoothstep(-.02, .3, sd.y)); var mist := smoothstep(4.6, 5.8, hour) * smoothstep(9.2, 7.2, hour) * lerpf(1.0, .15, clampf(wind - 1.0, 0, 1)); env.fog_height = eye.y - 5.0; env.fog_height_density = mist * .0022 + fog * .01 # morning mist lies in the valleys
+	var day := Color(.58, .68, .80); var dusk := Color(.78, .52, .42); var fc := dusk.lerp(day, smoothstep(.02, .35, sd.y)).lerp(Color(.50, .54, .58), storm * .8).lerp(Color(.80, .84, .88), fog * smoothstep(.0, .3, sd.y) * .85); env.fog_aerial_perspective = .55 * (1.0 - fog); env.fog_light_color = fc; env.fog_light_energy = lerpf(.85, .012, night) * lerpf(1.0, 1.45, clampf(maxf(snowfall, rain) + fog * .5, 0, 1)) * lerpf(.55, 1.0, smoothstep(-.02, .3, sd.y)); var mist := smoothstep(4.6, 5.8, hour) * smoothstep(9.2, 7.2, hour) * lerpf(1.0, .15, clampf(wind - 1.0, 0, 1)); if gl: env.tonemap_exposure *= lerpf(.92, 1.0, night); env.ambient_light_color = Color(fc.r, fc.g, fc.b) * env.fog_light_energy; env.fog_density += haze_gl
+	env.fog_height = eye.y - 5.0; env.fog_height_density = mist * .0022 + fog * .01 # morning mist lies in the valleys
 	env.volumetric_fog_density = .0004 + deep * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
 	snow_glare = lerpf(snow_glare, maxf(snow, smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
 	if storm > .85 and kind != 7 and randf() < dt * .10: strike()

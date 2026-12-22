@@ -25,17 +25,18 @@ var hint := Label.new()
 var toast_t := 0.0
 var root := Control.new()
 var bold: SystemFont
+var SYMBOLS: Array[Font] = [load("res://assets/fonts/symbols.ttf")] # arrows and marks that a browser has no font for
 var hour_s: HSlider
 const NAMES := {start = "Lager", gate = "Tosh darvoza", cape = "Shimoliy burun", beach = "Dengiz yoqasi", forest = "Janubiy o'rmon", southpeak = "Janub tepaligi", lakeside = "Ko'l bo'yi", falls = "Daryo darasi", waterfall = "Katta sharshara", glacier = "Muzlik", basalt = "Bazalt ustunlar", "pass" = "Qorli dovon", ridge = "Shamol tizmasi", northwood = "Shimol o'rmoni", ford = "Daryo kechuvi", delta = "Daryo etagi", snow = "Oq cho'qqi", lakenorth = "Ko'l shimoli", westmeadow = "G'arb yaylovi", fjordhead = "Fyord boshi", fjordmouth = "Fyord og'zi", surf = "To'lqinlar sohili", blacksand = "Qora qum", palmbay = "Palmazor qo'ltig'i", geyser = "Geyzerlar vodiysi", volcano = "Vulqon og'zi", icecave = "Muz g'ori", lavender = "Gullar dalasi", birch = "Oltin qayinzor", sky = "Osmon dovoni", iceroad = "Muzlik yo'li"}
 
 func _text(l: Label, size: int, c := Color.WHITE, w := 500) -> Label:
-	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "Segoe UI", "sans-serif"]); f.font_weight = w; var s := LabelSettings.new(); s.font = f; s.font_size = size; s.font_color = c; s.shadow_color = Color(0, 0, 0, .7); s.shadow_size = 7; s.shadow_offset = Vector2(0, 1); l.label_settings = s; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
+	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "Segoe UI", "sans-serif"]); f.font_weight = w; f.fallbacks = SYMBOLS; var s := LabelSettings.new(); s.font = f; s.font_size = size; s.font_color = c; s.shadow_color = Color(0, 0, 0, .7); s.shadow_size = 7; s.shadow_offset = Vector2(0, 1); l.label_settings = s; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
 
 func _at(c: Control, preset: int, off: Rect2) -> void:
 	root.add_child(c); c.set_anchors_preset(preset); c.offset_left = off.position.x; c.offset_top = off.position.y; c.offset_right = off.end.x; c.offset_bottom = off.end.y
 
 func build() -> void:
-	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); bold = SystemFont.new(); bold.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "sans-serif"]); bold.font_weight = 600
+	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); bold = SystemFont.new(); bold.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "sans-serif"]); bold.font_weight = 600; bold.fallbacks = SYMBOLS
 	_at(tacho, Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -250, 210, 210)); tacho.mouse_filter = Control.MOUSE_FILTER_IGNORE; tacho.draw.connect(_draw_tacho)
 	_at(_text(speed, 58, Color.WHITE, 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -188, 210, 70)); speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(gear, 20, Color(1, .78, .42), 600), Control.PRESET_BOTTOM_RIGHT, Rect2(-250, -120, 210, 24)); gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

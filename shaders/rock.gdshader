@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, cull_disabled; // the cliff scans are open shells: a glimpse of the back must be rock, not sky
+#define NO_MASKS
 #include "world.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;

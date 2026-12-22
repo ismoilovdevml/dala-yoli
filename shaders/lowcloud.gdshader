@@ -19,8 +19,13 @@ float dens(vec3 p, bool fine) {
 	float top = 1.0 - smoothstep(.45, 1.0, h + (.5 - n) * .9), v = smoothstep(.0, .22, n - mix(.62, .16, amount)); return v * top * mix(.22, 1.0, smoothstep(.0, .45, h));
 }
 void fragment() {
-	float z = textureLod(depth_tex, SCREEN_UV, 0.0).r; vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, max(z, 1e-7), 1.0); v.xyz /= v.w;
-	vec3 o = INV_VIEW_MATRIX[3].xyz, d = mat3(INV_VIEW_MATRIX) * v.xyz; float far = z <= 0.0 ? 16000.0 : length(d); d = normalize(d); if (abs(d.y) < 1e-4) d.y = 1e-4;
+	float z = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	bool open_sky = z <= 0.0; z = max(z, 1e-7);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	z = z * 2.0 - 1.0; // clip space runs from -1 to 1 in the browser
+#endif
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); v.xyz /= v.w;
+	vec3 o = INV_VIEW_MATRIX[3].xyz, d = mat3(INV_VIEW_MATRIX) * v.xyz; float far = open_sky ? 16000.0 : length(d); d = normalize(d); if (abs(d.y) < 1e-4) d.y = 1e-4;
 	float a = (lo - o.y) / d.y, b = (hi - o.y) / d.y, t0 = max(min(a, b), 5.0), t1 = min(max(a, b), min(far, 16000.0)); if (d.y < 0.0) t1 = min(t1, max(-o.y / d.y, 0.0));
 	if (t1 <= t0) discard;
 	float T = 1.0, mu = dot(d, sun), ph = .55 + .9 * pow(max(mu, 0.0), 6.0) + 2.2 * pow(max(mu, 0.0), 60.0), len = min(t1 - t0, 5200.0), jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(.06711056, .00583715)))), prev = 0.0; vec3 L = vec3(0.0);

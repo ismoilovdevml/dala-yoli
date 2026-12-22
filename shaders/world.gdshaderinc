@@ -1,11 +1,21 @@
 // Shared by everything that has to agree with the terrain.
+// A browser has 16 texture slots and the renderer keeps the last six or so; a shader with too many textures silently reads
+// the shadow map instead of its own. So shaders that need little say so before including this file:
+// ONLY_NOISE for water, NO_MASKS for rocks and the distant land.
+#ifdef ONLY_NOISE
+#define NO_MASKS
+#endif
+global uniform sampler2D noise_tex : filter_linear, repeat_enable; // 256x256 white noise behind vnoise()
+#ifndef ONLY_NOISE
 global uniform sampler2D height_tex : filter_linear, repeat_disable;
 global uniform sampler2D normal_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D mask3_tex : filter_linear_mipmap, repeat_disable; // r volcanic ash, g hot spring crust, b flower field, a autumn birches
+#endif
+#ifndef NO_MASKS
 global uniform sampler2D mask_tex : filter_linear_mipmap, repeat_disable; // r trail, g wet, b forest, a pebbles
 global uniform sampler2D track_tex : filter_linear, repeat_enable;
 global uniform sampler2D mask2_tex : filter_linear_mipmap, repeat_disable; // r mossy lava, g glacier ice, b molten lava, a golden sand in the south, asphalt in the north
-global uniform sampler2D mask3_tex : filter_linear_mipmap, repeat_disable; // r volcanic ash, g hot spring crust, b flower field, a autumn birches
-global uniform sampler2D noise_tex : filter_linear, repeat_enable; // 256x256 white noise behind vnoise()
+#endif
 global uniform vec3 cam_pos;
 global uniform vec3 car_pos;
 global uniform float wind;
@@ -35,8 +45,10 @@ float shade_at(vec2 p) {
 	return 1.0 - cloud_shade.z * smoothstep(0.0, .13, n - (1.0 - cloud_shade.w));
 }
 vec2 map_uv(vec2 p) { return (p + 2048.5) / 4096.0; }
+#ifndef ONLY_NOISE
 float ground(vec2 p) { return textureLod(height_tex, map_uv(p), 0.0).r; }
 vec3 ground_normal(vec2 p) { vec2 n = textureLod(normal_tex, map_uv(p), 0.0).rg * 2.0 - 1.0; return vec3(n.x, sqrt(max(1.0 - dot(n, n), 0.02)), n.y); }
+#endif
 
 // Meadow colour: lush hollows, sun-bleached crowns. Grass blades and the ground under them both use it.
 vec3 meadow(vec2 p, float h, float forest) {

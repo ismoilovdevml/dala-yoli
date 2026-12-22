@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#define NO_MASKS
 #include "world.gdshaderinc"
 uniform sampler2D far_tex : filter_linear, repeat_disable;
 uniform sampler2D ice_tex : filter_linear_mipmap, repeat_disable;

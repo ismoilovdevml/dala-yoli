@@ -1,5 +1,10 @@
 // Shared by the sea, the lake and the rivers: mirror reflections and the rings the car leaves on the water.
-vec3 dpos(vec2 uv, mat4 ip) { vec4 q = ip * vec4(uv * 2.0 - 1.0, textureLod(depth, uv, 0.0).r, 1.0); return q.xyz / q.w; }
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define NDC_Z(z) ((z) * 2.0 - 1.0) // clip space runs from -1 to 1 in the browser
+#else
+#define NDC_Z(z) (z)
+#endif
+vec3 dpos(vec2 uv, mat4 ip) { vec4 q = ip * vec4(uv * 2.0 - 1.0, NDC_Z(textureLod(depth, uv, 0.0).r), 1.0); return q.xyz / q.w; }
 // Marches the reflected ray through the depth buffer so shores, trees and mountains mirror in the water.
 vec4 mirror(vec3 o, vec3 dir, mat4 P, mat4 ip, float j) {
 	float t = .4 + j * .6; vec3 last = o;

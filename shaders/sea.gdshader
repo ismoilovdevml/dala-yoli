@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_always, specular_schlick_ggx;
 // Sea, fjord and lake. A map of the distance to the waterline turns ocean swell into surf: waves stand up as the
 // bottom rises, break, run up the beach as a thin sheet and drain back, leaving foam lace behind.
+#define ONLY_NOISE
 #include "world.gdshaderinc"
 uniform sampler2D wn : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_tex : filter_linear_mipmap_anisotropic, repeat_enable;

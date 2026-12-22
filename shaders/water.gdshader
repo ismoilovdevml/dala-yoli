@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_always, specular_schlick_ggx;
+#define ONLY_NOISE
 #include "world.gdshaderinc"
 uniform sampler2D wn : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
