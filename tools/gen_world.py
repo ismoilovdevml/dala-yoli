@@ -302,6 +302,7 @@ def _astar(cost, h, s, t, cell, slope_pen):
 
 # ---------------------------------------------------------------- special places
 VOLCANO = (-1300.0, 1420.0); RIM_R, RIM_Y, LAVA_Y = 88.0, 324.0, 300.0
+LOOKOUT = dict(angle=100.0, half=17.0, r0=67.0, r1=98.0, y=310.5)  # level ground on the crater rim, degrees round the crater and metres from its middle
 SPRINGS = [(-196, -590, 25), (-140, -622, 9), (-118, -596, 6), (-205, -540, 7), (-160, -548, 4.5)]   # x, z, radius of the hot pools
 GEYSER = (-104.0, -556.0)
 FIELDS = (400.0, 1430.0, 150.0, 165.0)          # centre and half size; lavender north of the track, tulips south of it
@@ -373,6 +374,13 @@ def volcano(h, X, Z):
     ash = ss(620, 430, r + 60 * fbm(X, Z, 120, 4, 126, False)); ash = np.maximum(ash, ss(34, 14, D - w) * near)
     LAVA_PATH[:] = [[float(P[i, 0]), float(L[i]), float(P[i, 1])] for i in range(70, len(P) - 20, 62)]
     return y.astype(np.float32), hot.astype(np.float32), ash.astype(np.float32)
+
+
+def lookout(h):
+    """levels the viewpoint on the crater rim in place; returns its window and the distance to the level ground in it"""
+    j, i = int(VOLCANO[1]) + HALF - 140, int(VOLCANO[0]) + HALF - 140; w = np.s_[j:j + 280, i:i + 280]; dz, dx = np.mgrid[-140:140, -140:140].astype(np.float32); r = np.hypot(dx, dz); L = LOOKOUT
+    d = np.hypot(np.radians(np.maximum(np.abs(np.degrees(np.arctan2(dz, dx)) - L['angle']) - L['half'], 0)) * r, np.maximum(np.abs(r - (L['r0'] + L['r1']) / 2) - (L['r1'] - L['r0']) / 2, 0))
+    f = ss(9, .5, d); h[w] = h[w] * (1 - f) + L['y'] * f; return w, d
 
 
 def main(out, preview):
@@ -496,6 +504,8 @@ def main(out, preview):
     k = ss(0, 110, np.minimum.reduce([X1 + 1960, -1050 - X1, Z1 + 1830, -1350 - Z1]) + 70 * fbm(X1, Z1, 160, 4, 140, False)); h = (h * (1 - k) + (nd.gaussian_filter(h, 16) + .5 * fbm(X1, Z1, 18, 3, 135, False)) * k).astype(np.float32)
     soft = nd.gaussian_filter(h, 9); up_sky = march(soft, SKY, .115, lambda p, y: y > 520 or p[0] < -1960, zlim=(-1690, -1470))
     foot = (VOLCANO[0] + 455, VOLCANO[1] - 165); up_vol = march(soft, foot, .185, lambda p, y: np.hypot(*(p - VOLCANO)) < RIM_R + 7, left=1)
+    a_ = np.degrees(np.arctan2(up_vol[:, 1] - VOLCANO[1], up_vol[:, 0] - VOLCANO[0])); near_ = np.hypot(*(up_vol - VOLCANO).T) < 170; e_ = np.flatnonzero(near_ & (a_ < LOOKOUT['angle'] + LOOKOUT['half'] + 6) & (a_ > 60))[0]
+    c_ = np.radians(LOOKOUT['angle'] - 3); up_vol = np.concatenate([up_vol[:e_ - 25], spline(np.array([up_vol[e_ - 25], up_vol[e_ - 13], [VOLCANO[0] + 87 * np.cos(c_ + .16), VOLCANO[1] + 87 * np.sin(c_ + .16)], [VOLCANO[0] + 81 * np.cos(c_), VOLCANO[1] + 81 * np.sin(c_)]]))])  # ends on the lookout, well before the breach
     a_ = np.unwrap(np.arctan2(up_vol[:, 1] - VOLCANO[1], up_vol[:, 0] - VOLCANO[0])); log('serpentine', len(up_sky), 'm to', up_sky[-1].round(), soft[int(up_sky[-1][1]) + HALF, int(up_sky[-1][0]) + HALF].round(), '| volcano road', len(up_vol), 'm, turns', ((a_[-1] - a_[0]) / 6.283).round(2), 'ends', up_vol[-1].round(), 'metres from the lava', np.hypot(*(up_vol[:, None, :] - np.argwhere(hot[::4, ::4] > .5)[None, ::9, ::-1] * 4 + HALF).transpose(2, 0, 1)).min().round())
     for n__, a__ in dict(h=h, hot=hot, ash=ash, geo=geo, field=field, birch=birch, lava=lava, ice=ice).items(): assert np.isfinite(a__).all(), n__
 
@@ -548,6 +558,7 @@ def main(out, preview):
     trails.insert(0, road); roads.insert(0, road); trails += [up_sky, up_vol]; roads.append(up_sky)
     log('trails', len(trails), sum(len(t) for t in trails), 'm')
     tdist = np.full((N, N), 1e9, np.float32); th = np.zeros((N, N), np.float32); ts = np.zeros((N, N), np.float32); extra = np.zeros((N, N), np.float32)
+    lookout(h)                                               # once before the roads, so that the volcano road climbs to it, and once after
     hs = nd.gaussian_filter(h, 3)
     for i, L in enumerate(trails):
         paved_ = any(len(L) >= len(R) and np.array_equal(L[:len(R)], R) for R in roads); y = nd.gaussian_filter1d(sample(hs, L[:, 0], L[:, 1]), 26 if paved_ else 11, mode='nearest')
@@ -589,6 +600,7 @@ def main(out, preview):
         if not len(bad): break
         D, _v = raster(bad, [np.zeros(len(bad))], 18); k = ss(17, 5, D); h = (h * (1 - k) + nd.gaussian_filter(h, 5) * k).astype(np.float32)
     log('steps left', len(bad))
+    w_, out_ = lookout(h); tdist[w_] = np.minimum(tdist[w_], out_)
     for i, L in enumerate(roads): L = L[::2]; np.concatenate([L, nd.gaussian_filter1d(sample(nd.gaussian_filter(h, 1), L[:, 0], L[:, 1]), 2)[:, None]], 1).astype('<f4').tofile(f'{out}/road{i}.bin')
     # ---- ice cave: a passage right through the glacier. The cut is made here, scripts/places.gd puts the vault over it
     cave = spline([(-1690, -60), (-1700, -160), (-1728, -260), (-1765, -340), (-1752, -420), (-1715, -500), (-1692, -590), (-1668, -690)]); n_ = len(cave)
@@ -604,6 +616,7 @@ def main(out, preview):
         yy = nd.gaussian_filter1d(sample(nd.gaussian_filter(h, 3), L[:, 0], L[:, 1]), 9, mode='nearest'); yy[0], yy[-1] = sample(h, [b[0], o[0]], [b[1], o[1]]); D, V = raster(L, [yy], 14); f = ss(8.5, 2.4, D); h = (h * (1 - f) + V[0] * f).astype(np.float32); trail = np.maximum(trail, ss(1.35, .75, D / width)); tdist = np.minimum(tdist, D); trails.append(L)
     trails.append(cave); POI['icecave'] = tuple(cave[n_ // 2]); hot *= ss(6, 9, tdist)
     field *= ss(2.6, 4.2, tdist); log('carved')
+    del th, ts, extra, tgt, ruts, bumps, mogul, ford, pd, pv, hs, soft, width, rdist, X1f, Z1f, D, V      # room for the masks
 
     # ---- masks
     gz, gx = np.gradient(nd.gaussian_filter(h, 1.2))
@@ -680,7 +693,7 @@ def main(out, preview):
     save('rocks', x, y - .12 * s, z, s, g.uniform(0, 6.283, len(x)), g.integers(0, 8, len(x)), .28)
     cl = (1 - ash) * ss(.75, 1.1, nd.gaussian_filter(slope, 4)) * ss(14, 22, tdist)
     x, z, y, g = place(30, cl * .5, 6); i, j = (z + HALF).astype(int), (x + HALF).astype(int)
-    seat_cliffs(out, h, x, z, g, sample)
+    seat_cliffs(out, h, x, z, g, sample); counts["cliffs"] = 2
     x, z, y, g = place(26, forest * .35 * ss(6, 9, tdist), 7); save('logs', x, y + .1, z, g.uniform(.8, 1.7, len(x)), g.uniform(0, 6.283, len(x)), g.integers(0, 2, len(x)))
 
     # ---- basalt columns: hexagonal prisms along the escarpment, by the sea and as sea stacks
@@ -738,7 +751,7 @@ def main(out, preview):
     ((nrm * .5 + .5) * 255 + .5).astype(np.uint8).tofile(f'{out}/normal.bin')
     b = h.reshape(32, 128, 32, 128); np.stack([b.min((1, 3)), b.max((1, 3))], -1).astype('<f4').tofile(f'{out}/bounds.bin')
     info = dict(size=N, kinds=counts, far_size=FAR_N, far_cell=FAR_CELL, lake=dict(x=lx, z=lz, level=lev),
-                river_rows=[len(a) for a in rv], river_cols=9, fall=fall, roads=len(roads), lava_path=LAVA_PATH, springs=pools, geyser=[GEYSER[0], float(h[int(GEYSER[1]) + HALF, int(GEYSER[0]) + HALF]), GEYSER[1]], volcano=[VOLCANO[0], LAVA_Y, VOLCANO[1]],
+                river_rows=[len(a) for a in rv], river_cols=9, fall=fall, roads=len(roads), lava_path=LAVA_PATH, lookout=LOOKOUT, springs=pools, geyser=[GEYSER[0], float(h[int(GEYSER[1]) + HALF, int(GEYSER[0]) + HALF]), GEYSER[1]], volcano=[VOLCANO[0], LAVA_Y, VOLCANO[1]],
                 poi={k: [float(a), float(sample(h, [a], [b])[0]), float(b)] for k, (a, b) in POI.items()},
                 trails=[[[round(float(x), 1), round(float(z), 1)] for x, z in L[::8]] for L in trails])
     json.dump(info, open(f'{out}/info.json', 'w'))

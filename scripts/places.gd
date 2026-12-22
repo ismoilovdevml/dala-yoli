@@ -34,9 +34,21 @@ func build() -> void:
 	for i in path.size() + 1:
 		var l := OmniLight3D.new(); l.light_color = Color(1, .30, .06); l.omni_range = 165.0 if i == 0 else 46.0; l.omni_attenuation = 1.3; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 1500 if i == 0 else 500; l.distance_fade_length = 300; add_child(l); lamps.append(l)
 		l.position = crater + Vector3(0, 22, 0) if i == 0 else Vector3(path[i - 1][0], path[i - 1][1] + 6.0, path[i - 1][2])
-	_cave()
+	_cave(); _lookout()
 	hiss.stream = sound._looped("geyser"); hiss.unit_size = 24; hiss.max_distance = 700; hiss.position = geyser + Vector3(0, 3, 0); add_child(hiss); hiss.play()
 	rumble.stream = sound._looped("lava"); rumble.unit_size = 60; rumble.max_distance = 900; rumble.position = crater; add_child(rumble); rumble.play()
+
+## The viewpoint on the crater rim: a low wall of boulders (their colliders reach higher, so nothing jumps over) keeps cars out of the lava, and a few flat stones to sit on.
+func _lookout() -> void:
+	var L: Dictionary = world.info.lookout; var rk := world.meshes_of("res://assets/rocks/rocks.glb"); var kinds := ["mossa0", "mossa1", "mossb4", "boulder0"]; var r := RandomNumberGenerator.new(); r.seed = 5; var mats := {}
+	var put := func(a: float, d: float, s: Vector3) -> void:
+		var k: String = kinds[r.randi() % 4]; var mesh: Mesh = rk[k]; var size := mesh.get_aabb().size; var f := maxf(size.x, size.z); var x := crater.x + cos(a) * d; var z := crater.z + sin(a) * d; if not mats.has(k): mats[k] = world._rock("res://assets/rocks/" + k.substr(0, k.length() - 1), 0.0, Vector3(.55, .52, .52))
+		var b := StaticBody3D.new(); var o := MeshInstance3D.new(); o.mesh = mesh; o.material_override = mats[k]; o.scale = Vector3(s.x / f, s.y / size.y, s.z / f); o.position = -mesh.get_aabb().get_center() * o.scale; o.visibility_range_end = 700; b.add_child(o)
+		var c := CollisionShape3D.new(); var box := BoxShape3D.new(); var tall := s.y * 1.5 if s.y < .5 else 5.0; box.size = Vector3(s.x * .8, tall, s.z * .8); c.shape = box; c.position.y = (tall - s.y * 1.5) / 2; b.add_child(c); b.position = Vector3(x, world.height(x, z) + s.y * .30, z); b.rotation.y = -a + r.randf_range(-.25, .25) + PI / 2; add_child(b)
+	var a0 := deg_to_rad(L.angle - L.half - 5.0); var a1 := deg_to_rad(L.angle + L.half + 3.0); var n := int((a1 - a0) * L.r0 / 2.1)
+	for i in n + 1: put.call(lerpf(a0, a1, float(i) / n), L.r0 + 1.0 + r.randf_range(-.3, .3), Vector3(r.randf_range(1.6, 2.1), r.randf_range(.75, 1.0), r.randf_range(1.0, 1.4)))
+	for i in 12: put.call(a0, L.r0 + 3.4 + i * 2.4, Vector3(1.9, r.randf_range(.8, 1.1), 1.3)) # the side towards the breach
+	for i in 3: put.call(deg_to_rad(L.angle + 9.0 + i * 1.9), L.r0 + 4.2, Vector3(1.3, .42, .7)) # seats
 
 func _puffs(n: int, life: float, at: Vector3, r: float, v: Vector2, size: Vector2, c: Color, seen: float) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = n; p.lifetime = life; p.preprocess = life; p.position = at; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_range_end = seen; var far := v.y * life + size.y; p.visibility_aabb = AABB(Vector3(-far, -30, -far), Vector3(far * 2, far + 40, far * 2)); p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
