@@ -440,7 +440,7 @@ func _cdist(e: Vector3, key: int) -> float: # distance to the chunk square
 	return Vector2(maxf(maxf(x - e.x, e.x - x - CHUNK), 0), maxf(maxf(z - e.z, e.z - z - CHUNK), 0)).length()
 
 ## Collision exists only around the car: height field, tree trunks and rocks.
-func collide(at: Vector3) -> void:
+func collide(at: Vector3, limit := 1000) -> void:
 	for key: int in solid.keys():
 		if _cdist(at, key) > 70.0: solid[key].queue_free(); solid.erase(key)
 	var cx := int((at.x + HALF) / CHUNK); var cz := int((at.z + HALF) / CHUNK)
@@ -469,6 +469,8 @@ func collide(at: Vector3) -> void:
 							e.shape = cy; e.position = t.origin + Vector3(0, 3, 0); e.set_meta("tree", [l.name.get_slice(":", 0), key, i]); e.set_meta("scale", s)
 						b.add_child(e)
 			add_child(b); solid[key] = b
+			limit -= 1
+			if limit <= 0: return
 
 var boards: Array[MultiMeshInstance3D] = [] # far pictures of the trees
 var fallen: Array[RigidBody3D] = []
@@ -550,5 +552,8 @@ func tracks_update(at: Vector3) -> void:
 	if c != track_cell: # clear the strip that is about to wrap around in front of the car
 		track_img.fill_rect(Rect2i(posmod(c.x + 16, 32) * cw, 0, cw, TN), Color.BLACK); track_img.fill_rect(Rect2i(0, posmod(c.y + 16, 32) * cw, TN, cw), Color.BLACK)
 		track_cell = c; track_dirty = true
-	if track_dirty and Engine.get_process_frames() != track_frame: track_tex.update(track_img); track_dirty = false; track_frame = Engine.get_process_frames()
+	if track_dirty and Engine.get_process_frames() != track_frame and (not OS.has_feature("web") or Time.get_ticks_msec() - track_ms > 150):
+		track_ms = Time.get_ticks_msec()
+		track_tex.update(track_img); track_dirty = false; track_frame = Engine.get_process_frames()
 var track_frame := -1
+var track_ms := 0

@@ -15,8 +15,15 @@ void vertex() {
 	uv = (vec2(mod(kind, 4.0), floor(kind / 4.0)) + clamp(vec2(q.x, 1.0 - q.y), .002, .998)) * vec2(.25, .5);
 	if (fade <= 0.0) VERTEX = o;
 }
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// textureQueryLod is missing here, so the level is worked out from the derivatives
+float mip_level(vec2 t) { vec2 a = dFdx(t), b = dFdy(t); return max(0.5 * log2(max(dot(a, a), dot(b, b))), 0.0); }
+#define MIP(s, p) mip_level((p) * vec2(textureSize(s, 0)))
+#else
+#define MIP(s, p) textureQueryLod(s, p).x
+#endif
 void fragment() {
-	vec4 t = texture(atlas, uv); float lv = max(textureQueryLod(atlas, uv).x, 0.0);
+	vec4 t = texture(atlas, uv); float lv = max(MIP(atlas, uv), 0.0);
 	if (fade < .999 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715)))) > fade) discard;
 	ALPHA = t.a * (1.0 + lv * .3); ALPHA_SCISSOR_THRESHOLD = .4;
 	vec3 c = t.rgb * (1.0 + (rnd - .5) * .5); c = mix(c, c * vec3(1.5, 1.12, .6), .25 * smoothstep(.45, 1.0, rnd));

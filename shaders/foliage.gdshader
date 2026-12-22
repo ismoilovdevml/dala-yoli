@@ -23,9 +23,16 @@ void vertex() {
 	wp = VERTEX;
 	if (fade <= 0.0) VERTEX = org;
 }
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// textureQueryLod is missing here, so the level is worked out from the derivatives
+float mip_level(vec2 t) { vec2 a = dFdx(t), b = dFdy(t); return max(0.5 * log2(max(dot(a, a), dot(b, b))), 0.0); }
+#define MIP(s, p) mip_level((p) * vec2(textureSize(s, 0)))
+#else
+#define MIP(s, p) textureQueryLod(s, p).x
+#endif
 void fragment() {
 	if (!IN_SHADOW_PASS && blocks_view(wp, FRAGCOORD.xy)) discard;
-	vec4 t = texture(tex, UV); float lv = textureQueryLod(tex, UV).x;
+	vec4 t = texture(tex, UV); float lv = MIP(tex, UV);
 	float a = t.a * (1.0 + max(lv, 0.0) * .28);
 	if (fade < .999 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715)))) > fade) discard;
 	ALPHA = a; ALPHA_SCISSOR_THRESHOLD = cut;

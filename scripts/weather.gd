@@ -61,7 +61,7 @@ func build() -> void:
 	sky_mat.shader = load("res://shaders/sky.gdshader"); sky_mat.set_shader_parameter("noise", t3); low_mat.shader = load("res://shaders/lowcloud.gdshader"); low_mat.set_shader_parameter("noise", t3); low_mat.render_priority = 20
 	var full := QuadMesh.new(); full.size = Vector2(2, 2); low_cloud.mesh = full; low_cloud.material_override = low_mat; low_cloud.custom_aabb = AABB(Vector3(-9000, -9000, -9000), Vector3(18000, 18000, 18000)); low_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; low_cloud.visible = false; add_child(low_cloud)
 	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(5.5, 6.0, 9.0); bm.disable_fog = true; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bolt.material_override = bm; bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bolt.visible = false; add_child(bolt)
-	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	var sky := Sky.new(); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_64 if OS.has_feature("web") else Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 8.0; env.set("tonemap_agx_contrast", 1.45)
 	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.4; env.ssao_power = 1.4; env.ssil_enabled = false
