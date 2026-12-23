@@ -16,6 +16,7 @@ var world: World
 var loops := {}
 var music := AudioStreamPlayer.new()
 var track := ""
+var songs := {}
 var music_on := true
 var hit_t := 0.0
 var last_gear := 1
@@ -50,8 +51,10 @@ func _from_afar(n: String, v: float, near: float, far: float) -> void:
 func build() -> void:
 	for n in ["engine_low", "engine_mid", "engine_high", "idle", "squeal", "scrub", "gravel", "mud", "snow", "breeze", "leaves", "gale", "howl", "rush", "surf", "lap", "gulls", "stream", "rain", "dawn", "birds", "nightingale", "crickets", "night", "frogs"]:
 		var p := AudioStreamPlayer.new(); p.stream = _looped(n if n != "rush" else "wind"); p.volume_db = -80; add_child(p); loops[n] = p
-	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; AudioServer.add_bus_effect(0, lim)
-	falls.stream = _looped("falls"); falls.unit_size = 26; falls.max_distance = 420; falls.volume_db = 4; add_child(falls); falls.global_position = world.fall_at; falls.play()
+	if AudioServer.get_bus_effect_count(0) == 0: var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; AudioServer.add_bus_effect(0, lim) # the bus outlives a change of map
+	for n: String in ["music_dawn", "music_road", "music_dusk"]: songs[n] = load("res://assets/audio/%s.mp3" % n) # a load while driving would make the picture stop for a moment
+	falls.stream = _looped("falls"); falls.unit_size = 26; falls.max_distance = 420; falls.volume_db = 4; add_child(falls); falls.global_position = world.fall_at
+	if world.info.has("fall"): falls.play()
 	storm.stream = _looped("tornado"); storm.unit_size = 130; storm.max_distance = 2600; storm.max_db = 6; storm.volume_db = 6; add_child(storm)
 	add_child(music); music.volume_db = -17; music.finished.connect(func() -> void: track = "")
 	car.hit.connect(func(k: float, what: String) -> void:
@@ -62,7 +65,7 @@ func build() -> void:
 	car.splash.connect(func(_a: Vector3, k: float) -> void: once("splash%d" % randi_range(1, 3), clampf(k * .55, .10, .8), lerpf(1.2, .85, clampf(k, 0, 1))))
 	world.felled.connect(func(_a: Vector3, k: float, _c: bool) -> void: once("crack", clampf(.45 + k * .4, 0, 1), lerpf(1.25, .85, clampf(k, 0, 1))))
 	world.landed.connect(func(at: Vector3, _k: float) -> void: once("fall", clampf(16.0 / maxf(at.distance_to(weather.eye), 16.0), .1, 1) * .8))
-	weather.thunder.connect(func(d: float) -> void: await get_tree().create_timer(d).timeout; once("thunder%d" % randi_range(1, 5), 1.0 / (1.0 + d * .35), 1.0 - d * .05))
+	weather.thunder.connect(func(d: float) -> void: create_tween().tween_callback(func() -> void: once("thunder%d" % randi_range(1, 5), 1.0 / (1.0 + d * .35), 1.0 - d * .05)).set_delay(d)) # a tween ends with this node, should the map change meanwhile
 
 var wiping := false
 var spraying := false
@@ -112,5 +115,5 @@ func _process(dt: float) -> void:
 	if car.gear != last_gear: if car.gear != 0: once("clunk", .12)
 	last_gear = car.gear
 	if music_on and track == "":
-		track = "music_dusk" if weather.night > .5 or weather.hour > 18.5 else ("music_dawn" if weather.hour < 9.5 else "music_road"); music.stream = load("res://assets/audio/%s.mp3" % track); music.play()
+		track = "music_dusk" if weather.night > .5 or weather.hour > 18.5 else ("music_dawn" if weather.hour < 9.5 else "music_road"); music.stream = songs[track]; music.play()
 	music.stream_paused = not music_on

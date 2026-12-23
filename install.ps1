@@ -2,6 +2,8 @@
 #   irm https://raw.githubusercontent.com/ismoilovdevml/dala-yoli/main/install.ps1 | iex
 # Remove it under Settings > Apps, or with "uninstall.ps1" in the folder of the game. Saved games stay.
 # DALA_BASE (where the files are) and DALA_DIR (where the game goes) can be set in the environment for tests.
+# The game updates itself with this script (scripts/update.gd): DALA_FROM is a folder with the files already downloaded, DALA_WAIT the
+# process to wait for; the game is opened again at the end, the old one if something went wrong.
 & {
     $ErrorActionPreference = 'Stop'
     $base = if ($env:DALA_BASE) { $env:DALA_BASE } else { 'https://github.com/ismoilovdevml/dala-yoli/releases/latest/download' }
@@ -12,6 +14,8 @@
     $regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DalaYoli'
 
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'Dala Yoli needs 64-bit Windows.' }
+    try {
+    if ($env:DALA_WAIT) { Wait-Process -Id ([int]$env:DALA_WAIT) -Timeout 60 -ErrorAction SilentlyContinue }
     if (Get-Process -Name 'DalaYoli' -ErrorAction SilentlyContinue) { throw 'The game is running. Close it and run this command again.' }
     if ((Test-Path $dir) -and (Get-ChildItem $dir -Force) -and -not (Test-Path $exe)) { throw "$dir holds other files; nothing was changed." }
 
@@ -23,9 +27,12 @@
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $zip = Join-Path $tmp $file
         $sums = Join-Path $tmp 'SHA256SUMS'
-        Write-Host 'Downloading Dala Yoli (about 600 MB)...'
+        if (-not $env:DALA_FROM) { Write-Host 'Downloading Dala Yoli (about @MB@ MB)...' }
         # curl.exe is part of Windows 10 and 11: much faster than Invoke-WebRequest and it shows the progress
-        if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        if ($env:DALA_FROM) {
+            Move-Item -LiteralPath (Join-Path $env:DALA_FROM $file) -Destination $zip
+            Move-Item -LiteralPath (Join-Path $env:DALA_FROM 'SHA256SUMS') -Destination $sums
+        } elseif (Get-Command curl.exe -ErrorAction SilentlyContinue) {
             & curl.exe -fL --retry 3 --progress-bar -o $zip "$base/$file"
             if ($LASTEXITCODE -ne 0) { throw 'The download did not work. Check the connection and try again.' }
             & curl.exe -fsSL --retry 3 -o $sums "$base/SHA256SUMS"
@@ -77,5 +84,8 @@
         Write-Host 'Start it with the Dala Yoli icon on the desktop or in the Start menu.'
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+    }
+    } finally {
+        if ($env:DALA_WAIT -and (Test-Path $exe)) { Start-Process -FilePath $exe -WorkingDirectory $dir }
     }
 }

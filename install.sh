@@ -4,6 +4,8 @@
 # Removes it (saved games stay):
 #   curl -fsSL https://raw.githubusercontent.com/ismoilovdevml/dala-yoli/main/install.sh | sh -s -- --uninstall
 # No administrator password is needed. DALA_BASE (where the files are) and DALA_DIR (where the game goes) can be set for tests.
+# The game updates itself with this script (scripts/update.gd): DALA_FROM is a folder with the files already downloaded, DALA_WAIT the
+# process to wait for; the game is opened again at the end, the old one if something went wrong.
 set -eu
 
 main() {
@@ -15,6 +17,10 @@ main() {
 
 	if [ "$(uname -s)" != "Darwin" ]; then
 		fail "this installer is for macOS. On Windows use install.ps1; on Linux run the game from source, see the README."
+	fi
+	if [ -n "${DALA_WAIT:-}" ]; then
+		trap 'open "$DIR/$APP"' EXIT
+		i=0; while kill -0 "$DALA_WAIT" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 1; i=$((i + 1)); done
 	fi
 	if pgrep -f "$DIR/$APP/Contents/MacOS/" >/dev/null 2>&1; then
 		fail "the game is running. Close it and run this command again."
@@ -33,12 +39,17 @@ main() {
 
 	# the work folder is next to the target, so that the last step is a plain rename
 	TMP=$(mktemp -d "$DIR/.dala-yoli.XXXXXX")
-	trap 'rm -rf "$TMP"' EXIT
+	trap 'rm -rf "$TMP"; [ -z "${DALA_WAIT:-}" ] || open "$DIR/$APP"' EXIT
 	trap 'exit 1' INT TERM HUP
 
-	say "Downloading Dala Yo'li (about 600 MB)..."
-	curl -fL --retry 3 --progress-bar -o "$TMP/$FILE" "$BASE/$FILE" || fail "the download did not work. Check the connection and try again."
-	curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS" || fail "the checksums could not be downloaded."
+	if [ -n "${DALA_FROM:-}" ]; then
+		mv "$DALA_FROM/$FILE" "$TMP/$FILE"
+		mv "$DALA_FROM/SHA256SUMS" "$TMP/sums"
+	else
+		say "Downloading Dala Yo'li (about @MB@ MB)..."
+		curl -fL --retry 3 --progress-bar -o "$TMP/$FILE" "$BASE/$FILE" || fail "the download did not work. Check the connection and try again."
+		curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS" || fail "the checksums could not be downloaded."
+	fi
 	if [ ! -s "$TMP/$FILE" ] || [ ! -s "$TMP/sums" ]; then fail "the download is empty. Try again."; fi
 	want=$(awk -v f="$FILE" '$2 == f { print $1 }' "$TMP/sums")
 	have=$(shasum -a 256 "$TMP/$FILE" | awk '{ print $1 }')

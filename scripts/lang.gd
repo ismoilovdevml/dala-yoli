@@ -23,7 +23,31 @@ static func keep(k: String, v: Variant) -> void:
 
 static func use(k: String) -> void: TranslationServer.set_locale(k); keep("lang", k)
 
-const TABLE := """Ko'prik|Мост|Bridge
+const TABLE := """Yangilash|Обновить|Update
+Yangi versiya chiqdi: %s|Вышла новая версия: %s|New version available: %s
+Yangi versiya chiqdi: %s.  U: yangilash|Вышла новая версия: %s.  U: обновить|New version available: %s.  U: update
+Yangi versiya yuklanmoqda: %s|Новая версия загружается: %s|Downloading the new version: %s
+Fayl tekshirilmoqda: %s|Проверка файла: %s|Checking the file: %s
+Yangi versiya %s tayyor.  U: yangilash|Новая версия %s готова.  U: обновить|New version %s is ready.  U: update
+Versiya %s yuklanmadi.  U: qayta urinish|Версия %s не загрузилась.  U: повторить|Version %s did not download.  U: try again
+Yangi versiya tayyor|Новая версия готова|The new version is ready
+U: yangilash|U: обновить|U: update
+Yangi versiya yo'q|Новой версии нет|No new version
+Sizda: %s|У вас: %s|You have: %s
+O'ynashda davom etish|Играть дальше|Keep playing
+Yuklab olinadi: %s. Shu payt o'ynab turaverasiz, saqlangan sayohat qoladi.|Загрузка: %s. Можно играть дальше, сохранённое путешествие останется.|Download: %s. You can keep playing, your saved journey stays.
+Bu nusxa o'zini yangilay olmaydi. Yuklab olish sahifasi ochiladi.|Эта копия не может обновить себя. Откроется страница загрузки.|This copy cannot update itself. The download page will open.
+Yuklanmoqda: %d%%. Bemalol o'ynab turing.|Загружается: %d%%. Играйте спокойно.|Downloading: %d%%. Feel free to keep playing.
+Fayl tekshirilmoqda: %d%%|Проверка файла: %d%%|Checking the file: %d%%
+Hammasi tayyor. O'yin yopiladi, yangilanadi va o'zi qayta ochiladi.|Всё готово. Игра закроется, обновится и откроется сама.|All set. The game closes, updates and opens again by itself.
+Yuklab bo'lmadi. Internetni tekshirib, yana urinib ko'ring.|Не удалось загрузить. Проверьте интернет и попробуйте ещё раз.|The download failed. Check the connection and try again.
+Yana urinish|Повторить|Try again
+Yangilab, qayta ochish|Обновить и открыть снова|Update and reopen
+Sahifani ochish|Открыть страницу|Open the page
+Yangilab bo'lmadi|Обновить не удалось|The update did not work
+Eski versiya joyida. Keyinroq yana urinib ko'ring|Старая версия на месте. Попробуйте позже|The old version is still here. Try again later
+O'yinni yangilash, yangi versiya chiqqanda|Обновить игру, когда выйдет новая версия|Update the game when a new version is out
+Ko'prik|Мост|Bridge
 Shisha tunnel|Стеклянный туннель|Glass tunnel
 Dengiz ko'prigi|Морской мост|Sea bridge
 Oxirida: %s|В конце: %s|At the far end: %s

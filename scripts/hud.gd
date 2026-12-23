@@ -20,6 +20,7 @@ var map := Control.new()
 var minimap := Control.new()     # round map in the corner, heading up
 var mini_face := Control.new()
 var hint := Label.new()
+var news := Label.new()          # a new release, top right
 var toast_t := 0.0
 var root := Control.new()
 var bold: Font
@@ -50,6 +51,7 @@ func build() -> void:
 	_at(_text(sub, 24), Control.PRESET_CENTER_TOP, Rect2(-600, 210, 1200, 30)); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_at(_text(fps, 13, Color(1, 1, 1, .6)), Control.PRESET_TOP_LEFT, Rect2(16, 12, 300, 20)); fps.visible = false
 	_at(_text(hint, 17, Color(1, 1, 1, .9)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D: haydash     Bo'shliq: tormoz     C: kamera     M: xarita     R: yo'lga qaytish     Esc: menyu va barcha tugmalar"
+	_at(_text(news, 18, Look.CREAM, 600), Control.PRESET_TOP_RIGHT, Rect2(-660, 24, 630, 28)); news.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; news.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	menu.hud = self; menu.game = game; root.add_child(menu); menu.build(); _map(); _garage()
 
 const AGAIN := "Sayohatni boshidan boshlash"
@@ -67,7 +69,7 @@ func _again() -> Button:
 	b.mouse_exited.connect(func() -> void: b.text = AGAIN); b.visibility_changed.connect(func() -> void: b.text = AGAIN); return b
 
 ## The menu and the large map stop the world; the garage does not, the car turns on show there.
-func _halt() -> void: get_tree().paused = menu.visible or map.visible; dials.visible = not (menu.visible or garage.visible); for c: Control in [minimap, info, goal, turn, hint]: c.visible = not menu.visible
+func _halt() -> void: get_tree().paused = menu.visible or map.visible; dials.visible = not (menu.visible or garage.visible); for c: Control in [minimap, info, goal, turn, hint, news]: c.visible = not menu.visible
 func toggle_menu() -> void:
 	if garage.visible: toggle_garage()
 	map.visible = false
@@ -83,6 +85,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: toggle_menu()
 	elif e.is_action_pressed("map"): toggle_map()
 	elif e.is_action_pressed("garage"): toggle_garage()
+	elif e.is_action_pressed("update"): open_update()
 	else: return
 	get_viewport().set_input_as_handled()
 
@@ -213,6 +216,19 @@ func _draw_mini() -> void:
 	if nv.goal != Vector2.INF: var q: Vector2 = at.call(nv.goal); mini_face.draw_circle(q, 7, Look.ROUTE, true, -1, true); mini_face.draw_circle(q, 3, Color.WHITE, true, -1, true)
 	mini_face.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -12), mid + Vector2(8, 9), mid + Vector2(0, 4), mid + Vector2(-8, 9)]), Color(.98, .28, .14))
 
+## A line in the corner while there is something to update; the first time it is also said aloud.
+func _news() -> void:
+	var u := Update.one; if u == null or u.state == Update.NONE: news.text = ""; return
+	news.text = Lang.t({Update.LOADING: "Yangi versiya yuklanmoqda: %s", Update.CHECKING: "Fayl tekshirilmoqda: %s", Update.READY: "Yangi versiya %s tayyor.  U: yangilash", Update.FAILED: "Versiya %s yuklanmadi.  U: qayta urinish"}.get(u.state, "Yangi versiya chiqdi: %s.  U: yangilash")) % ("%d%%" % int(u.share * 100) if u.state in [Update.LOADING, Update.CHECKING] else u.version)
+	var now := u.version + str(u.state); if u.told == now or toast_t > 0 or menu.visible: return
+	if u.state == Update.FOUND: toast(Lang.t("Yangi versiya chiqdi: %s") % u.version, "U: yangilash")
+	elif u.state == Update.READY: toast("Yangi versiya tayyor", "U: yangilash")
+	u.told = now
+func open_update() -> void:
+	if Update.one == null or Update.one.state == Update.NONE: toast("Yangi versiya yo'q", Lang.t("Sizda: %s") % Update.current()); return
+	if not menu.visible: toggle_menu()
+	menu.show_page("Yangilash")
+
 func toast(t: String, s: String) -> void: toast_l.text = t; sub.text = s; toast_t = 5.0
 
 func _process(dt: float) -> void:
@@ -223,5 +239,5 @@ func _process(dt: float) -> void:
 		goal.text = "%s     %s" % [Lang.t(NAMES.get(nv.place, "Belgilangan joy")), "%.1f %s" % [nv.left / 1000.0, Lang.t("km")] if nv.left > 950 else "%d %s" % [int(nv.left / 10) * 10, m]]
 		turn.text = "↑ " + Lang.t("to'g'ri") if nv.turn == 0 else "%s %d %s" % ["← " + Lang.t("chapga") if nv.turn < 0 else "→ " + Lang.t("o'ngga"), int(nv.turn_in / 10) * 10, m]
 	else: goal.text = "Sayohat yakunlandi. M: yangi sayohat" if game.target == "" else ""
-	fps.text = "%d FPS" % Engine.get_frames_per_second(); mini_face.queue_redraw(); if map.visible: map.queue_redraw()
+	_news(); fps.text = "%d FPS" % Engine.get_frames_per_second(); mini_face.queue_redraw(); if map.visible: map.queue_redraw()
 	hint.modulate.a = move_toward(hint.modulate.a, 0.0 if game.played > 14.0 else 1.0, dt)

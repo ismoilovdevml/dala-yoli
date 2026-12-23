@@ -11,7 +11,8 @@ uniform vec3 patch_at = vec3(1e6, 1e6, 0.0); // centre of that patch and half it
 float rut_depth(vec2 p, float h) {
 	vec4 m = textureLod(mask_tex, map_uv(p), 0.0); float sn = max(smoothstep(.45, .8, snow_cover), smoothstep(-10.0, 15.0, h - snow_line(p)));
 	float d = mix(.013, mix(.02, .11, smoothstep(.45, .62, m.g + rain_wet * .45)), smoothstep(.3, .5, m.r));
-	return mix(max(d, .06 * smoothstep(3.8, 3.0, h)), .10, sn);
+	float sand = smoothstep(mix(3.8, 5.8, tropic), mix(3.0, 5.0, tropic), h); if (desert > .5) sand = max(sand, smoothstep(.45, .6, textureLod(mask3_tex, map_uv(p), 0.0).b) * smoothstep(.5, .4, m.r)); // beaches and the dunes of the desert
+	return mix(max(d, .06 * sand), .10, sn);
 }
 float pressed(vec2 p) { return textureLod(track_tex, p / TRACK, 0.0).r; }
 
@@ -132,7 +133,7 @@ void fragment() {
 	float pud = smoothstep(.02, .075, -hd - .02 + jit * .05 + rain_wet * .035) * smoothstep(.5, .78, m.g + rain_wet * .4) * smoothstep(.55, .9, m.r) * step(.988, N.y + .03) * ik;
 	float damp = max(max(m.g * .35, rain_wet * .8), pud) * ik + smoothstep(.9, .15, wp.y) * sand * .7;
 	col *= 1.0 - damp * .38; ro = mix(ro, ro * .55, damp);
-	col = mix(col, mix(vec3(.045, .035, .024), vec3(.150, .070, .040), tropic * (1.0 - moor)), pud * .85); ro = mix(ro, .04, pud); { float rr = 0.0; if (rain_wet > .3 && pud > .1 && d < 40.0) { vec2 g = p * 5.0, c = floor(g), h = hash22(c); float q = fract(TIME * 1.3 + h.x), l = length(fract(g) - .5); rr = sin((l - q * .5) * 60.0) * smoothstep(.08, .0, abs(l - q * .5)) * (1.0 - q); } nn += rr * .25; N = normalize(vec3(nn.x, N.y, nn.y)); } nd *= 1.0 - pud * .97;
+	col = mix(col, mix(vec3(.045, .035, .024), vec3(.150, .070, .040), tropic * (1.0 - moor)), pud * .85); ro = mix(ro, .04, pud); { vec2 rr = vec2(0.0); if (rain_wet > .3 && pud > .1 && d < 40.0) { vec2 g = p * 5.0, c = floor(g), h = hash22(c); float q = fract(TIME * 1.3 + h.x), l = length(fract(g) - .5); rr = (fract(g) - .5) / max(l, .02) * sin((l - q * .5) * 60.0) * smoothstep(.08, .0, abs(l - q * .5)) * (1.0 - q); } nn += rr * .25; N = normalize(vec3(nn.x, N.y, nn.y)); } nd *= 1.0 - pud * .97;
 	col *= .86 + .28 * fbm3(p * .02 + 9.0);
 	EMISSION = max(lit, 0.0) * 1.6; ALBEDO = col * shade_at(p); ROUGHNESS = clamp(ro, .03, 1.0); AO = mix(ao, 1.0, .25); SPECULAR = mix(mix(.35, .08, tropic * g), .5, pud);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + nd), 0.0)).xyz);

@@ -84,6 +84,6 @@ func _process(dt: float) -> void: # a sign that is hit falls over, and stands ag
 	tick = .05; var p := car.global_position
 	for q: Dictionary in posts:
 		var d: Vector3 = q.at - p; d.y = 0; var l := d.length()
-		if not q.down and l < 4.0 and _touch(q.at): q.down = true; var ax := Vector3.UP.cross(car.linear_velocity.normalized() if car.linear_velocity.length() > .5 else d.normalized()).normalized(); create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).tween_property(q.node, "quaternion", Quaternion(ax, 1.42), .7)
+		if not q.down and l < 4.0 and _touch(q.at): q.down = true; var ax := Vector3.UP.cross(car.linear_velocity.normalized() if car.linear_velocity.length() > .5 else d.normalized()).normalized(); (q.node as Node).create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).tween_property(q.node, "quaternion", Quaternion(ax, 1.42), .7)
 		elif q.down and l > 160: q.down = false; q.node.quaternion = Quaternion.IDENTITY
 func _touch(at: Vector3) -> bool: var o := car.global_transform.affine_inverse() * (at + Vector3.UP * .6); return absf(o.x) < 1.1 and absf(o.z) < 2.6

@@ -12,6 +12,8 @@ static var mild: bool: # maps without snow and seasons
 	get: return place != "world"
 static var DIR: String:
 	get: return PLACES[place]
+## The browser build carries only the first map: all four would not fit in its memory.
+static func there(k: String) -> bool: return FileAccess.file_exists(PLACES[k] + "height.bin")
 const CHUNK := 64.0
 const NC := 64
 const SNOW_LINE := 262.0
@@ -142,7 +144,7 @@ func build() -> void:
 	elif place == "america": west.world = self; add_child(west); west.build()
 	elif place == "isles": isles.world = self; add_child(isles); isles.build()
 	else: _landmarks(); _columns(); _icebergs()
-	for q: Array in Passage.ROUTES[place]: var w := Passage.new(); w.kind = q[0]; w.world = self; w.weather = weather; add_child(w); w.build(); ways.append(w)
+	for q: Array in Passage.ROUTES[place].filter(func(r: Array) -> bool: return there(r[1])): var w := Passage.new(); w.kind = q[0]; w.world = self; w.weather = weather; add_child(w); w.build(); ways.append(w)
 var weather: Weather
 var ways: Array[Passage] = [] # the bridge and the tunnel to the neighbouring maps
 
@@ -588,7 +590,7 @@ func fell(shape: CollisionShape3D, v: Vector3, car: Vehicle) -> void:
 	var pm := PhysicsMaterial.new(); pm.friction = .9; pm.bounce = .02; rb.physics_material_override = pm
 	for m in ms: var o := MeshInstance3D.new(); o.mesh = m; o.transform = Transform3D(at.basis, Vector3(0, -.35 * s, 0)); o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.extra_cull_margin = 3; rb.add_child(o)
 	for p: Array in [[.15 * s, tall * .62, tall * .33], [.55 * s, tall * .40, tall * .70]]: var c := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = p[0]; cap.height = p[1]; c.shape = cap; c.position.y = p[2]; rb.add_child(c)
-	add_child(rb); rb.global_position = at.origin + Vector3(0, .35 * s, 0); rb.add_collision_exception_with(car); rb.set_meta("near", car); fallen.append(rb)
+	add_child(rb); rb.global_position = at.origin + Vector3(0, .35 * s, 0); rb.add_collision_exception_with(car); rb.set_meta("near", car); rb.set_meta("tall", tall); fallen.append(rb)
 	# it goes over ahead and to the side the car did not hit, so the way stays free
 	var f := Vector3(v.x, 0, v.z).normalized(); var side := signf((at.origin - car.global_position).cross(f).y); if side == 0: side = 1.0
 	f = f.rotated(Vector3.UP, -side * .75); rb.angular_velocity = Vector3.UP.cross(f) * (.55 + minf(v.length() * .035, .6)); rb.linear_velocity = f * minf(v.length() * .12, 1.6)
@@ -605,7 +607,7 @@ func _physics_process(_dt: float) -> void:
 	for rb in fallen:
 		if rb.has_meta("down"):
 			if rb.has_meta("near"): # solid for the car once it is clear of the trunk
-				var c: Vehicle = rb.get_meta("near"); var a := rb.global_position; var b := a + rb.global_basis.y * 12.0
+				var c: Vehicle = rb.get_meta("near"); var a := rb.global_position; var b := a + rb.global_basis.y * float(rb.get_meta("tall"))
 				if Geometry3D.get_closest_point_to_segment(c.global_position, a, b).distance_to(c.global_position) > 3.6: rb.remove_collision_exception_with(c); rb.remove_meta("near"); rb.collision_layer = 2
 			continue
 		var tilt := rb.global_basis.y.y

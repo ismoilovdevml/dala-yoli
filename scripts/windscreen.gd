@@ -121,6 +121,7 @@ func throw(kind: String, n: int) -> void:
 ## One press: a long squirt, then the wipers go over the glass three times.
 const SQUIRT := 1.3
 var squirt := 0.0
+var rows := 0.0 # that are due to dry
 var runs: Array[Vector3] = []  # water running down: across, up the glass, speed
 func wash() -> void:
 	if arms.is_empty() or squirt > 0: return
@@ -167,8 +168,10 @@ func _process(dt: float) -> void:
 			swept.emit(); phase = 0.0; washing = maxi(washing - 1, 0)
 			if washing == 0: moving = false; rest = lerpf(3.2, .25, clampf(wet, 0, 1))
 		var b := _angle(phase) if moving else .03; _sweep(a, b); _pose((b - .03) / 1.47)
-	# drops dry or are blown off, a few rows per frame
-	for k in 4:
+	# drops dry or are blown off, a few rows at a time, equally fast at any frame rate
+	rows = minf(rows + dt * 240.0, 16.0)
+	while rows >= 1.0:
+		rows -= 1.0
 		row = (row + 1) % H
 		for x in W: var i := (row * W + x) * 2 + 1; if film[i] > 0: film[i] = maxi(0, int(film[i] * .90) - 2); changed = true
 	if changed: changed = false; img.set_data(W, H, false, Image.FORMAT_RG8, film); tex.update(img)

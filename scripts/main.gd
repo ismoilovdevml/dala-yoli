@@ -35,11 +35,11 @@ var probe_lit := -99.0
 var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 
 func _ready() -> void:
-	Lang.start()
+	Lang.start(); Update.start(get_tree())
 	World.place = OS.get_environment("PLACE") if OS.has_environment("PLACE") else "world"
 	if not OS.has_environment("OFFROAD_TEST") and FileAccess.file_exists(HERE): World.place = FileAccess.get_file_as_string(HERE).strip_edges()
 	if World.chosen != "": World.place = World.chosen
-	if not World.PLACES.has(World.place): World.place = "world"
+	if not World.PLACES.has(World.place) or not World.there(World.place): World.place = "world"
 	if World.place != "world": SAVE = "user://save_%s.json" % World.place
 	Vehicle.earth(World.place in ["tropics", "america"]); _keys(); world.weather = weather; add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
 	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(int(Lang.kept.get("quality", 0 if OS.has_feature("web") else 1)))
@@ -51,10 +51,10 @@ func _ready() -> void:
 	if not OS.has_feature("web"): add_child(probe) # redrawing it stalls a browser frame
 	_wall(); _resume(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
 	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
-	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", {world = "Vodiyni kashf eting", tropics = "Tropik orolni kashf eting", america = "Amerikani kashf eting", isles = "Irlandiya va Shotlandiyani kashf eting"}[World.place])
+	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", {world = "Vodiyni kashf eting", tropics = "Tropik orolni kashf eting", america = "Amerikani kashf eting", isles = "Irlandiya va Shotlandiyani kashf eting"}[World.place]); if Update.missed() != "": hud.toast("Yangilab bo'lmadi", "Eski versiya joyida. Keyinroq yana urinib ko'ring")
 
 func _keys() -> void:
-	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V], engine = [KEY_Z], park = [KEY_X], garage = [KEY_N]}
+	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V], engine = [KEY_Z], park = [KEY_X], garage = [KEY_N], update = [KEY_U]}
 	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
 	for k: String in m:
 		if InputMap.has_action(k): continue # the scene is loaded again when the map changes
@@ -84,7 +84,8 @@ func _veil(kind: String, a: float) -> void:
 
 ## Comes off the crossing that leads back to the map the car has left.
 func _arrive() -> void:
-	var w: Passage = world.ways.filter(func(o: Passage) -> bool: return o.kind == Passage.via)[0]; Passage.via = ""; var s := w.length - 96.0; var d := -w.dir(s); world.stream(w.at(s), 1 << 30); world.collide(w.at(s)); car.place(w.at(s), atan2(d.x, d.z)); car.ignition = true; car.parked = false; car.linear_velocity = d * 12.0
+	var same := world.ways.filter(func(o: Passage) -> bool: return o.kind == Passage.via); Passage.via = ""; if same.is_empty(): return
+	var w: Passage = same[0]; var s := w.length - 96.0; var d := -w.dir(s); world.stream(w.at(s), 1 << 30); world.collide(w.at(s)); car.place(w.at(s), atan2(d.x, d.z)); car.ignition = true; car.parked = false; car.linear_velocity = d * 12.0
 	_veil(w.kind, 1.0); create_tween().tween_property(veil, "color:a", 0.0, 2.2).set_delay(.4); _snap()
 
 func move_to(k: String) -> void:
@@ -98,7 +99,7 @@ func _note(k: String) -> void:
 	var other := "user://save.json" if k == "world" else "user://save_%s.json" % k; var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(other)) if FileAccess.file_exists(other) else null
 	if d is Dictionary:
 		d.car = car.kind; d.tunes = car.tunes; if Passage.via != "": d.hour = weather.hour
-	if d is Dictionary: var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
+		_write(other, JSON.stringify(d))
 	else: Vehicle.last = car.kind; Vehicle.last_tunes = car.tunes
 
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
@@ -128,14 +129,29 @@ func _snap() -> void: cam_yaw = heading(); cam_pos = Vector3.ZERO; orbit = Vecto
 
 func _load() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and (not OS.has_environment("OFFROAD_TEST") or SAVE.contains("test_")) else null
-	if d is Dictionary and d.get("car", "") in Vehicle.garage():
+	if _whole(d):
 		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
-		weather.hour = d.hour; weather.season = 1 if World.mild else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+		weather.hour = fposmod(d.hour, 24.0); weather.season = 1 if World.mild else clampi(d.season, 0, 3); weather.kind = clampi(d.kind, 0, 7); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
 		var w := world.way_at(p) # left at the far end of a crossing: wait a little nearer the land and face it
 		if w and w.where(car.global_position).x > w.length - 120.0: var f := -w.dir(w.length - 120.0); car.place(w.at(w.length - 120.0), atan2(f.x, f.z))
 		saved = d; driven_m = d.get("metres", 0.0)
 	else: car.tunes = Vehicle.last_tunes; car.setup(Vehicle.last); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 	if Passage.via != "": _arrive()
+
+## A save that was cut short or edited by hand must not stop the game: such a journey starts afresh.
+static func _whole(d: Variant) -> bool:
+	if not d is Dictionary or not d.get("car", "") in Vehicle.garage(): return false
+	for k: String in ["hour", "season", "kind", "yaw"]: if not (d.get(k) is float or d.get(k) is int) or not is_finite(d[k]): return false
+	for q: Array in [["found", TYPE_ARRAY], ["tour", TYPE_ARRAY], ["seen", TYPE_ARRAY], ["driven", TYPE_ARRAY], ["tunes", TYPE_DICTIONARY], ["metres", TYPE_FLOAT], ["points", TYPE_FLOAT], ["flow", TYPE_BOOL]]: if d.has(q[0]) and typeof(d[q[0]]) != q[1] and not (q[1] == TYPE_FLOAT and d[q[0]] is int): return false
+	for t: Variant in d.get("tunes", {}).values(): if not t is Dictionary: return false
+	for k: Variant in d.get("found", [0]) + d.get("tour", []) + d.get("seen", []): if not k is String: return false
+	for k: Variant in d.get("driven", []): if not (k is float or k is int): return false
+	var p: Variant = d.get("pos"); return p is Array and p.size() == 2 and p.all(func(v: Variant) -> bool: return (v is float or v is int) and absf(v) < 2047.0)
+
+## Writes beside the file first, so that a crash in between leaves the old one whole.
+static func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE); if f == null: return
+	var ok := f.store_string(text); f.close(); if ok: DirAccess.rename_absolute(path + ".new", path)
 
 ## Puts the car back on the nearest trail, facing along it.
 func to_trail() -> void:
@@ -153,17 +169,17 @@ func to_trail() -> void:
 
 func save() -> void:
 	if OS.has_environment("OFFROAD_TEST") and not SAVE.contains("test_"): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), metres = driven_m, tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+	_write(SAVE, JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), metres = driven_m, tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
 
 var saved := {}
 func _resume() -> void: # the journey goes on where it stopped; a save from before journeys gets one through the places still missing
-	if int(saved.get("points", 0)) == nav.graph.get_point_count(): for id: float in saved.driven: nav.mark(int(id))
+	if int(saved.get("points", 0)) == nav.graph.get_point_count(): for id: float in saved.get("driven", []): nav.mark(int(id))
 	var all := Hud.NAMES.keys(); var t: Array = saved.get("tour", [])
 	if t.size() > 0 and t.all(func(k: String) -> bool: return Hud.NAMES.has(k)):
-		nav.tour = t; for k: String in saved.seen: nav.seen[k] = true
+		nav.tour = t; for k: String in saved.get("seen", []): nav.seen[k] = true
 		for k: String in all: if not t.has(k): nav.tour.append(k)
 		_next()
 	else:
@@ -207,6 +223,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: hud.toggle_menu(); save()
 	elif e.is_action_pressed("map"): hud.toggle_map()
 	elif e.is_action_pressed("garage"): hud.toggle_garage(); save()
+	elif e.is_action_pressed("update"): hud.open_update(); save()
 	elif e.is_action_pressed("engine"):
 		car.toggle_engine()
 		if car.crank > 0: sound.once("starter", .30)
@@ -246,7 +263,7 @@ func _wall() -> void:
 func _physics_process(dt: float) -> void:
 	world.collide(car.global_position, 1 if OS.has_feature("web") else 1000); world.tracks_update(car.global_position)
 	if not car.auto_input:
-		if hud.menu.visible or hud.garage.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
+		if hud.menu.visible or hud.garage.visible: car.drive(0, .4 if absf(car.speed) > 1 else 0.0, 0, 1)
 		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
 	if absf(car.speed) > .3: driven_m += absf(car.speed) * dt
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
@@ -316,7 +333,9 @@ func _camera(dt: float) -> void:
 			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
 			p = world.clear_view(p, t.origin, .55, .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
 		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); var h := _head(t, b, dt); b = h.origin; cam.look_at_from_position(b + sh * .2, b + h.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), h.basis.y)
-		3: var b := t * Vector3(1.75, .72, -1.9); b = world.clear_view(b, t.origin, .3, -99); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
+		3:
+			var b := t * Vector3(1.75, .72, -1.9); var fo := t.origin + Vector3(0, 1.2, 0); var q := PhysicsRayQueryParameters3D.create(fo, b); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: b = hit.position + (fo - b).normalized() * .3
+			b = world.clear_view(b, t.origin, .3, -99); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
 		4:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
 				var f := v.normalized() if sp > 2 else t.basis.z; cine = t.origin + f * 34 + f.cross(Vector3.UP).normalized() * randf_range(6, 11) * [-1, 1].pick_random(); cine.y = maxf(world.height(cine.x, cine.z), world.water(cine.x, cine.z)) + randf_range(1.0, 3.6)

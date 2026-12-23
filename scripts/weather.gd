@@ -101,6 +101,8 @@ func _steam() -> GPUParticles3D:
 
 ## A lightning stroke: a jagged channel with branches, drawn as ribbons that face the viewer.
 func strike(at := Vector3.INF) -> void:
+	if under > .5: return # nothing of a storm gets down to the glass tunnel
+	if roof: thunder.emit(randf_range(2.0, 5.0)); return # heard in the ice cave, not seen
 	if at == Vector3.INF: var a := randf() * TAU; at = eye + Vector3(cos(a), 0, sin(a)) * randf_range(700, 2600)
 	at.y = ground.call(clampf(at.x, -2040, 2040), clampf(at.z, -2040, 2040)) if ground.is_valid() else 0.0; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var d := maxf(Vector2(at.x - eye.x, at.z - eye.z).length(), 60.0); var side := (at - eye).cross(Vector3.UP).normalized()
 	_channel(st, at + Vector3(randf_range(-160, 160), 1250, randf_range(-160, 160)), at, 7, 170.0, side, d * .0016, 3)

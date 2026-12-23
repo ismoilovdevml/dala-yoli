@@ -249,12 +249,12 @@ func setup(k: String) -> void:
 			if nm.begins_with(BODY_PAINT.get(k, "Paint")) and on_body: paint.append([q, q.albedo_color, q.albedo_texture])
 			if not nm in ["Tyre"] and k not in ["rock-crawler", "desert-prerunner"] and on_body: q.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, _tint()); q.roughness = .03; q.metallic = .2; glass.append(q)
-			if on_body and (nm.begins_with("Glass") or nm == Cockpit.PANES.get(k, "") or (k == "bronco" and nm.begins_with("Lens_Clear"))):
+			if on_body and (nm.begins_with("Glass") or nm == Cockpit.PANES.get(look, "") or (look == "bronco" and nm.begins_with("Lens_Clear"))):
 				var rel: Transform3D = global_transform.affine_inverse() * mi.global_transform; var arr: Array = mi.mesh.surface_get_arrays(i); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 				for j in range(0, ids.size(), 3):
 					var p0: Vector3 = rel * vs[ids[j]]; var p1: Vector3 = rel * vs[ids[j + 1]]; var p2: Vector3 = rel * vs[ids[j + 2]]; var nn: Vector3 = (p1 - p0).cross(p2 - p0).normalized(); if absf(nn.z) > .18 and absf(nn.x) < .75 and maxf(p0.z, maxf(p1.z, p2.z)) > float(scr[3]) - .15: tris.append_array([p0, p1, p2])
 				film = screen.material(rel)
-			if nm == Cockpit.PANES.get(k, ""): panes.append(q)
+			if nm == Cockpit.PANES.get(look, ""): panes.append(q)
 			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, _haze()); q.roughness = .02; hazes.append(q)
 			if nm.contains("Grille"): q.albedo_color = Color(.16, .16, .17)
 			if nm.contains("Soft_top"): q.uv1_scale = Vector3.ONE * 40; q.normal_scale = .5; q.roughness_texture = null; q.roughness = .92
@@ -274,8 +274,9 @@ func setup(k: String) -> void:
 		for y: float in [y0, y0 + .32]:
 			for sd: float in [-1.0, 1.0]: pts.append_array([Vector3(sd * o[3], y, o[1]), Vector3(sd * o[0], y, o[1] - o[5]), Vector3(sd * o[0], y, o[2] + o[6]), Vector3(sd * o[4], y, o[2])])
 		var hull := ConvexPolygonShape3D.new(); hull.points = pts; hull.margin = .02; var hc := CollisionShape3D.new(); hc.shape = hull; add_child(hc)
-	for sd in [-.62, .62]:
-		var l := SpotLight3D.new(); l.position = Vector3(sd, .62 if sport else .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
+	var eye: Vector3 = LAMPS[look][0][0] # the light leaves the lamps of the model
+	for sd: float in [-1.0, 1.0]:
+		var l := SpotLight3D.new(); l.position = Vector3(eye.x * sd, eye.y + .04 + spec.lift, eye.z + .12); l.rotation = Vector3(deg_to_rad(4 if eye.y < 1.5 else -5), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
 	for side in 2:
 		for at: Vector3 in LAMPS[look][side]:
 			for sd in [-1.0, 1.0]:
@@ -307,7 +308,7 @@ func toggle_engine() -> void:
 	elif crank <= 0: crank = .95
 
 func _overlay(like: ShaderMaterial, nm: String) -> ShaderMaterial:
-	var o := like.duplicate() as ShaderMaterial; var pane: bool = nm == Cockpit.PANES.get(kind, "") or nm == Cockpit.RIM.get(kind, ""); o.set_meta("wheel", like.get_meta("wheel")); o.set_meta("paint", nm.begins_with("Paint")); o.set_meta("shell", not like.get_meta("wheel") and not pane and not nm.begins_with("Lens")); overlays.append(o); return o
+	var o := like.duplicate() as ShaderMaterial; var pane: bool = nm == Cockpit.PANES.get(look, "") or nm == Cockpit.RIM.get(look, ""); o.set_meta("wheel", like.get_meta("wheel")); o.set_meta("paint", nm.begins_with("Paint")); o.set_meta("shell", not like.get_meta("wheel") and not pane and not nm.begins_with("Lens")); overlays.append(o); return o
 
 func _glow(at: Vector3, what: String) -> void:
 	var o := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); o.mesh = q; o.position = at; o.layers = 2; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.extra_cull_margin = 2
@@ -518,11 +519,12 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var line := -9.0 # height of the water on the car
 	for x in [-1.2, 1.2]: var q2 := T * Vector3(0, 0, x); line = maxf(line, _water_at(sea, q2) - q2.y)
 	for i in 4: bands[i] = clampf(bands[i] + sl * [1.0, .75, .42, .20][i] * dt - (1.1 if line > [.30, .62, .98, 1.45][i] else 0.0) * dt - weather.rain * [.004, .006, .010, .016][i] * dt, 0, [1.0, 1.0, .8, .55][i])
-	mud = (bands.x + bands.y) * .5; var roll := 0.0; var wade := 0.0; var under: Color = dirt
+	mud = (bands.x + bands.y) * .5; var roll := 0.0; var wade := 0.0; var mix_ := Vector3.ZERO; var part := 0.0
 	for w in wheels:
-		if w.contact and DIRT.has(w.surf): roll += absf(w.w * w.r) * DIRT[w.surf][1] * .25; under = DIRT[w.surf][0]
+		if w.contact and DIRT.has(w.surf): var k: float = absf(w.w * w.r) * DIRT[w.surf][1] * .25; var c: Color = DIRT[w.surf][0]; roll += k; part += k; mix_ += Vector3(c.r, c.g, c.b) * k # every wheel throws up its own
 		wade = maxf(wade, w.water)
-	dirt = dirt.lerp(under, 1.0 - exp(-dt * roll * 6.0)); rim = clampf(rim + (roll * .5 - (1.0 if wade > .12 else 0.0) - (.02 if roll < .01 and av > 3 else 0.0)) * dt, 0, .95); wet = move_toward(wet, 1.0 if submerged > .02 or weather.rain > .2 else 0.0, dt * (.8 if submerged > .02 else .06))
+	if part > 0.0: mix_ /= part; dirt = dirt.lerp(Color(mix_.x, mix_.y, mix_.z), 1.0 - exp(-dt * roll * 6.0))
+	rim = clampf(rim + (roll * .5 - (1.0 if wade > .12 else 0.0) - (.02 if roll < .01 and av > 3 else 0.0)) * dt, 0, .95); wet = move_toward(wet, 1.0 if submerged > .02 or weather.rain > .2 else 0.0, dt * (.8 if submerged > .02 else .06))
 
 var tube := false # inside the glass tunnel
 func _water_at(sea: Array, p: Vector3) -> float:
@@ -532,13 +534,19 @@ func _water_at(sea: Array, p: Vector3) -> float:
 ## Hooks the cable to the nearest tree or rock ahead, or to a ground anchor. Returns what it found, "" when the cable is taken off.
 func toggle_winch() -> String:
 	if winch: winch = false; return ""
+	var way := world.way_at(global_position); var on := way.where(global_position) if way else Vector3.INF
+	if way and way.on_deck(on): # out at sea there is only the road to hold on to
+		anchor = way.at(clampf(on.x + 24.0 * signf(global_basis.z.dot(way.dir(on.x))), 0.0, way.length)) + Vector3(0, .3, 0); winch = true; return "yer langari"
 	var o := global_transform * Vector3(0, .65, wheels[0].rest.z + .75); var sp := SphereShape3D.new(); sp.radius = 26; var q := PhysicsShapeQueryParameters3D.new(); q.shape = sp; q.transform = Transform3D(Basis(), o + global_basis.z * 20.0); q.exclude = [get_rid()]
 	var best := 1e9; var found := "yer langari"; anchor = o + global_basis.z * 24.0; anchor.y = world.height(anchor.x, anchor.z) + .3
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 64):
-		var b := h.collider as CollisionObject3D; var c := b.shape_owner_get_owner(b.shape_find_owner(h.shape)) as CollisionShape3D
-		if c == null or c.shape is HeightMapShape3D or c.shape is CapsuleShape3D: continue
+		var b := h.collider as CollisionObject3D; var c := (b.shape_owner_get_owner(b.shape_find_owner(h.shape)) if b else null) as CollisionShape3D
+		if b == null or c == null or c.shape is HeightMapShape3D or c.shape is CapsuleShape3D: continue
 		var at := c.global_position; var tree := c.shape is CylinderShape3D; at.y = world.height(at.x, at.z) + (.9 if tree else .5); var d := at - o; var l := d.length()
 		if l < 6 or d.normalized().dot(global_basis.z) < .72 or l * (1.0 if tree else 1.3) > best: continue
+		var ray := PhysicsRayQueryParameters3D.create(o, at); ray.exclude = [get_rid()]; var hit_ := get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit_ and not (hit_.collider == b and hit_.shape == h.shape) and hit_.position.distance_to(at) > 1.5 and hit_.collider is CollisionObject3D: # another rock in between; the cable may lie on the ground
+			var other := hit_.collider.shape_owner_get_owner(hit_.collider.shape_find_owner(hit_.shape)) as CollisionShape3D; if other and not other.shape is HeightMapShape3D: continue
 		best = l * (1.0 if tree else 1.3); anchor = at; found = "daraxt" if tree else "tosh"
 	winch = true; return found
 

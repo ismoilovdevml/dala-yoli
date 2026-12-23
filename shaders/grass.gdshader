@@ -51,7 +51,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	ALBEDO = col * mix(.45, 1.0, shade); AO = shade; AO_LIGHT_AFFECT = .5; ROUGHNESS = .78; SPECULAR = kind == 0 ? .10 : .08;
+	ALBEDO = col * mix(.45, 1.0, shade) * mix(1.0, .82, rain_wet); AO = shade; AO_LIGHT_AFFECT = .5; ROUGHNESS = mix(.78, .40, rain_wet * shade); SPECULAR = kind == 0 ? .10 : .08;
 	BACKLIGHT = col * (kind == 0 ? vec3(.8, .95, .35) : vec3(.6)) * shade;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
