@@ -97,7 +97,7 @@ func _mirrors(top: float, low: float) -> void:
 			box = _around(Q.filter(func(q: Vector3) -> bool: return q.x * sd > wide - .12)); if box.size.y > .05 and box.size.y < .34 and box.size.z < .30: break
 		seen.append([P.size(), box.position.snappedf(.01), box.size.snappedf(.01)]); if box.size.y < .05 or box.size.y > .34 or box.size.z > .30: continue
 		var near := box.grow(.012); var full := _around(P.filter(func(q: Vector3) -> bool: return q.x * sd > maxf(wide - .25, .83) and q.y > near.position.y and q.y < near.end.y and q.z > near.position.z - .05 and q.z < near.end.z))
-		plates += 1; _glass(Vector2(clampf(full.size.x * .84, .10, .22), clampf(box.size.y * .74, .07, .20)), Vector3(full.get_center().x - sd * .025, box.get_center().y, full.position.z), Vector3(0, .10 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .024)
+		seen[-1].append([full.position.snappedf(.01), full.size.snappedf(.01), eye]); plates += 1; _glass(Vector2(clampf(full.size.x * .80, .10, .20), clampf(box.size.y * .74, .07, .20)), Vector3(full.get_center().x + sd * .012, box.get_center().y, full.position.z), Vector3(0, .10 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .018)
 
 func _around(a: Array) -> AABB:
 	var b := AABB(a[0], Vector3.ZERO) if a.size() > 0 else AABB()

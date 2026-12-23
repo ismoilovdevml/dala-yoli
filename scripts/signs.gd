@@ -53,7 +53,7 @@ func _spot(c: Vector2, near: Array[Vector2]) -> Vector2:
 			var s := world.normal(p.x, p.y).y * 9.0 - r * .35 - absf(d - 6.2) * .5; if s > best: best = s; at = p
 	return at
 
-func _notification(w: int) -> void: if w == NOTIFICATION_TRANSLATION_CHANGED and is_inside_tree(): _raise()
+func _notification(w: int) -> void: if w == NOTIFICATION_TRANSLATION_CHANGED and is_inside_tree(): _raise.call_deferred()
 
 func _raise() -> void:
 	for i in posts.size():
