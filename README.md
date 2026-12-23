@@ -51,6 +51,9 @@ All pictures are taken in the game.
 
 - A 4 x 4 km map with 50 trails: Iceland (lava, basalt, glacier, icebergs, waterfall), Alaska (spruce forest,
   snowy ranges), Patagonian granite towers, a fjord and a palm beach
+- A second 4 x 4 km map, a tropical island after Hawaii and Bali: a palm avenue, a hairpin road over a 277 m pass in
+  the clouds, a shelf road in a sea cliff, a stream to drive up, jungle, rice terraces, a lake temple, a lava field
+  and a volcano (Esc, then the map section)
 - An asphalt road to the ice cap, a serpentine up to a 520 m pass, a passage through a glacier, a volcano with a
   lava lake, hot springs with an erupting geyser, lavender and tulip fields, a golden birch grove
 - 14 off-road vehicles, each with its own engine and gearbox character, simulated suspension and tyres,
@@ -140,7 +143,8 @@ Progress is saved to `user://save.json`.
   streaming, collision, tyre tracks), `weather`, `fx`, `sound`, `wildlife`, `hud`
 - `shaders/` - terrain, sea, rivers, sky with ray-marched clouds, grass, foliage, rock, ice, tornado
 - `tools/` - generators for the files in `assets/`. The world and the vehicles can be built on a Linux server:
-  `tools/gen_world_remote.sh root@<server>` and `tools/build_cars_remote.sh`
+  `tools/gen_world_remote.sh root@<server>` and `tools/build_cars_remote.sh`. The island comes from
+  `tools/gen_tropics.py`, its plants from `tools/gen_leaves.py` and `tools/gen_jungle.py`
 - `tests/` - each file starts with a line that explains it. Run one with `OFFROAD_TEST=<name> godot --path .`, for example:
 
 ```bash
