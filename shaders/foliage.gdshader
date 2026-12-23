@@ -13,7 +13,7 @@ uniform float yield_ = 0.0;          // bushes and ferns are pushed over by the 
 uniform bool grown = true;          // uses vertex colour ao/wind authored by gen_plants.py
 varying vec3 vc; varying flat float rnd; varying flat float fade; varying vec3 org; varying vec3 wp; varying flat float gold;
 void vertex() {
-	org = MODEL_MATRIX[3].xyz; gold = textureLod(mask3_tex, map_uv(org.xz), 0.0).a; rnd = hash12(org.xz); float d = distance(org.xz, cam_pos.xz);
+	org = MODEL_MATRIX[3].xyz; gold = textureLod(mask3_tex, map_uv(org.xz), 0.0).a * (1.0 - tropic); rnd = hash12(org.xz); float d = distance(org.xz, cam_pos.xz);
 	fade = min(smoothstep(lod.x - 12.0, lod.x, d), 1.0 - smoothstep(lod.y - 12.0, lod.y, d));
 	vc = grown ? COLOR.rgb : vec3(UV.y, 1.0, 0.0);
 	float h = max(VERTEX.y - org.y, 0.0);
@@ -40,7 +40,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.5, 1.12, .6), hue * smoothstep(.45, 1.0, rnd));
 	c = season_leaf(c, rnd, conifer); if (conifer < .5 && winter > .01 && fract(vc.b * 37.0 + UV.x * 0.0) < winter * .85) discard;
 	if (gold > .1 && (conifer) < .5) { float l = dot(c, vec3(.3, .55, .15)); c = mix(c, l * mix(vec3(2.7, 1.55, .13), vec3(2.6, 1.95, .25), fract(rnd * 7.0)), smoothstep(.1, .3, gold) * (1.0 - winter)); } // the grove that is golden all year
-	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float sn = max(snow_cover, smoothstep(-40.0, 60.0, org.y - SNOW_LINE)) * smoothstep(.35, .8, abs(up.y) * vc.g + t.g * .6); c = mix(c, vec3(.78, .82, .88), sn * .85);
+	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float sn = max(snow_cover, smoothstep(-40.0, 60.0, org.y - SNOW_LINE) * (1.0 - tropic)) * smoothstep(.35, .8, abs(up.y) * vc.g + t.g * .6); c = mix(c, vec3(.78, .82, .88), sn * .85);
 	float cs = shade_at(org.xz); c *= mix(1.0, .82, rain_wet); ALBEDO = c * mix(.5, 1.0, vc.g) * cs; AO = vc.g; AO_LIGHT_AFFECT = .55; ROUGHNESS = mix(.78, .34, rain_wet * vc.g); SPECULAR = mix(.25, .5, rain_wet);
 	BACKLIGHT = cs * back * c * vec3(2.3, 1.9, 1.3) * vc.g;
 	if (!FRONT_FACING) NORMAL = -NORMAL;

@@ -27,7 +27,11 @@ var root := Control.new()
 var bold: SystemFont
 var SYMBOLS: Array[Font] = [load("res://assets/fonts/symbols.ttf")] # arrows and marks that a browser has no font for
 var hour_s: HSlider
-const NAMES := {start = "Lager", gate = "Tosh darvoza", cape = "Shimoliy burun", beach = "Dengiz yoqasi", forest = "Janubiy o'rmon", southpeak = "Janub tepaligi", lakeside = "Ko'l bo'yi", falls = "Daryo darasi", waterfall = "Katta sharshara", glacier = "Muzlik", basalt = "Bazalt ustunlar", "pass" = "Qorli dovon", ridge = "Shamol tizmasi", northwood = "Shimol o'rmoni", ford = "Daryo kechuvi", delta = "Daryo etagi", snow = "Oq cho'qqi", lakenorth = "Ko'l shimoli", westmeadow = "G'arb yaylovi", fjordhead = "Fyord boshi", fjordmouth = "Fyord og'zi", surf = "To'lqinlar sohili", blacksand = "Qora qum", palmbay = "Palmazor qo'ltig'i", geyser = "Geyzerlar vodiysi", volcano = "Vulqon og'zi", icecave = "Muz g'ori", lavender = "Gullar dalasi", birch = "Oltin qayinzor", sky = "Osmon dovoni", iceroad = "Muzlik yo'li"}
+const ICELAND := {start = "Lager", gate = "Tosh darvoza", cape = "Shimoliy burun", beach = "Dengiz yoqasi", forest = "Janubiy o'rmon", southpeak = "Janub tepaligi", lakeside = "Ko'l bo'yi", falls = "Daryo darasi", waterfall = "Katta sharshara", glacier = "Muzlik", basalt = "Bazalt ustunlar", "pass" = "Qorli dovon", ridge = "Shamol tizmasi", northwood = "Shimol o'rmoni", ford = "Daryo kechuvi", delta = "Daryo etagi", snow = "Oq cho'qqi", lakenorth = "Ko'l shimoli", westmeadow = "G'arb yaylovi", fjordhead = "Fyord boshi", fjordmouth = "Fyord og'zi", surf = "To'lqinlar sohili", blacksand = "Qora qum", palmbay = "Palmazor qo'ltig'i", geyser = "Geyzerlar vodiysi", volcano = "Vulqon og'zi", icecave = "Muz g'ori", lavender = "Gullar dalasi", birch = "Oltin qayinzor", sky = "Osmon dovoni", iceroad = "Muzlik yo'li"}
+const TROPICS := {start = "Lager", avenue = "Palma xiyoboni", lagoon = "Laguna", surf = "To'lqinlar sohili", terraces = "Sholi zinapoyalari", splitgate = "Bo'lingan darvoza", temple = "Ko'ldagi ibodatxona", falls = "O'rmon sharsharasi", jungle = "Jungli", streamhi = "Daryo-yo'l boshi", streamlo = "Daryo-yo'l etagi", saddle = "Osmon darvozasi", pali = "Shimoliy vodiy", northbeach = "Shimoliy plyaj", cliffroad = "Qoya ustidagi yo'l", cliffwest = "G'arbiy burun", westbay = "G'arbiy qo'ltiq", lavafield = "Lava dalasi", volcano = "Vulqon og'zi", blacksand = "Qora qum", banyan = "Banyan o'rmoni", southbeach = "Janubiy plyaj"}
+static var NAMES: Dictionary:
+	get: return TROPICS if World.tropic else ICELAND
+const MAPS := {world = "Islandiya va Alyaska", tropics = "Tropik orol: Gavayi va Bali"}
 
 func _text(l: Label, size: int, c := Color.WHITE, w := 500) -> Label:
 	var f := SystemFont.new(); f.font_names = PackedStringArray(["Avenir Next", "Helvetica Neue", "Segoe UI", "sans-serif"]); f.font_weight = w; f.fallbacks = SYMBOLS; var s := LabelSettings.new(); s.font = f; s.font_size = size; s.font_color = c; s.shadow_color = Color(0, 0, 0, .7); s.shadow_size = 7; s.shadow_offset = Vector2(0, 1); l.label_settings = s; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
@@ -75,8 +79,10 @@ func _menu() -> void:
 		v.add_child(_text(Label.new(), 14, Color(1, .8, .5), 600)); (v.get_child(-1) as Label).text = t; var g := GridContainer.new(); g.columns = cols; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
 		for b: Button in items: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
 	var a := []; for k: String in Vehicle.SPECS: a.append(_btn(Vehicle.SPECS[k].title, func() -> void: pick_car.emit(k)))
-	sec.call("Mashina", 4, a); a = []; for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: set_season.emit(i)))
-	sec.call("Fasl", 4, a); a = []; for i in 8: a.append(_btn(Weather.KINDS[i] if i != 2 else "Yomg'ir / qor", func() -> void: set_weather.emit(i)))
+	sec.call("Mashina", 4, a); a = []; for k: String in MAPS: a.append(_btn(("✓ " if World.place == k else "") + MAPS[k], func() -> void: if World.place != k: game.move_to(k)))
+	sec.call("Xarita", 2, a); a = []; if not World.tropic: for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: set_season.emit(i)))
+	if a.size() > 0: sec.call("Fasl", 4, a)
+	a = []; for i in 7 if World.tropic else 8: a.append(_btn(Weather.KINDS[i] if i != 2 or World.tropic else "Yomg'ir / qor", func() -> void: set_weather.emit(i)))
 	sec.call("Ob-havo", 8, a); a = []; for q in [["Quyosh chiqishi", 6.25], ["Ertalab", 8.5], ["Tush", 12.5], ["Quyosh botishi", 17.55], ["Tun", 22.0]]: a.append(_btn(q[0], func() -> void: set_hour.emit(q[1])))
 	var fl := _btn("", func() -> void: game.weather.flow = not game.weather.flow; game.weather.next_t = 45.0); a.append(fl); menu.visibility_changed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)]); fl.pressed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)])
 	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
@@ -174,7 +180,7 @@ func _mp(x: float, z: float) -> Vector2: return _centre() + (Vector2(x, z) - mid
 func _pm(at: Vector2) -> Vector2: return (at - _centre()) / _scale() + mid
 var map_tex: Texture2D
 func _draw_map() -> void:
-	if map_tex == null: map_tex = load("res://assets/world/map.jpg")
+	if map_tex == null: map_tex = load(World.DIR + "map.jpg")
 	var nv: Navigator = game.nav; var bg := Color(.05, .06, .07); map.draw_rect(Rect2(Vector2.ZERO, map.size), bg); var line := func(l: PackedVector2Array, c: Color, w: float) -> void: if l.size() > 1: map.draw_polyline(l, Color(0, 0, 0, .5), w + 3.5, true); map.draw_polyline(l, c, w, true)
 	map.draw_texture_rect(map_tex, Rect2(_mp(-2048, -2048), Vector2.ONE * 4096 * _scale()), false)
 	for l in nv.legs: var o := PackedVector2Array(); for p in l: o.append(_mp(p.x, p.y)); line.call(o, Color(1, .78, .42, .85), 2.5)
@@ -200,7 +206,7 @@ func _mid(p: Vector2, t: String, s: int, c: Color) -> void: map.draw_string(bold
 
 ## 440 m of map around the car, turned so that the way ahead is up.
 func _draw_mini() -> void:
-	if map_tex == null: map_tex = load("res://assets/world/map.jpg")
+	if map_tex == null: map_tex = load(World.DIR + "map.jpg")
 	var c: Vehicle = game.car; var o := Vector2(c.global_position.x, c.global_position.z); var f := Vector2(c.global_basis.z.x, c.global_basis.z.z); var rot := -PI / 2 - f.angle(); var k := .5; var mid := Vector2(110, 130)
 	mini_face.draw_set_transform_matrix(Transform2D(rot, Vector2(k, k), 0, mid) * Transform2D(0, -o)); mini_face.draw_texture_rect(map_tex, Rect2(-2048, -2048, 4096, 4096), false, Color(1.15, 1.15, 1.15))
 	var nv: Navigator = game.nav; var ln := PackedVector2Array(); for i in range(nv.at, clampi(nv.at + 90, 0, nv.route.size())): ln.append(nv.route[i])

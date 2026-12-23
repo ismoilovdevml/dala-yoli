@@ -95,7 +95,8 @@ func _physics_process(_dt: float) -> void:
 	_meet(eagles[0], 95, "Oqbosh burgut", "")
 
 func _process(dt: float) -> void:
-	still = still + dt if absf(car.speed) < .6 else 0.0; _bears(dt); _fox(dt); _eagles(dt); _whale(dt)
+	still = still + dt if absf(car.speed) < .6 else 0.0; if not World.tropic: _bears(dt); _fox(dt)
+	_eagles(dt); _whale(dt)
 
 ## A place out of sight, 70 to 170 m away and preferably ahead.
 func _place(r0: float, r1: float) -> Vector3:

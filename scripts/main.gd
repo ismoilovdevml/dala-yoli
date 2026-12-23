@@ -1,6 +1,7 @@
 extends Node3D
 ## Wires the game together: input, cameras, discovery, saving, and scripted runs for testing.
-const SAVE := "user://save.json"
+const HERE := "user://place.txt" # which map was open last
+var SAVE: String = "user://save.json"
 var world := World.new()
 var weather := Weather.new()
 var car := Vehicle.new()
@@ -30,25 +31,41 @@ var probe_lit := -99.0
 var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 
 func _ready() -> void:
-	_keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
+	World.place = OS.get_environment("PLACE") if OS.has_environment("PLACE") else "world"
+	if not OS.has_environment("OFFROAD_TEST") and FileAccess.file_exists(HERE): World.place = FileAccess.get_file_as_string(HERE).strip_edges()
+	if not World.PLACES.has(World.place): World.place = "world"
+	if World.place != "world": SAVE = "user://save_%s.json" % World.place
+	Vehicle.earth(World.tropic); _keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
 	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(0 if OS.has_feature("web") else 1)
-	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(); fauna.world = world; fauna.car = car; fauna.weather = weather; fauna.sound = sound; fauna.fx = fx; add_child(fauna); fauna.build(); fauna.met.connect(func(t: String, m: String) -> void: hud.toast(t, m)); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
-	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); weather.season_came.connect(func(i: int) -> void: hud.toast(["Bahor keldi", "Yoz keldi", "Kuz keldi", "Qish keldi"][i], "")); hud.set_season.connect(func(i: int) -> void: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
+	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(0 if World.tropic else 18); fauna.world = world; fauna.car = car; fauna.weather = weather; fauna.sound = sound; fauna.fx = fx; add_child(fauna); fauna.build(); fauna.met.connect(func(t: String, m: String) -> void: hud.toast(t, m)); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
+	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); weather.season_came.connect(func(i: int) -> void: hud.toast(["Bahor keldi", "Yoz keldi", "Kuz keldi", "Qish keldi"][i], "")); hud.set_season.connect(func(i: int) -> void: if not World.tropic: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not OS.has_feature("web"): add_child(probe) # redrawing it stalls a browser frame
 	_wall(); _resume(); world.stream(car.global_position, 1 << 30); world.collide(car.global_position); weather.jump(); _snap()
 	if OS.has_environment("OFFROAD_TEST"): var t: Node = load("res://tests/" + OS.get_environment("OFFROAD_TEST") + ".gd").new(); t.set("g", self); add_child(t)
-	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting")
+	else: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; hud.toast("Dala Yo'li", "Vodiyni kashf eting" if not World.tropic else "Tropik orolni kashf eting")
 
 func _keys() -> void:
 	var m := {gas = [KEY_W, KEY_UP], brake = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], hand = [KEY_SPACE], cam = [KEY_C], light = [KEY_L], low = [KEY_Q], lock = [KEY_E], reset = [KEY_R], time = [KEY_T], map = [KEY_M], menu = [KEY_ESCAPE], hide = [KEY_H], fps = [KEY_F3], photo = [KEY_F12], look = [KEY_B], drive2 = [KEY_G], tyres = [KEY_P], winch = [KEY_F], wash = [KEY_V], engine = [KEY_Z], park = [KEY_X], garage = [KEY_N]}
 	var pad := {gas = [JOY_AXIS_TRIGGER_RIGHT, 1.0], brake = [JOY_AXIS_TRIGGER_LEFT, 1.0], left = [JOY_AXIS_LEFT_X, -1.0], right = [JOY_AXIS_LEFT_X, 1.0]}; var pb := {hand = JOY_BUTTON_A, cam = JOY_BUTTON_Y, light = JOY_BUTTON_DPAD_UP, low = JOY_BUTTON_LEFT_SHOULDER, lock = JOY_BUTTON_RIGHT_SHOULDER, reset = JOY_BUTTON_X, map = JOY_BUTTON_BACK, menu = JOY_BUTTON_START}
 	for k: String in m:
+		if InputMap.has_action(k): continue # the scene is loaded again when the map changes
 		InputMap.add_action(k, .12)
 		for c: int in m[k]: var e := InputEventKey.new(); e.physical_keycode = c; InputMap.action_add_event(k, e)
 		if pad.has(k): var j := InputEventJoypadMotion.new(); j.axis = pad[k][0]; j.axis_value = pad[k][1]; InputMap.action_add_event(k, j)
 		if pb.has(k): var j := InputEventJoypadButton.new(); j.button_index = pb[k]; InputMap.action_add_event(k, j)
+
+## Leaves for the other map. Each map keeps its own journey; the car and its tuning come along.
+func move_to(k: String) -> void:
+	save(); var f := FileAccess.open(HERE, FileAccess.WRITE); if f: f.store_string(k)
+	if f: f.close()
+	var other := "user://save.json" if k == "world" else "user://save_%s.json" % k; var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(other)) if FileAccess.file_exists(other) else null
+	if d is Dictionary: d.car = car.kind; d.tunes = car.tunes; var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
+	else: Vehicle.last = car.kind; Vehicle.last_tunes = car.tunes
+	if hud.menu.visible: hud.toggle_menu()
+	hud.toast(Hud.MAPS[k], "Yo'lga chiqdik, bir necha soniya kuting"); for i in 3: await get_tree().process_frame
+	get_tree().reload_current_scene()
 
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
 
@@ -71,9 +88,9 @@ func _load() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and not OS.has_environment("OFFROAD_TEST") else null
 	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
 		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
-		weather.hour = d.hour; weather.season = int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+		weather.hour = d.hour; weather.season = 1 if World.tropic else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
 		saved = d
-	else: car.setup("lc300"); var s := world.poi("start"); world.collide(s); car.place(s, .9)
+	else: car.tunes = Vehicle.last_tunes; car.setup(Vehicle.last); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 
 ## Puts the car back on the nearest trail, facing along it.
 func to_trail() -> void:

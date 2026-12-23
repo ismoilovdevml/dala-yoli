@@ -19,7 +19,9 @@ const SPECS := {
 	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55, engine = "crawler", nose = 0.5, solid = "fr"},
 	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6, engine = "race", nose = 0.5, solid = "r"},
 }
-const SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
+static var last := "lc300" # taken along to a map that has no save yet
+static var last_tunes := {}
+static var SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
 	"grass": [.80, .030, 0.0, .010, Color(.35, .32, .2)], "forest": [.75, .035, .01, .016, Color(.25, .19, .12)], "dirt": [.82, .022, 0.0, .013, Color(.42, .36, .29)],
 	"mud": [.54, .07, .06, .014, Color(.14, .115, .09)], "rock": [.95, .014, 0.0, .006, Color(.5, .47, .43)], "gravel": [.72, .04, .02, .020, Color(.45, .42, .37)],
 	"sand": [.62, .075, .055, .006, Color(.72, .62, .46)], "snow": [.52, .045, .025, .004, Color(.95, .97, 1.0)], "riverbed": [.62, .06, .02, .028, Color(.4, .4, .38)],
@@ -279,7 +281,7 @@ func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
 	if (alt > 0 and world.special(p.x, p.z).r < .5) or (weather.snow > .45 and m.r < .7) or weather.snow > .8: return "packed" if m.r > .45 else "snow"
 	if m.a > .4 and p.y > 3.0: return "riverbed"
 	if world.special(p.x, p.z).r > .5: return "ash"
-	if p.y < 3.4 and (p.x > 700 or p.z < -1350): return "sand"
+	if p.y < 3.4 and (World.tropic or p.x > 700 or p.z < -1350): return "sand"
 	var rain: float = weather.wetness
 	if m.r > .45: return "mud" if m.g + rain * .45 > .58 else "dirt"
 	return "forest" if m.b > .5 else "grass"
@@ -295,7 +297,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var tc := st.get_contact_collider_object(i) as CollisionObject3D; if tc == null or v0.length() < 2.0: continue
 		var tw := tc.shape_owner_get_owner(tc.shape_find_owner(st.get_contact_collider_shape(i))) as CollisionShape3D; if tw == null or not tw.has_meta("tree"): continue
 		if not tw.has_meta("cut"):
-			var to := tw.global_position - T.origin; to.y = 0; var into := maxf(v0.dot(to.normalized()), 0.0); var need := 130000.0 * pow(float(tw.get_meta("scale")), 2.5); var have: float = .5 * spec.mass * into * into
+			var to := tw.global_position - T.origin; to.y = 0; var into := maxf(v0.dot(to.normalized()), 0.0); var need := 130000.0 * pow(float(tw.get_meta("hard")), 2.5); var have: float = .5 * spec.mass * into * into
 			if have < need: continue
 			tw.set_meta("cut", true); v0 *= sqrt(1.0 - need / have * .8); world.fell.call_deferred(tw, v0, self)
 		st.linear_velocity = Vector3(v0.x, st.linear_velocity.y, v0.z); st.angular_velocity = w0; break
@@ -465,7 +467,10 @@ func _rope() -> void:
 	if winch: var o := get_global_transform_interpolated() * Vector3(0, .65, wheels[0].rest.z + .75); var d := anchor - o; rope.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(1, d.length(), 1)), o + d * .5)
 
 ## Colour that sticks to the car, and how quickly.
-const DIRT := {"mud": [Color(.105, .085, .065), .055], "dirt": [Color(.30, .25, .195), .012], "sand": [Color(.52, .43, .31), .014], "snow": [Color(.86, .90, .95), .030], "riverbed": [Color(.22, .21, .19), .008], "ash": [Color(.05, .048, .05), .014], "asphalt": [Color(.2, .2, .2), 0.0], "packed": [Color(.86, .90, .95), .020], "forest": [Color(.16, .125, .09), .014], "gravel": [Color(.33, .31, .28), .008]}
+## The jungle stands on red laterite.
+static func earth(red: bool) -> void:
+	SURF.dirt[4] = Color(.55, .27, .15) if red else Color(.42, .36, .29); SURF.mud[4] = Color(.22, .10, .05) if red else Color(.14, .115, .09); DIRT.dirt[0] = Color(.34, .145, .07) if red else Color(.30, .25, .195); DIRT.mud[0] = Color(.17, .070, .036) if red else Color(.105, .085, .065)
+static var DIRT := {"mud": [Color(.105, .085, .065), .055], "dirt": [Color(.30, .25, .195), .012], "sand": [Color(.52, .43, .31), .014], "snow": [Color(.86, .90, .95), .030], "riverbed": [Color(.22, .21, .19), .008], "ash": [Color(.05, .048, .05), .014], "asphalt": [Color(.2, .2, .2), 0.0], "packed": [Color(.86, .90, .95), .020], "forest": [Color(.16, .125, .09), .014], "gravel": [Color(.33, .31, .28), .008]}
 func set_mud(v: float) -> void: bands = Vector4(1, .8, .45, .2) * v; rim = v; mud = v * .9
 
 func drive(gas: float, brk: float, turn: float, hand: float) -> void:

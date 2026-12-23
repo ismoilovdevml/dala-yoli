@@ -46,12 +46,12 @@ void fragment() {
 	vec3 N = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), .02)), nn.y);
 	vec4 m = texture(mask_tex, map_uv(p)), m2 = texture(mask2_tex, map_uv(p)), m3 = texture(mask3_tex, map_uv(p));
 	float jit = fbm3(p * .35) - .5, slope = 1.0 - N.y;
-	float rock = smoothstep(.20, .33, slope + jit * .10);
+	float rock = smoothstep(mix(.20, .43, tropic), mix(.33, .56, tropic), slope + jit * .10);
 	float snow = snow_on(wp, N, jit) * mix(1.0, .55, m.r * (1.0 - smoothstep(280.0, 340.0, wp.y))) * smoothstep(.2, 1.2, wp.y); float ash = smoothstep(.3, .7, m3.r + jit * .5), geo = smoothstep(.12, .38, m3.g + jit * .2); snow *= (1.0 - ash * .92) * (1.0 - geo);
-	float sand = smoothstep(5.0, 2.2, wp.y + jit * 3.0) * smoothstep(1500.0, 900.0, -p.x + 1500.0);
+	float sand = smoothstep(5.0, 2.2, wp.y + jit * 3.0) * max(smoothstep(1500.0, 900.0, -p.x + 1500.0), tropic);
 	float peb = smoothstep(.25, .7, m.a + jit * .5) * (1.0 - sand);
 	float tr = smoothstep(.25, .75, m.r + jit * .55);
-	float mud = tr * smoothstep(.35, .7, m.g + jit * .4), dirt = tr - mud;
+	float mud = tr * smoothstep(.35, .7, m.g + jit * .4), dirt = tr - mud; mud *= 1.0 - sand * tropic; dirt *= 1.0 - sand * tropic; if (tropic > .5) m3.g = 0.0;
 	float forest = smoothstep(.15, .7, m.b + jit * .5);
 	float base = (1.0 - rock) * (1.0 - tr);
 	float ice = smoothstep(.3, .6, m2.g + jit * .2), lava = smoothstep(.25, .6, m2.r + jit * .5) * (1.0 - tr) * (1.0 - rock);
@@ -63,10 +63,10 @@ void fragment() {
 	float ns = 1.0 - smoothstep(60.0, 400.0, d) * .7, ik = 1.0 - snow;
 	lay(s, 0.0, g * ik * (1.0 - lava), p * .37, dx * .37, dy * .37, md, 0.0, .9 * ns, far);
 	lay(s, 1.0, f * ik, p * .31, dx * .31, dy * .31, vec3(.42, .41, .30), 1.0, ns, far);
-	lay(s, 2.0, mud * ik, p * .42, dx * .42, dy * .42, vec3(.105, .088, .070), 0.0, 1.2 * ns, far);
-	lay(s, 3.0, dirt * ik, p * .36, dx * .36, dy * .36, mix(vec3(.128, .118, .105), vec3(.150, .128, .098), fbm3(p * .013)), 0.0, 1.3 * ns, far);
+	lay(s, 2.0, mud * ik, p * .42, dx * .42, dy * .42, mix(vec3(.105, .088, .070), vec3(.165, .062, .030), tropic), 0.0, 1.2 * ns, far);
+	lay(s, 3.0, dirt * ik, p * .36, dx * .36, dy * .36, mix(vec3(.128, .118, .105), vec3(.150, .128, .098), fbm3(p * .013)) * mix(vec3(1.0), vec3(1.95, .78, .42), tropic), 0.0, 1.3 * ns, far);
 	lay(s, 5.0, snow, p * .25, dx * .25, dy * .25, vec3(1.22, 1.28, 1.40), 1.0, .6 * ns, 0.0);
-	lay(s, 6.0, sand * ik * (1.0 - rock), p * .4, dx * .4, dy * .4, mix(vec3(.040, .040, .044), vec3(.30, .225, .145), m2.a), 0.0, ns, far); // black volcanic sand, golden in the south
+	lay(s, 6.0, sand * ik * (1.0 - rock), p * .4, dx * .4, dy * .4, mix(vec3(.040, .040, .044), vec3(.30, .225, .145) * mix(1.0, 1.35, tropic), max(m2.a, tropic)), 0.0, ns, far); // black volcanic sand, golden in the south
 	lay(s, 7.0, peb * base * ik, p * .5, dx * .5, dy * .5, vec3(.112, .114, .118), .0, 1.4 * ns, far);
 	vec3 col = s.c, nd = s.n; float ro = s.r, ao = s.ao, w = s.w;
 	if (rock * ik > .02) { // triplanar scanned rock, at two scales so cliffs read from afar
@@ -82,7 +82,7 @@ void fragment() {
 			rr += n.b * b[i]; ra += n.a * n2.a * b[i];
 		}
 		float strata = .82 + .36 * vnoise(vec2(wp.y * .22 + fbm3(p * .02) * 5.0, 3.0));
-		rc = mix(rc, vec3(dot(rc, vec3(.33))), .75) * mix(vec3(.50, .53, .57), vec3(.62, .57, .52), fbm3(p * .008)) * strata; float ledge = smoothstep(.52, .78, N.y + (fbm3(p * .5) - .5) * .7 + rn.x * .15) * smoothstep(255.0, 170.0, wp.y) * smoothstep(5.0, 12.0, wp.y); rc = mix(rc, moss_col(p), ledge * .9);
+		rc = mix(rc, vec3(dot(rc, vec3(.33))), .75) * mix(vec3(.50, .53, .57), vec3(.62, .57, .52), fbm3(p * .008)) * strata; float ledge = smoothstep(.52, .78, N.y + (fbm3(p * .5) - .5) * .7 + rn.x * .15) * max(smoothstep(255.0, 170.0, wp.y), tropic) * smoothstep(5.0, 12.0, wp.y); rc = mix(rc, moss_col(p), ledge * .9);
 		k = pow(rock * rock * ik * .75, 1.5);
 		col += rc * k; nd += rn * k; ro += rr * k; ao += ra * k; w += k;
 	}
@@ -95,7 +95,7 @@ void fragment() {
 		float c1 = fbm3(p * .11), hd2 = ground(p) - .25 * (ground(p + vec2(5, 0)) + ground(p - vec2(5, 0)) + ground(p + vec2(0, 5)) + ground(p - vec2(0, 5))); float deep = smoothstep(.15, -1.1, hd2 + (c1 - .5) * .6), ash = smoothstep(.55, .75, fbm3(vec2(dot(p, vec2(.35, .94)) * .09, dot(p, vec2(.94, -.35)) * .006)));
 		vec3 ic = mix(vec3(.70, .80, .86), vec3(.05, .30, .47), deep); ic = mix(ic, vec3(.10, .10, .105), ash * .55); col = mix(col, ic, ice * (1.0 - snow * .6)); ro = mix(ro, mix(.55, .18, deep), ice); nd = mix(nd, vec3(c1 - .5, 0, fbm3(p * .13 + 9.0) - .5) * .8, ice * .7);
 	}
-	{ float pv = smoothstep(.25, .6, m2.a) * step(p.y, 400.0) * smoothstep(25.0, 60.0, d) * (1.0 - smoothstep(.5, .9, snow_cover) * .7); col = mix(col, vec3(.062, .064, .070), pv); ro = mix(ro, .85, pv); } // distant asphalt; close by it is a mesh of its own
+	{ float pv = smoothstep(.25, .6, m2.a) * max(step(p.y, 400.0), tropic) * smoothstep(25.0, 60.0, d) * (1.0 - smoothstep(.5, .9, snow_cover) * .7); col = mix(col, vec3(.062, .064, .070), pv); ro = mix(ro, .85, pv); } // distant asphalt; close by it is a mesh of its own
 	vec3 lit = vec3(0.0);
 	if (ash > .01) { // black cinder with a breath of rust near the vents
 		vec4 a = textureGrad(alb, vec3(p * .5, 7.0), dx * .5, dy * .5), n = textureGrad(nra, vec3(p * .5, 7.0), dx * .5, dy * .5); float l = dot(a.rgb, vec3(.33)), rust = smoothstep(.52, .72, fbm3(p * .021 + wp.y * .01)) * smoothstep(180.0, 300.0, wp.y);
@@ -109,7 +109,10 @@ void fragment() {
 		float row = abs(fract(p.y / ROWS) - .5) * 2.0, fw = clamp(ROWS / max(length(vec2(dFdx(p.y), dFdy(p.y))) * 3.0, .001), 0.0, 1.0), crop = mix(.62, smoothstep(.75, .35, row), fw); vec3 soil = vec3(.085, .060, .040) * (.7 + .6 * vnoise(p * 5.0)), leaf = mix(vec3(.055, .085, .030), vec3(.10, .085, .045), winter);
 		vec3 fl = mix(leaf, bloom(p), in_bloom() * mix(.25, .85, smoothstep(25.0, 70.0, d))); float k = m3.b * (1.0 - tr) * (1.0 - snow); col = mix(col, mix(soil, fl * (.8 + .4 * vnoise(p * 3.0)), crop), k); ro = mix(ro, .95, k);
 	}
-	col = mix(col, mix(vec3(.30, .17, .035), vec3(.42, .27, .05), fbm3(p * 2.3)) * (.35 + 9.0 * dot(col, vec3(.33))) * .8, smoothstep(.2, .7, m3.a + jit * .4) * (1.0 - tr) * (1.0 - snow) * .55); // fallen birch leaves
+	col = mix(col, mix(vec3(.30, .17, .035), vec3(.42, .27, .05), fbm3(p * 2.3)) * (.35 + 9.0 * dot(col, vec3(.33))) * .8, smoothstep(.2, .7, m3.a + jit * .4) * (1.0 - tropic) * (1.0 - tr) * (1.0 - snow) * .55); // fallen birch leaves
+	if (tropic * m3.a > .02) { // rice paddies: standing water between the plants, some fields just flooded
+		float k = smoothstep(.3, .6, m3.a), wetf = smoothstep(.42, .5, vnoise(vec2(floor(wp.y / 1.55) * 7.3, floor(wp.y / 1.55) * 3.1) + p * .006)); col = mix(col, mix(vec3(.10, .15, .022), vec3(.050, .046, .026), max(wetf, smoothstep(40.0, 10.0, d) * .7)), k); ro = mix(ro, mix(.55, .05, wetf), k); nd *= 1.0 - k * .95;
+	}
 	if (m2.b > .02) { // molten rock: black plates drifting apart over the glow
 		float hot = smoothstep(.25, .75, m2.b + jit * .25); vec2 dn = N.xz * 2.0; float t = TIME * .10; vec2 q = p * .13; float ph = fract(t), p2 = fract(t + .5), mixk = abs(ph * 2.0 - 1.0);
 		vec2 fl = length(dn) > .01 ? normalize(dn) * smoothstep(.0, .2, length(dn)) : vec2(sin(p.y * .05), cos(p.x * .05)) * .25; float a1 = abs(fbm3(q - fl * ph * .9 + 3.0) - .5), a2 = abs(fbm3(q - fl * p2 * .9 + 11.0) - .5), cr = mix(a1, a2, mixk);

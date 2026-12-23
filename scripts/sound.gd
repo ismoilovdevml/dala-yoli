@@ -76,7 +76,7 @@ func _process(dt: float) -> void:
 		sk += maxf(w.slip - 1.5, 0) * .25 * (1.0 if w.surf in ["rock", "asphalt", "gravel", "dirt"] else .3)
 	_vol("gravel", clampf(g / 20.0, 0, 1) * .26, .75 + g * .018); _vol("mud", clampf(m / 9.0, 0, 1) * .36, .75 + m * .03); _vol("snow", clampf(sn / 14.0, 0, 1) * .30, .85 + sn * .02); _vol("skid", clampf(sk / 10.0, 0, 1) * .09, .7 + sk * .03)
 	# where the listener is decides what nature sounds like
-	var p := weather.eye; var land := world.surface(p.x, p.z); var sh := world.shore_at(p.x, p.z); var h := p.y; var woods: float = land.b; var sea := maxf(World.ss(350, 700, p.x), World.ss(-1150, -1400, p.z)) * sh.y; var hush := lerpf(1.0, .45, clampf(av / 22.0, 0, 1)) # tyres and engine mask quiet sounds
+	var p := weather.eye; var land := world.surface(p.x, p.z); var sh := world.shore_at(p.x, p.z); var h := p.y; var woods: float = land.b; var sea := (1.0 if World.tropic else maxf(World.ss(350, 700, p.x), World.ss(-1150, -1400, p.z))) * sh.y; var hush := lerpf(1.0, .45, clampf(av / 22.0, 0, 1)) # tyres and engine mask quiet sounds
 	gust = lerpf(gust, .55 + .45 * sin(clock * .31) * sin(clock * .137 + 1.0) + .25 * sin(clock * .83), 1.0 - exp(-dt * 1.5)); var wind := weather.wind * gust; var high := World.ss(150, 330, h)
 	_vol("breeze", clampf(.10 + wind * .22 + high * .2, 0, .7) * (1.0 - woods * .4) * hush); _vol("leaves", clampf(wind * .42, 0, .9) * World.ss(.05, .5, woods + .12) * (.3 if weather.season == 3 else 1.0) * hush)
 	_vol("gale", World.ss(1.5, 3.4, weather.wind) * (.35 + .55 * gust) + high * .12, .92 + .12 * gust); _vol("howl", World.ss(1.9, 3.6, weather.wind) * .35 * gust + high * .16 * gust, .9 + gust * .2); _vol("rush", clampf(av * av * .00040, 0, .28), .8 + av * .012)
@@ -86,12 +86,12 @@ func _process(dt: float) -> void:
 	for a in 8: var q := p + Vector3(cos(a * .785), 0, sin(a * .785)) * (5.0 + 10.0 * (a % 3)); var lv := world.water(q.x, q.z); if lv > -900 and lv > 1.0 and world.shore_at(q.x, q.z).x > 4.0: near += .125
 	_vol("stream", clampf(near * 1.3 + wt * av * .12 + wt * .2, 0, .85), 1.0 + wt * .15); _vol("rain", weather.rain * .62, 1.0)
 	var dry := (1.0 - weather.rain) * World.ss(3.0, 1.6, weather.wind); var warm: float = [1.0, .85, .5, .08][weather.season]; var low := 1.0 - World.ss(230, 330, h); var day := 1.0 - weather.night; var song := dry * warm * low * hush; var dawn := World.ss(9.5, 7.5, weather.hour) * day
-	_vol("birds", song * day * (1.0 - dawn) * .42 * (.45 + .55 * woods)); _vol("dawn", song * dawn * .55); _vol("nightingale", song * weather.night * .34 * World.ss(.1, .6, woods) * (1.0 if weather.season < 2 else 0.0))
-	_vol("crickets", song * weather.night * (.26 if weather.season == 1 else .10)); _vol("night", song * weather.night * .16); _vol("frogs", song * weather.night * .36 * World.ss(.45, .8, land.g + near) * (1.0 - woods * .5))
+	_vol("birds", song * day * (1.0 - dawn) * .42 * (.45 + .55 * woods)); _vol("dawn", song * dawn * .55); _vol("nightingale", song * weather.night * .34 * World.ss(.1, .6, woods) * (1.0 if weather.season < 2 and not World.tropic else 0.0))
+	_vol("crickets", song * weather.night * (.40 if World.tropic else .26 if weather.season == 1 else .10)); _vol("night", song * weather.night * .16); _vol("frogs", song * weather.night * .36 * World.ss(.45, .8, land.g + near + float(World.tropic) * .25) * (1.0 - woods * .5))
 	call_t -= dt
 	if call_t < 0:
 		call_t = randf_range(16, 48)
-		if weather.night > .5 and dry > .4 and low > .5: _from_afar("owl%d" % randi_range(1, 3), .8, 14, 55)
+		if weather.night > .5 and dry > .4 and low > .5 and not World.tropic: _from_afar("owl%d" % randi_range(1, 3), .8, 14, 55)
 	if weather.twist > .02: storm.global_position = weather.twister.global_position + Vector3(0, 30, 0); storm.volume_db = linear_to_db(weather.twist) + 6.0
 	if (weather.twist > .02) != storm.playing: storm.playing = weather.twist > .02
 	if car.gear != last_gear: if car.gear != 0: once("clunk", .12)

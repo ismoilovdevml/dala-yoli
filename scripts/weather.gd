@@ -171,7 +171,7 @@ func _process(dt: float) -> void:
 	pace = .16 if flow else 1.0
 	if flow:
 		var h0 := hour; hour = fposmod(hour + dt * 24.0 / (day_minutes * 60.0) * lerpf(1.0, 1.7, night), 24.0); _wander(dt)
-		for turn: float in TURNS: if h0 < turn and hour >= turn: season = (season + 1) % 4; next_t = minf(next_t, 25.0 if kind != 7 else 0.0); season_came.emit(season)
+		for turn: float in TURNS: if not World.tropic and h0 < turn and hour >= turn: season = (season + 1) % 4; next_t = minf(next_t, 25.0 if kind != 7 else 0.0); season_came.emit(season)
 	_settle(dt); drift += Vector2(.8, .35) * wind * 26.0 * dt
 	var sd := sun_dir(hour); var md := (Vector3(-sd.x, absf(sd.y) * .7 + .25, .5)).normalized(); night = smoothstep(.04, -.14, sd.y); var up := clampf(sd.y, 0, 1)
 	sky_mat.set_shader_parameter("sun_dir", sd); sky_mat.set_shader_parameter("moon_dir", md); sky_mat.set_shader_parameter("cover", cover); sky_mat.set_shader_parameter("storm", storm); sky_mat.set_shader_parameter("drift", drift); _light(sd)
@@ -185,7 +185,7 @@ func _process(dt: float) -> void:
 	var day := Color(.58, .68, .80); var dusk := Color(.78, .52, .42); var fc := dusk.lerp(day, smoothstep(.02, .35, sd.y)).lerp(Color(.50, .54, .58), storm * .8).lerp(Color(.80, .84, .88), fog * smoothstep(.0, .3, sd.y) * .85); env.fog_aerial_perspective = .55 * (1.0 - fog); env.fog_light_color = fc; env.fog_light_energy = lerpf(.85, .012, night) * lerpf(1.0, 1.45, clampf(maxf(snowfall, rain) + fog * .5, 0, 1)) * lerpf(.55, 1.0, smoothstep(-.02, .3, sd.y)); var mist := smoothstep(4.6, 5.8, hour) * smoothstep(9.2, 7.2, hour) * lerpf(1.0, .15, clampf(wind - 1.0, 0, 1)); if gl: env.tonemap_exposure *= lerpf(.92, 1.0, night); env.ambient_light_color = Color(fc.r, fc.g, fc.b) * env.fog_light_energy; env.fog_density += haze_gl
 	env.fog_height = eye.y - 5.0; env.fog_height_density = mist * .0022 + fog * .01 # morning mist lies in the valleys
 	env.volumetric_fog_density = .0004 + deep * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
-	snow_glare = lerpf(snow_glare, maxf(snow, smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
+	snow_glare = lerpf(snow_glare, maxf(snow, 0.0 if World.tropic else smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
 	if storm > .85 and kind != 7 and randf() < dt * .10: strike()
 	if bolt_t > 0: bolt_t -= dt; bolt.visible = bolt_t > 0 and (bolt_t > .24 or (bolt_t < .17 and bolt_t > .06)); if bolt_t < .17 and bolt_t + dt >= .17: flash = maxf(flash, .9)
 	_sky_extras(dt, sd, warm)
@@ -197,7 +197,7 @@ func _process(dt: float) -> void:
 
 func _sky_extras(dt: float, sd: Vector3, warm: float) -> void:
 	# northern lights: every clear winter night, now and then in spring and autumn
-	var clear := smoothstep(.80, .50, cover); var want: float = [.55, 0.0, .65, 1.0][season] * night * clear * (.72 + .28 * sin(clock_s * .05)); north = lerpf(north, want, 1.0 - exp(-dt * .5 * maxf(pace, .5))); sky_mat.set_shader_parameter("aurora", north); moon.light_color = Color(.55, .68, 1.0).lerp(Color(.40, 1.0, .72), north * .35)
+	var clear := smoothstep(.80, .50, cover); var want: float = (0.0 if World.tropic else [.55, 0.0, .65, 1.0][season]) * night * clear * (.72 + .28 * sin(clock_s * .05)); north = lerpf(north, want, 1.0 - exp(-dt * .5 * maxf(pace, .5))); sky_mat.set_shader_parameter("aurora", north); moon.light_color = Color(.55, .68, 1.0).lerp(Color(.40, 1.0, .72), north * .35)
 	clock_s += dt; meteor_t -= dt
 	if meteor >= 0: meteor += dt * 1.5; if meteor > 1: meteor = -1.0
 	elif meteor_t < 0 and night > .6: # a shooting star every quarter of a minute or so
@@ -231,4 +231,4 @@ func _light(sd: Vector3) -> void:
 	sky_mat.set_shader_parameter("cloud_light", _through(2600, 0, sd) * 20.0 * smoothstep(-.09, .02, sd.y) + Vector3(.02, .028, .045) * smoothstep(0.0, -.12, sd.y))
 	var z := Vector3(.10, .22, .52) * smoothstep(-.14, .55, sd.y) * 1.6 + Vector3(.0050, .0085, .0170) * night; sky_mat.set_shader_parameter("zenith", z)
 
-func label() -> String: return "%02d:%02d  ·  %s  ·  %s" % [int(hour), int(fmod(hour, 1.0) * 60), SEASONS[season], ("Qor" if season == 3 and kind in [2, 3] else KINDS[kind]) + ("  ·  o'zi yuradi" if flow else "")]
+func label() -> String: return "%02d:%02d  ·  %s  ·  %s" % [int(hour), int(fmod(hour, 1.0) * 60), "Tropik" if World.tropic else SEASONS[season], ("Qor" if season == 3 and kind in [2, 3] else KINDS[kind]) + ("  ·  o'zi yuradi" if flow else "")]

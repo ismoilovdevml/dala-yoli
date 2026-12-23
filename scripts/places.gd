@@ -22,27 +22,32 @@ const LAST := 24.0         # how long an eruption lasts, s
 signal erupted(near: bool)
 
 func build() -> void:
-	var g: Array = world.info.geyser; geyser = Vector3(g[0], g[1], g[2]); var v: Array = world.info.volcano; crater = Vector3(v[0], v[1], v[2])
-	for s: Array in world.info.springs:
+	var ice := world.info.has("geyser"); if ice: var g: Array = world.info.geyser; geyser = Vector3(g[0], g[1], g[2])
+	var v: Array = world.info.volcano; crater = Vector3(v[0], v[1], v[2])
+	for s: Array in world.info.get("springs", []):
 		var m := PlaneMesh.new(); m.size = Vector2.ONE * float(s[3]) * 2.5; m.subdivide_depth = 2; m.subdivide_width = 2; var o := world._still(m, world.mat("spring"), Vector3(s[0], s[1], s[2])); o.visibility_range_end = 1400
 		steam.append(_puffs(int(clampf(s[3] * 2.2, 14, 46)), 7.0, Vector3(s[0], s[1], s[2]), float(s[3]) * .75, Vector2(.5, 1.3), Vector2(3.0, 9.0), Color(.93, .95, .97, .10), 420))
-	cloud = _puffs(90, 8.0, geyser + Vector3(0, 6, 0), 1.0, Vector2(5, 11), Vector2(4, 15), Color(.95, .96, .98, .5), 1500); cloud.emitting = false
-	jet = _puffs(700, 3.4, geyser + Vector3(0, .6, 0), .35, Vector2(15, 23), Vector2(.7, 3.4), Color(.96, .98, 1.0, .9), 900); jet.emitting = false; var jm: ParticleProcessMaterial = jet.process_material; jm.gravity = Vector3(0, -9.8, 0); jm.spread = 5; jm.damping_min = .2; jm.damping_max = .8
+	if ice: _jets()
 	smoke = _puffs(70, 26.0, crater + Vector3(0, 6, 0), 32.0, Vector2(4, 8), Vector2(38, 130), Color(.30, .28, .27, .20), 6000); (smoke.process_material as ParticleProcessMaterial).gravity = Vector3(.35, .10, -.12)
 	embers = _puffs(120, 5.0, crater, 34.0, Vector2(6, 17), Vector2(.10, .28), Color(1, .42, .08, 1), 700); var em: ParticleProcessMaterial = embers.process_material; em.gravity = Vector3(0, -3.5, 0); em.spread = 25; var ms: StandardMaterial3D = (embers.draw_pass_1 as QuadMesh).material; ms.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ms.albedo_color = Color(6, 1.6, .25); ms.proximity_fade_enabled = false
 	var path: Array = world.info.lava_path
 	for i in path.size() + 1:
 		var l := OmniLight3D.new(); l.light_color = Color(1, .30, .06); l.omni_range = 165.0 if i == 0 else 46.0; l.omni_attenuation = 1.3; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 1500 if i == 0 else 500; l.distance_fade_length = 300; add_child(l); lamps.append(l)
 		l.position = crater + Vector3(0, 22, 0) if i == 0 else Vector3(path[i - 1][0], path[i - 1][1] + 6.0, path[i - 1][2])
-	_cave(); _lookout(); _stakes()
-	hiss.stream = sound._looped("geyser"); hiss.unit_size = 24; hiss.max_distance = 700; hiss.position = geyser + Vector3(0, 3, 0); add_child(hiss); hiss.play()
+	if ice: _cave(); _stakes()
+	_lookout()
+	if ice: hiss.stream = sound._looped("geyser"); hiss.unit_size = 24; hiss.max_distance = 700; hiss.position = geyser + Vector3(0, 3, 0); add_child(hiss); hiss.play()
 	rumble.stream = sound._looped("lava"); rumble.unit_size = 60; rumble.max_distance = 900; rumble.position = crater; add_child(rumble); rumble.play()
+
+func _jets() -> void:
+	cloud = _puffs(90, 8.0, geyser + Vector3(0, 6, 0), 1.0, Vector2(5, 11), Vector2(4, 15), Color(.95, .96, .98, .5), 1500); cloud.emitting = false
+	jet = _puffs(700, 3.4, geyser + Vector3(0, .6, 0), .35, Vector2(15, 23), Vector2(.7, 3.4), Color(.96, .98, 1.0, .9), 900); jet.emitting = false; var jm: ParticleProcessMaterial = jet.process_material; jm.gravity = Vector3(0, -9.8, 0); jm.spread = 5; jm.damping_min = .2; jm.damping_max = .8
 
 ## Yellow stakes with a reflecting band on both sides of the trails above the snow line, where the ground hides the way.
 var stakes := PackedVector3Array()
 func _stakes() -> void:
 	var T: Array = world.info.trails; var cells := {}
-	for t: Array in T: for q: Array in t: var k := Vector2i(floori(q[0] / 16.0), floori(q[1] / 16.0)); if not cells.has(k): cells[k] = PackedVector2Array(); cells[k].append(Vector2(q[0], q[1]))
+	for t: Array in T: for q: Array in t: var k := Vector2i(floori(q[0] / 16.0), floori(q[1] / 16.0)); cells[k] = cells.get(k, PackedVector2Array()); cells[k].append(Vector2(q[0], q[1]))
 	var free := func(p: Vector2, r: float, others: Dictionary) -> bool:
 		for i in range(-1, 2): for j in range(-1, 2): for o: Vector2 in others.get(Vector2i(floori(p.x / 16.0) + i, floori(p.y / 16.0) + j), PackedVector2Array()): if o.distance_to(p) < r: return false
 		return true
@@ -131,13 +136,18 @@ var glow := 0.0
 var inside := 0.0
 var geyser_v := 0.0
 func _process(dt: float) -> void:
-	var eye := weather.eye; var near := eye.distance_to(geyser); burst_t -= dt; if near > 900 and burst_t < 4: burst_t = maxf(burst_t, 4.0) # it waits until someone is there to see it
+	var eye := weather.eye; if jet: _erupt(dt, eye)
+	var cold := 1.0 + .6 * weather.night + (.5 if weather.season == 3 else 0.0); for s in steam: s.amount_ratio = clampf(.55 * cold, 0, 1)
+	glow += dt; var dark := lerpf(.35, 1.0, weather.night) * (1.0 - .5 * weather.fog)
+	for i in lamps.size(): lamps[i].light_energy = dark * (9.0 if i == 0 else 4.0) * (1.0 + .18 * sin(glow * 2.1 + i * 1.7) * sin(glow * .83 + i))
+	if cave_mat == null: return
+	inside = roofed(eye); weather.roof = inside > 0.0; cave_mat.set_shader_parameter("day", lerpf(.035, 1.0, smoothstep(-.10, .35, weather.sun_dir(weather.hour).y)))
+
+
+func _erupt(dt: float, eye: Vector3) -> void:
+	var near := eye.distance_to(geyser); burst_t -= dt; if near > 900 and burst_t < 4: burst_t = maxf(burst_t, 4.0) # it waits until someone is there to see it
 	var on := burst_t < 0 and burst_t > -LAST; if on != jet.emitting: jet.emitting = on; cloud.emitting = on; if on: erupted.emit(near < 160)
 	if on: var k := World.ss(0, -2.5, burst_t) * World.ss(-LAST, -LAST + 9.0, burst_t); jet.speed_scale = 1.0; (jet.process_material as ParticleProcessMaterial).initial_velocity_max = lerpf(6, 24, k); (jet.process_material as ParticleProcessMaterial).initial_velocity_min = lerpf(3, 15, k)
 	if burst_t < -LAST: burst_t = randf_range(130, 210)
 	geyser_v = lerpf(geyser_v, 1.0 if on else (.05 + .10 * World.ss(14, 0, burst_t)), 1.0 - exp(-dt * 1.5)); hiss.volume_db = linear_to_db(geyser_v) + 5.0
 	if on and near < 26 and car.screen and randf() < dt * 20.0: car.screen.blob(randf_range(-.6, .6), randf_range(.1, .5), randf_range(.01, .03), 1, .8)
-	var cold := 1.0 + .6 * weather.night + (.5 if weather.season == 3 else 0.0); for s in steam: s.amount_ratio = clampf(.55 * cold, 0, 1)
-	glow += dt; var dark := lerpf(.35, 1.0, weather.night) * (1.0 - .5 * weather.fog)
-	for i in lamps.size(): lamps[i].light_energy = dark * (9.0 if i == 0 else 4.0) * (1.0 + .18 * sin(glow * 2.1 + i * 1.7) * sin(glow * .83 + i))
-	inside = roofed(eye); weather.roof = inside > 0.0; cave_mat.set_shader_parameter("day", lerpf(.035, 1.0, smoothstep(-.10, .35, weather.sun_dir(weather.hour).y)))
