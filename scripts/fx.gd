@@ -60,17 +60,27 @@ func _lumps(p: GPUParticles3D) -> GPUParticles3D:
 ## Drops right in front of the lens would stand there as big blades: they fade out.
 func _near(m: StandardMaterial3D, from: float, to: float) -> void: m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = from; m.distance_fade_max_distance = to
 
+## A thrown string of water: many fine drops, denser and larger towards the front, never one smooth blade.
+func _beads() -> Texture2D:
+	var w := 48; var h := 128; var im := Image.create(w, h, true, Image.FORMAT_RGBA8); var r := RandomNumberGenerator.new(); r.seed = 4; var a := PackedFloat32Array(); a.resize(w * h)
+	for i in 46:
+		var t := pow(r.randf(), 1.5); var c := Vector2(w * .5 + r.randfn(0, 1) * lerpf(3.5, 7.5, t), 8 + t * (h - 16)); var s := r.randf_range(.8, 2.6) * lerpf(1.25, .6, t); var k := r.randf_range(.45, 1.0) * lerpf(1.0, .5, t); var e := ceili(s * 3.0)
+		for y in range(maxi(0, int(c.y) - e), mini(h, int(c.y) + e + 1)):
+			for x in range(maxi(1, int(c.x) - e), mini(w - 1, int(c.x) + e + 1)): var d := Vector2(x, y) - c; d.y *= .55; a[y * w + x] = maxf(a[y * w + x], k * clampf(1.4 - d.length() / s, 0, 1))
+	for i in w * h: im.set_pixel(i % w, i / w, Color(1, 1, 1, a[i]))
+	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
+
 ## Drops of water drawn out along their flight.
 func _streaks(p: GPUParticles3D) -> GPUParticles3D:
-	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var q := p.draw_pass_1 as QuadMesh; q.size = Vector2(.030, .24); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .15; m.metallic_specular = .6; _near(m, .9, 2.4)
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var q := p.draw_pass_1 as QuadMesh; q.size = Vector2(.12, .30); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .15; m.metallic_specular = .6; _near(m, .9, 2.4)
 	var pm := p.process_material as ParticleProcessMaterial; pm.angle_min = 0; pm.angle_max = 0; return p
 
 func build() -> void:
-	var sp := _spatter()
+	var sp := _spatter(); var beads := _beads()
 	for i in 4:
 		dust.append(_emitter(130, 2.4, .42, true, Vector2(1.0, 4.6), .12, 22)); clods.append(_lumps(_emitter(200, 1.3, .06, false, Vector2(1, .9), -9.8, 20))); var cm := clods[i].process_material as ParticleProcessMaterial; cm.scale_min = .25; cm.scale_max = 1.7
 		var sh := _water(_emitter(140, .8, .24, true, Vector2(.7, 1.9), -9.8, 15), sp); sheet.append(sh); var sm := sh.process_material as ParticleProcessMaterial; sm.turbulence_enabled = false; sm.damping_min = .3; sm.damping_max = .9; ((sh.draw_pass_1 as QuadMesh).material as StandardMaterial3D).backlight_enabled = false
-		spray.append(_streaks(_emitter(240, .9, .3, false, Vector2(1, .8), -9.8, 22)))
+		spray.append(_water(_streaks(_emitter(240, .9, .3, false, Vector2(1, .8), -9.8, 22)), beads))
 	for i in 6: var b := _water(_emitter(170, 1.1, .5, true, Vector2(.7, 3.2), -9.8, 62), sp); b.one_shot = true; b.explosiveness = .9; (b.process_material as ParticleProcessMaterial).direction = Vector3(0, 1, .4); (b.process_material as ParticleProcessMaterial).emission_sphere_radius = .5; burst.append(b)
 	leaves = _emitter(150, 4.0, .10, false, Vector2(1, .9), -1.1, 75); chips = _lumps(_emitter(90, 1.5, .06, false, Vector2(1, .8), -9.8, 60)); thud = _emitter(60, 2.8, .9, true, Vector2(1, 3.4), .1, 85)
 	for p: GPUParticles3D in [leaves, chips, thud]: p.one_shot = true; p.explosiveness = .85
