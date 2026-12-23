@@ -385,6 +385,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var lim := lerpf(.62, .15, clampf(av / 34.0, 0, 1) ** .85); var beta := 0.0
 	if sport and speed > 5.0: # when the tail comes round, the caster turns the front wheels towards where the car is really going; the driver adds to that
 		var lv := T.basis.inverse() * (st.linear_velocity + st.angular_velocity.cross(fwd * wheels[0].rest.z)); beta = clampf(atan2(lv.x, maxf(lv.z, 1.0)), -.65, .65); var over := maxf(absf(beta) - .06, 0.0) * signf(beta); beta = over * (.75 if steer_in * beta >= 0 or steer_in == 0 else .55)
+	var hold_g := 0.0 # what the front tyres can hold here, g
+	for w in wheels: if w.front: hold_g += .5 * float(SURF[w.surf][0]) * float(spec.grip) * float(tyre.get(w.surf, 1.0)) * (1.0 - weather.wetness * .14)
+	var free := low_range or handbrake > .1 or not aids # crawling over rocks and drifting take the whole lock
+	if not free: lim = minf(lim, atan((wheels[0].rest.z - wheels[2].rest.z) * hold_g * 9.81 / maxf(av * av, 1.0)) + hold_g * .11 + .015) # turned further, the tyre only slides
 	var goal := clampf(steer_in * lim + beta, -.68, .68); var back := absf(goal) < absf(steer) or goal * steer < 0
 	steer = move_toward(steer, goal, dt * lerpf(2.2, .85, clampf(av / 25.0, 0, 1)) * (1.0 + 2.2 * minf(absf(beta) * 6.0, 1.0)) * ((1.25 + clampf(av / 6.0, 0, 1) * .6) if back else 1.0) * (.85 if aired and av < 4 else 1.0))
 	# the ground pulls at the rim: uneven drag left and right, side forces, stones and the walls of a rut
@@ -492,9 +496,11 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var vv := st.linear_velocity; st.apply_central_force(weather.push(T.origin) * m); if sport: st.apply_central_force(-up * vv.length_squared() * float(spec.press))
 	st.apply_central_force(-vv * vv.length() * float(spec.get("drag", .85)) - (vv - flow_v) * water_drag * 850.0)
 	var intake := T * Vector3(0, 1.75 if snorkel else 1.0, .9); drown = clampf(drown + (dt * .25 if _water_at(sea, intake) > intake.y else -dt * .4), 0, 1)
-	if aids and av > (6.0 if sport else 13.0) and handbrake < .1 and (sport or wheels[0].surf == "asphalt" and wheels[2].surf == "asphalt"): # stability control: brakes single wheels until the car turns as fast as it is steered
-		var ask := clampf(speed * tan(steer) / base, -12.0 / av, 12.0 / av); var err := st.angular_velocity.dot(up) - ask
+	if aids and av > (6.0 if sport else 8.0) and handbrake < .1 and not low_range: # stability control: brakes single wheels until the car turns as fast as it is steered
+		var ask := clampf(speed * tan(steer) / base, -hold_g * 10.5 / av, hold_g * 10.5 / av); var err := st.angular_velocity.dot(up) - ask
 		if absf(err) > .10: st.apply_torque(up * -signf(err) * minf((absf(err) - .10) * 9.0, 2.4) * m)
+		var going := st.linear_velocity.slide(up); var hang := going.signed_angle_to(fwd, up) if speed > 0 else 0.0 # and it catches a tail that hangs out
+		if absf(hang) > .10: st.apply_torque(up * -signf(hang) * minf((absf(hang) - .10) * 14.0, 3.0) * m)
 	if winch: # pulls the nose towards the anchor at walking pace
 		var hook := T * Vector3(0, .65, wheels[0].rest.z + .75); var d := anchor - hook; var pull := d.normalized(); var vel_in := (st.linear_velocity + st.angular_velocity.cross(hook - com)).dot(pull)
 		if d.length() < 2.2 or d.length() > 42.0: winch = false
@@ -576,6 +582,14 @@ static func earth(red: bool) -> void:
 	SURF.dirt[4] = Color(.55, .27, .15) if red else Color(.42, .36, .29); SURF.mud[4] = Color(.22, .10, .05) if red else Color(.14, .115, .09); DIRT.dirt[0] = Color(.34, .145, .07) if red else Color(.30, .25, .195); DIRT.mud[0] = Color(.17, .070, .036) if red else Color(.105, .085, .065)
 static var DIRT := {"mud": [Color(.105, .085, .065), .055], "dirt": [Color(.30, .25, .195), .012], "sand": [Color(.52, .43, .31), .014], "snow": [Color(.86, .90, .95), .030], "riverbed": [Color(.22, .21, .19), .008], "ash": [Color(.05, .048, .05), .014], "asphalt": [Color(.2, .2, .2), 0.0], "packed": [Color(.86, .90, .95), .020], "forest": [Color(.16, .125, .09), .014], "gravel": [Color(.33, .31, .28), .008]}
 func set_mud(v: float) -> void: bands = Vector4(1, .8, .45, .2) * v; rim = v; mud = v * .9
+
+## The player's keys: hands turn the wheel and feet press the pedals, neither is there at once. The longer a key is held, the further it goes.
+var feet := Vector2.ZERO     # gas, brake
+var hands := 0.0
+func keys(gas: float, brk: float, turn: float, hand: float, dt: float) -> void:
+	feet.x = move_toward(feet.x, gas, dt * (3.2 if gas > feet.x else 9.0)); feet.y = move_toward(feet.y, brk, dt * (2.6 if brk > feet.y else 9.0))
+	var back := absf(turn) < absf(hands) or turn * hands < 0; hands = move_toward(hands, turn, dt * lerpf(4.5, 2.3, clampf(absf(speed) / 20.0, 0, 1)) * (1.8 if back else 1.0))
+	drive(feet.x, feet.y, hands * lerpf(.45, 1.0, absf(hands)), hand) # gentle around the middle
 
 func drive(gas: float, brk: float, turn: float, hand: float) -> void:
 	## gas and brake as pressed by the player; the box picks reverse from standstill

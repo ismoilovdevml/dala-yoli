@@ -264,7 +264,7 @@ func _physics_process(dt: float) -> void:
 	world.collide(car.global_position, 1 if OS.has_feature("web") else 1000); world.tracks_update(car.global_position)
 	if not car.auto_input:
 		if hud.menu.visible or hud.garage.visible: car.drive(0, .4 if absf(car.speed) > 1 else 0.0, 0, 1)
-		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
+		else: car.keys(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"), dt)
 	if absf(car.speed) > .3: driven_m += absf(car.speed) * dt
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
 	if stuck > .7 and (car.parked or not car.ignition): stuck = -4.0; hud.toast("Dvigatel o'chiq" if not car.ignition else "Ruchnoy tortilgan", "Z: yoqish" if not car.ignition else "X: tushirish")
