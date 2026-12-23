@@ -112,7 +112,14 @@ func set_quality(i: int) -> void:
 	weather.env.ssil_enabled = i == 2; weather.env.ssao_enabled = i > 0; weather.sun.directional_shadow_max_distance = [180, 280, 420][i]; weather.env.volumetric_fog_enabled = i > 0; weather.env.sdfgi_enabled = false
 
 func go(k: String) -> void:
-	var p := world.poi(k); world.stream(p, 1 << 30); world.collide(p); var yaw := 0.0; var best := 1e9
+	var p := world.poi(k); var steep := func(q: Vector3) -> float: return maxf(.93 - world.normal(q.x, q.z).y, 0) + maxf(.93 - world.normal(q.x + 2, q.z).y, 0) + maxf(.93 - world.normal(q.x - 2, q.z).y, 0) + maxf(.93 - world.normal(q.x, q.z + 2).y, 0) + maxf(.93 - world.normal(q.x, q.z - 2).y, 0)
+	if steep.call(p) > .02: # the place itself lies on a slope: stop at the nearest level piece of road instead
+		var least := 1e9; var o := p
+		for t in world.info.trails:
+			for q: Array in t:
+				var d := Vector2(q[0] - o.x, q[1] - o.z).length(); if d > 60 or d > least: continue
+				var c := Vector3(q[0], world.height(q[0], q[1]), q[1]); d += steep.call(c) * 400 + (1000 if world.water(q[0], q[1]) > c.y else 0); if d < least: least = d; p = c
+	world.stream(p, 1 << 30); world.collide(p); var yaw := 0.0; var best := 1e9
 	for t in world.info.trails: # face along the nearest trail
 		for i in range(0, t.size() - 1): var d := Vector2(t[i][0] - p.x, t[i][1] - p.z).length(); if d < best: best = d; yaw = atan2(t[i + 1][0] - t[i][0], t[i + 1][1] - t[i][1])
 	car.place(p, yaw); _snap(); nav.plan(Vector2(p.x, p.z))
