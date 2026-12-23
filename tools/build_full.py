@@ -117,6 +117,7 @@ for o in ms:
         fl, a, b = islands(o); o = cut(o, ((b[:, 2] < H * .67) & (a[:, 1] > 0))[fl], 'rears')
         if o: fl, a, b = islands(o); o = cut(o, (b[:, 2] < H * .67)[fl], 'covers')
     elif n.startswith('LED'): fl, a, b = islands(o); o = cut(o, (a[:, 1] > 0)[fl], 'stops')
+    elif n.startswith('Lens_Clear'): fl, a, b = islands(o); o = cut(o, (a[:, 1] > H * .5)[fl], 'rears')
     if o: parts.setdefault('Body', []).append(o)
 for k, n in (('covers', 'Lens_Clear'), ('rears', 'Lens_Tail'), ('stops', 'LED_Red')):
     for o in parts.pop(k, []):
