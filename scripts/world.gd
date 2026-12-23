@@ -291,11 +291,11 @@ func _layer(file: String, n: String, ms: Array[Mesh], r0: float, r1: float, shad
 	if l.buf.is_empty(): l.buf = _bytes(file + ".bin").to_float32_array(); l.idx = _bytes(file + ".idx").to_int32_array()
 	layers.append(l); return l
 
-## What grows on each map: the six kinds of trees, the two bushes and the far pictures. girth: radius of the trunks, m.
+## What grows on each map: the six kinds of trees, the two bushes and the far pictures. girth: radius of the trunks, m; give: how easily they bend in the wind.
 const FLORA := {
 	world = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)},
-	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
-	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["oak", "oak", "oak", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(.98, .90, 1.10), Color(1.0, 1.1, .85)],
+	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], give = [.12, .35, .45, 1.0, 1.0, 1.0], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
+	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["oak", "oak", "oak", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], give = [.02, .05, .40, .50, .25, .05], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(.98, .90, 1.10), Color(1.0, 1.1, .85)],
 		stem = [Color(1.02, .68, .54), Color(1.02, .68, .54), Color(.95, .68, .56), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)},
 	isles = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], shrub = [Color(1.7, 1.25, .30), Color(1.0, 1.15, .85)], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)}}
 
@@ -305,8 +305,8 @@ func _plants() -> void:
 		var ms: Array[Mesh] = []; var rng := Vector2(-20, 58) if lod == 0 else Vector2(46, 205)
 		for k in 6:
 			var m: Mesh = t["tree%d_l%d" % [k, lod]].duplicate(); var w: String = F.leaf[k]; var bk: String = F.bark[k]; var con: bool = w == "pine"; var nrm := P + "bark_%s_n.jpg" % ("oak" if bk == "bamboo" else bk)
-			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, green = .1 if place == "america" and k > 2 else .55, tint = F.stem[k] if F.has("stem") else Color(1.25, 1.2, 1.15) if w == "birch" else Color(1.25, 1.2, 1.1) if tropic and k == 1 else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
-			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = float(con), sway = F.sway[k], hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if con else Color(.80, .95, .85) if w == "banana" else Color(1, 1, .95), back = Color(.25, .32, .08) if con else Color(.42, .5, .10)}))
+			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, give = F.give[k] if F.has("give") else 1.0, green = .1 if place == "america" and k > 2 else .55, tint = F.stem[k] if F.has("stem") else Color(1.25, 1.2, 1.15) if w == "birch" else Color(1.25, 1.2, 1.1) if tropic and k == 1 else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
+			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = float(con), sway = F.sway[k], give = F.give[k] if F.has("give") else 1.0, hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if con else Color(.80, .95, .85) if w == "banana" else Color(1, 1, .95), back = Color(.25, .32, .08) if con else Color(.42, .5, .10)}))
 			ms.append(m)
 		for f in ["trees", "lone"]: _layer(f, f + ":%d" % lod, ms, 0.0 if lod == 0 else 20.0, 62.0 if lod == 0 else 208.0)
 	var pl := meshes_of(P + "palms.glb") if info.kinds.has("palms") else {}; var ptex := load(P + "leaf_palm.png")
@@ -340,7 +340,7 @@ func _plants() -> void:
 	if info.kinds.has("walls"):
 		var wm := mat("rock", {alb = alb, nra = nra, triplanar = true, moss = .45, tint = Vector3(1.05, 1.03, .98)}); var near: Array[Mesh] = [_dry_wall(true)]; var plain: Array[Mesh] = [_dry_wall(false)]; near[0].surface_set_material(0, wm); plain[0].surface_set_material(0, wm); _layer("walls", "walls:0", plain, 0, 620, false); _layer("walls", "walls:1", near, 0, 60)
 	# billboards for everything further away
-	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + F.atlas), near = 193.0, broad = tropic, size_a = F.size_a, size_b = F.size_b}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + F.atlas), near = 193.0, broad = tropic, size_a = F.size_a, size_b = F.size_b, give_a = Vector3(F.give[0], F.give[1], F.give[2]) if F.has("give") else Vector3.ONE, give_b = Vector3(F.give[3], F.give[4], F.give[5]) if F.has("give") else Vector3.ONE}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
 	for c in idx.size() - 1:
 		if idx[c + 1] > idx[c]:
 			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); boards.append(o); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26

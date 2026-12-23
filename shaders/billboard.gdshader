@@ -5,6 +5,8 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform float near = 300.0;
 uniform vec3 size_a = vec3(15.947, 19.826, 10.798); // width of the pictures of the six kinds, m
 uniform vec3 size_b = vec3(13.740, 15.298, 13.585);
+uniform vec3 give_a = vec3(1.0);  // how easily their trunks bend
+uniform vec3 give_b = vec3(1.0);
 uniform bool broad = false;     // no conifers among them
 varying vec2 uv; varying flat float rnd; varying flat float fade; varying flat float kind; varying flat float cs; varying flat float gold;
 void vertex() {
@@ -12,7 +14,7 @@ void vertex() {
 	int k = int(kind); float size = k < 3 ? size_a[k] : size_b[k - 3]; float d = distance(o.xz, cam_pos.xz); fade = smoothstep(near - 12.0, near, d);
 	cs = shade_at(o.xz); vec3 f = normalize(vec3(cam_pos.x - o.x, 0.0, cam_pos.z - o.z)), r = vec3(f.z, 0.0, -f.x);
 	vec2 q = UV; q.y = 1.0 - q.y; float m = INSTANCE_CUSTOM.y > .5 ? 1.0 : -1.0;
-	VERTEX = o + r * (q.x - .5) * size * s * m + vec3(0, q.y * size * s, 0) + tree_lean(o.xz, q.y * size * s, TIME);
+	VERTEX = o + r * (q.x - .5) * size * s * m + vec3(0, q.y * size * s, 0) + tree_lean(o.xz, q.y * size * s, TIME, k < 3 ? give_a[k] : give_b[k - 3]);
 	NORMAL = normalize(r * (q.x - .5) * 3.2 * m + vec3(0, .25 + q.y * .5, 0) + f * .55);
 	uv = (vec2(mod(kind, 4.0), floor(kind / 4.0)) + clamp(vec2(q.x, 1.0 - q.y), .002, .998)) * vec2(.25, .5);
 	if (fade <= 0.0) VERTEX = o;

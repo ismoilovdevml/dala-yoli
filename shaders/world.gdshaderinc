@@ -100,10 +100,11 @@ vec3 lean(vec3 d, float h) {
 	float s = l / (1.0 + l / top); return vec3(d.x / l * s, sqrt(max(h * h - s * s, 0.0)) - h, d.z / l * s);
 }
 // A whole tree: bends with the gusts and rocks back and forth at its own pace when it blows hard.
-vec3 tree_lean(vec2 root, float h, float t) {
+// give: 1 for a trunk as thick as a forest pine, near 0 for a giant, which stands still while its branches toss.
+vec3 tree_lean(vec2 root, float h, float t, float give) {
 	float h2 = h < 28.0 ? h * h : 784.0 + (h - 28.0) * 14.0; // the giants hardly move
 	vec3 g = gust(root, t); float a = length(g), q = hash12(root) * 6.283;
-	return lean(g * (1.0 + smoothstep(1.5, 6.0, a) * (.30 * sin(t * (1.7 + .12 * q) + q) + .12 * sin(t * 4.3 + q * 2.0))) * (1.0 + smoothstep(2.5, 9.0, a) * 1.5) * .0034 * h2, h);
+	return lean(g * (1.0 + smoothstep(1.5, 6.0, a) * (.30 * sin(t * (1.7 + .12 * q) + q) + .12 * sin(t * 4.3 + q * 2.0))) * (1.0 + smoothstep(2.5, 9.0, a) * 1.5) * .0034 * h2 * give, h);
 }
 
 // The flower fields: rows along x, 1.5 m apart; lavender north of the track, bands of tulips south of it.
