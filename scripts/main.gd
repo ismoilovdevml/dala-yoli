@@ -178,9 +178,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("cam"): mode = (mode + 1) % 6; car.clear_glass(mode == 5); cine = Vector3.ZERO
 	elif e.is_action_pressed("light"): car.set_lights(not car.lights_on)
 	elif e.is_action_pressed("low"):
-		if absf(car.speed) < 8: car.low_range = not car.low_range; sound.once("clunk", .3) 
+		if car.sport: car.aids = not car.aids; sound.once("clunk", .3); hud.toast("Yordamchilar yoqildi" if car.aids else "Drift rejimi", "Mashina sirpanmaydi" if car.aids else "Orqasi erkin sirpanadi. Q: qaytarish")
+		elif absf(car.speed) < 8: car.low_range = not car.low_range; sound.once("clunk", .3) 
 	elif e.is_action_pressed("lock"): car.lock = not car.lock; sound.once("clunk", .3)
-	elif e.is_action_pressed("drive2"): car.rear_only = not car.rear_only; sound.once("clunk", .3); hud.toast("2H" if car.rear_only else "4H", "Orqa g'ildiraklar tortadi" if car.rear_only else "To'rttala g'ildirak tortadi")
+	elif e.is_action_pressed("drive2") and not car.sport: car.rear_only = not car.rear_only; sound.once("clunk", .3); hud.toast("2H" if car.rear_only else "4H", "Orqa g'ildiraklar tortadi" if car.rear_only else "To'rttala g'ildirak tortadi")
 	elif e.is_action_pressed("tyres"):
 		if absf(car.speed) < 3: car.aired = not car.aired; hud.toast("Shina: 15 PSI" if car.aired else "Shina: 35 PSI", "Qum, qor va loyda yaxshi tishlaydi" if car.aired else "Qattiq yo'l uchun")
 		else: hud.toast("Avval to'xtang", "Shina bosimi faqat turganda o'zgaradi")

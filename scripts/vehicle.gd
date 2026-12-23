@@ -23,8 +23,8 @@ const SPECS := {
 ## stiff: how directly the tyre answers; axle: half track, front and rear axle ahead of the middle, wheel radius, m. Weights and outputs are those of the real cars.
 const SPORTS := {
 	"porsche": {title = "Porsche 911 Carrera S", mass = 1590.0, torque = 530.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.24, com = .50, engine = "flat6", nose = .39, solid = "", front = 0.0, drag = .38, press = .10, stiff = 38.0, brake = 1.25, axle = [.80, 1.20, -1.25, .345]},
-	"mustang": {title = "Ford Mustang GT", mass = 1800.0, torque = 567.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.12, com = .54, engine = "v8", nose = .53, solid = "", front = 0.0, drag = .48, press = .02, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
-	"challenger": {title = "Dodge Challenger Hellcat", mass = 2020.0, torque = 889.0, hz = 1.7, bump = .09, droop = .10, wheel = 1.0, lift = 0.0, grip = 1.10, com = .56, engine = "v8sc", nose = .56, solid = "", front = 0.0, drag = .56, press = .03, stiff = 30.0, brake = 1.2, axle = [.81, 1.47, -1.48, .355]},
+	"mustang": {title = "Ford Mustang GT", mass = 1800.0, torque = 567.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.12, com = .54, engine = "v8", nose = .53, solid = "", front = 0.0, drag = .48, cap = 69.5, press = .02, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
+	"challenger": {title = "Dodge Challenger Hellcat", mass = 2020.0, torque = 889.0, hz = 1.7, bump = .09, droop = .10, wheel = 1.0, lift = 0.0, grip = 1.17, com = .56, engine = "v8sc", nose = .56, solid = "", front = 0.0, drag = .56, press = .03, stiff = 30.0, brake = 1.2, axle = [.81, 1.47, -1.48, .355]},
 	"huracan": {title = "Lamborghini Huracán", mass = 1560.0, torque = 600.0, hz = 2.3, bump = .06, droop = .07, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v10", nose = .43, solid = "", front = .32, drag = .47, press = .35, stiff = 42.0, brake = 1.35, axle = [.83, 1.31, -1.31, .345]},
 	"ferrari": {title = "Ferrari 488 GTB", mass = 1545.0, torque = 760.0, hz = 2.2, bump = .065, droop = .075, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v8t", nose = .415, solid = "", front = 0.0, drag = .41, press = .40, stiff = 42.0, brake = 1.35, axle = [.83, 1.32, -1.33, .345]},
 	"sl300": {title = "Mercedes-Benz 300 SL Roadster", mass = 1400.0, torque = 275.0, hz = 1.45, bump = .09, droop = .11, wheel = 1.0, lift = 0.0, grip = .78, com = .52, engine = "old6", nose = .48, solid = "", front = 0.0, drag = .46, press = 0.0, stiff = 21.0, brake = .95, axle = [.71, 1.20, -1.20, .335]},
@@ -391,11 +391,12 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var thr := (throttle if shift_t <= 0 else .0) * (1.0 - .75 * drown); var fs: float = 0.0 if rear_only and not low_range else spec.get("front", .5); var two := fs == 0.0
 	if sport and aids and speed > 1.0: # traction control: only as much torque as the driven tyres can use
 		var sl := 0.0; for w in wheels: if w.contact and (not w.front or fs > 0): sl = maxf(sl, w.w * w.r - av)
-		thr *= lerpf(1.0, .12, World.ss(.7 + av * .05, 2.6 + av * .12, sl))
+		thr *= lerpf(1.0, .12, World.ss(1.1 + av * .06, 3.6 + av * .14, sl))
 	if crank > 0: crank -= dt; engine = 24.0 + 5.0 * sin(crank * 55.0); if crank <= 0: ignition = true; engine = 125.0
 	var off := not ignition
 	if off: thr = 0.0
 	boost = move_toward(boost, thr * World.ss(700, motor.peak, engine * 9.549), dt * motor.lag) if motor.lag > 0 else 1.0
+	thr *= clampf((float(spec.get("cap", 999.0)) - speed) * .8, 0, 1)
 	if low_range: # crawling: the throttle eases off before the wheels dig in
 		var sl := 0.0; for w in wheels: if w.contact: sl = maxf(sl, absf(w.w * w.r) - av)
 		thr *= lerpf(1.0, .35, World.ss(1.2, 4.0, sl))
@@ -441,7 +442,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var vv := st.linear_velocity; st.apply_central_force(weather.push(T.origin) * m); if sport: st.apply_central_force(-up * vv.length_squared() * float(spec.press))
 	st.apply_central_force(-vv * vv.length() * float(spec.get("drag", .85)) - (vv - flow_v) * water_drag * 850.0)
 	var intake := T * Vector3(0, 1.75 if snorkel else 1.0, .9); drown = clampf(drown + (dt * .25 if _water_at(sea, intake) > intake.y else -dt * .4), 0, 1)
-	if sport and aids and av > 6.0 and handbrake < .1: # stability control: brakes single wheels until the car turns as fast as it is steered
+	if aids and av > (6.0 if sport else 13.0) and handbrake < .1 and (sport or wheels[0].surf == "asphalt" and wheels[2].surf == "asphalt"): # stability control: brakes single wheels until the car turns as fast as it is steered
 		var ask := clampf(speed * tan(steer) / base, -12.0 / av, 12.0 / av); var err := st.angular_velocity.dot(up) - ask
 		if absf(err) > .10: st.apply_torque(up * -signf(err) * minf((absf(err) - .10) * 9.0, 2.4) * m)
 	if winch: # pulls the nose towards the anchor at walking pace
