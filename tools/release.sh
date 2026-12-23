@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the downloads of a release from the committed files, on a Mac with the Godot 4.8 export templates:
 #   tools/release.sh <new empty folder>
-# Makes dala-yoli-macos.zip, dala-yoli-windows.zip and SHA256SUMS there. A clean clone is used, so that cars that may not be passed on cannot slip in.
+# Makes dala-yoli-macos.zip, dala-yoli-windows.zip, SHA256SUMS and version.json there. A clean clone is used, so that cars that may not be passed on cannot slip in.
 set -euo pipefail
 OUT="${1:?usage: tools/release.sh <new empty folder>}"; REPO="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"; [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 1; }
@@ -36,4 +36,12 @@ for pck in win/DalaYoli.pck "mac/Dala Yoli.app/Contents/Resources/"*.pck; do
 	found="$(LC_ALL=C grep -aoE 'assets/cars/(m4|porsche|mustang|cobra|lc250|lc300vx|jeep41|hummer)\.glb' "$pck" | sort -u || true)"
 	if [ -n "$found" ]; then echo "cars that may not be passed on are in $pck: $found" >&2; exit 1; fi
 done
+for map in world tropics america isles; do # raw data does not travel by itself, see include_filter in export_presets.cfg
+	for pck in win/DalaYoli.pck "mac/Dala Yoli.app/Contents/Resources/"*.pck; do
+		want="$(cd src/assets && find "$map" -name '*.bin' -o -name '*.idx' | sort)"; have="$(LC_ALL=C grep -aoE "assets/$map/[A-Za-z0-9_]+\.(bin|idx)" "$pck" | sed 's/^assets.//' | sort -u)"
+		if [ "$(printf '%s\n' "$want" | grep "^$map/" | sort)" != "$have" ]; then echo "map data of $map is missing in $pck" >&2; exit 1; fi
+	done
+done
+version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' src/project.godot)"
+printf '{"version": "%s", "dala-yoli-macos.zip": %s, "dala-yoli-windows.zip": %s}\n' "$version" "$(stat -f %z dala-yoli-macos.zip)" "$(stat -f %z dala-yoli-windows.zip)" > version.json; cat version.json # what installed games look at
 shasum -a 256 dala-yoli-macos.zip dala-yoli-windows.zip > SHA256SUMS; ls -la ./*.zip; cat SHA256SUMS

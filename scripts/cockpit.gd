@@ -117,7 +117,7 @@ func _mirror(top: float, low: float, shell: Mesh, m: Dictionary) -> void:
 		var f := _find_glass(sd, low)
 		if f.is_empty(): continue
 		var v := SubViewport.new(); var c := Camera3D.new(); c.environment = e; _view(v, c, Vector2i(384, clampi(int(384 * f.size.y / f.size.x), 160, 384)), 42)
-		var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/mirror.gdshader"); mt.set_shader_parameter("rear", v.get_texture()); mt.set_shader_parameter("shape", Vector2.ZERO)
+		var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/mirror.gdshader"); mt.set_shader_parameter("rear", v.get_texture()); mt.set_shader_parameter("shape", Vector2.ZERO); plates.append(mt)
 		if car.look in PANES: var black: StandardMaterial3D = m.dark.duplicate(); black.cull_mode = BaseMaterial3D.CULL_DISABLED; black.vertex_color_use_as_albedo = false; _part(f.mesh, black, Vector3.ZERO).transform = Transform3D(Basis.from_scale(Vector3(1.20, 1.20, 1)), (f.at as Vector3) * Vector3(-.20, -.20, 0) + Vector3(0, 0, .012)) # the housing went clear with the windows
 		sides.append({view = v, eye = c, glass = _part(f.mesh, mt, Vector3.ZERO), at = f.at + Vector3(sd * .06, 0, -.03), turn = Vector3(sd * .16, -.07, -1.0), size = f.size, area = f.area})
 
@@ -162,8 +162,9 @@ func _find_glass(sd: float, low: float) -> Dictionary:
 	for q: Array in best: for j in 3: var u := P[q[3] * 3 + j]; st.set_uv(Vector2((u.dot(x) - lo.x) / size.x, 1.0 - (u.dot(y) - lo.y) / size.y)); st.add_vertex(u + n * .003)
 	return {mesh = st.commit(), at = x * (lo.x + hi.x) * .5 + y * (lo.y + hi.y) * .5 + n * (best[0][2] as Vector3).dot(n), size = size, area = area, normal = n}
 
+var plates: Array[ShaderMaterial] = [] # every mirror glass
 func _glass(size: Vector2, at: Vector3, rot: Vector3, off: float) -> void:
-	var q := QuadMesh.new(); q.size = size; var m := ShaderMaterial.new(); m.shader = load("res://shaders/mirror.gdshader"); m.set_shader_parameter("rear", rear.get_texture()); m.set_shader_parameter("shape", size); var b := Basis.from_euler(rot); _part(q, m, at - b.z * off, (b * Basis(Vector3.UP, PI)).get_euler())
+	var q := QuadMesh.new(); q.size = size; var m := ShaderMaterial.new(); m.shader = load("res://shaders/mirror.gdshader"); m.set_shader_parameter("rear", rear.get_texture()); m.set_shader_parameter("shape", size); plates.append(m); var b := Basis.from_euler(rot); _part(q, m, at - b.z * off, (b * Basis(Vector3.UP, PI)).get_euler())
 
 func _process(_dt: float) -> void:
 	if not visible: return
@@ -172,7 +173,8 @@ func _process(_dt: float) -> void:
 		var t := car.get_global_transform_interpolated(); var cam := get_viewport().get_camera_3d(); var seen := sides.filter(func(s: Dictionary) -> bool: return cam != null and (t * (s.at as Vector3) - cam.global_position).normalized().dot(-cam.global_basis.z) > .48); turn_ = (turn_ + 1) % (1 + seen.size())
 		if turn_ == 0: var from := t * Vector3(0, eye.y + .05, -1.2); back.look_at_from_position(from, from - t.basis.z * 10.0 + t.basis.y * -.35, t.basis.y); rear.render_target_update_mode = SubViewport.UPDATE_ONCE
 		else: var s: Dictionary = seen[turn_ - 1]; var from: Vector3 = t * s.at; (s.eye as Camera3D).look_at_from_position(from, from + t.basis * (s.turn as Vector3), t.basis.y); s.view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sky_affect", "ambient_light_sky_contribution", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
+		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sky_affect", "ambient_light_sky_contribution", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier", "tonemap_exposure"]: back.environment.set(k, car.weather.env.get(k))
+		for m in plates: m.set_shader_parameter("gain", 1.0 / maxf(car.weather.env.tonemap_exposure, .1) if back.environment else 1.0)
 	fill.light_energy = .03 + .45 * clampf(car.weather.sun.light_energy, 0, 1)
 	if rim == null: return
 	rim.rotation.z = -(car.steer + car.kick) * 15.0; var kmh := absf(car.speed) * 3.6; var day: float = clampf(car.weather.sun.light_energy * .5, 0, 1) * (1.0 - car.weather.under * .5); var rev: float = car.engine * 9.549 / (float(car.motor.red) * 1.12)
