@@ -14,6 +14,8 @@ uniform float swell = 1.0;  // 1 sea, 0 lake
 uniform vec3 deep : source_color = vec3(.006, .060, .085);
 uniform vec3 shallow : source_color = vec3(.05, .36, .36);
 #include "water.gdshaderinc"
+#include "tube.gdshaderinc"
+uniform vec4 tube_box = vec4(1e6); // the ends of that stretch, so that all other water skips the search
 varying vec3 wp;
 
 float power(float v) { return .55 + .45 * v + .6 * max(v - 1.6, 0.0); } // same as World.sea_power
@@ -37,7 +39,8 @@ void vertex() {
 }
 uniform vec3 beast = vec3(0.0); // x, z of a whale: a body near the surface must not make deep water look shallow
 void fragment() {
-	float d = -VERTEX.z, t = now; vec2 p = wp.xz; Surf s = sea(p); vec2 g = vec2(0.0);
+	float d = -VERTEX.z, t = now; vec2 p = wp.xz; if (distance(p, (tube_box.xy + tube_box.zw) * .5) < distance(tube_box.xy, tube_box.zw) * .5 + 8.0 && in_tube(p)) discard;
+	Surf s = sea(p); vec2 g = vec2(0.0);
 	float fade = smoothstep(1800.0, 250.0, d);
 	if (fade > 0.0) { float e = .45 + d * .006; g = vec2(sea(p + vec2(e, 0)).h - s.h, sea(p + vec2(0, e)).h - s.h) / e * fade; }
 	float near = smoothstep(260.0, 20.0, d), w = mix(.35, power(wind), swell);

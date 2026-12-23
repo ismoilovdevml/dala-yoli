@@ -41,7 +41,7 @@ func _ready() -> void:
 	if World.chosen != "": World.place = World.chosen
 	if not World.PLACES.has(World.place): World.place = "world"
 	if World.place != "world": SAVE = "user://save_%s.json" % World.place
-	Vehicle.earth(World.place in ["tropics", "america"]); _keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
+	Vehicle.earth(World.place in ["tropics", "america"]); _keys(); world.weather = weather; add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
 	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(int(Lang.kept.get("quality", 0 if OS.has_feature("web") else 1)))
 	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); sound.music_on = Lang.kept.get("music", sound.music_on); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build({world = 18, tropics = 0, america = 8, isles = 6}[World.place]); if World.place == "isles": farm.world = world; farm.car = car; farm.weather = weather; farm.sound = sound; add_child(farm); farm.build()
 	fauna.world = world; fauna.car = car; fauna.weather = weather; fauna.sound = sound; fauna.fx = fx; add_child(fauna); fauna.build(); fauna.met.connect(func(t: String, m: String) -> void: hud.toast(t, m)); nav.world = world; add_child(nav); nav.build(); signs.world = world; signs.nav = nav; signs.car = car; add_child(signs); signs.build(); hud.game = self; add_child(hud); hud.build()
@@ -66,6 +66,24 @@ func _keys() -> void:
 func _exit_tree() -> void: get_tree().paused = false
 
 ## Leaves for the other map. Each map keeps its own journey; the car and its tuning come along.
+## The far end of a bridge or a tunnel: the picture fades and the next map takes over, with the car on the same kind of crossing.
+var crossing := false
+var veil := ColorRect.new()
+func _cross(p: Vector3) -> void:
+	if crossing: return
+	for w in world.ways:
+		var q := w.where(p); if q == Vector3.INF or q.x < w.length - 74.0 or car.linear_velocity.dot(w.dir(q.x)) < .5: continue
+		crossing = true; var tw := create_tween(); _veil(w.kind, 0.0); tw.tween_property(veil, "color:a", 1.0, 1.1); await tw.finished; Passage.via = w.kind; move_to(w.to); return
+
+func _veil(kind: String, a: float) -> void:
+	if veil.get_parent() == null: var l := CanvasLayer.new(); l.layer = 0; add_child(l); l.add_child(veil); veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c := Color(.70, .76, .80).lerp(Color(.02, .03, .05), weather.night) if kind == "bridge" else Color(.01, .13, .17); veil.color = Color(c, a)
+
+## Comes off the crossing that leads back to the map the car has left.
+func _arrive() -> void:
+	var w: Passage = world.ways.filter(func(o: Passage) -> bool: return o.kind == Passage.via)[0]; Passage.via = ""; var s := w.length - 96.0; var d := -w.dir(s); world.stream(w.at(s), 1 << 30); world.collide(w.at(s)); car.place(w.at(s), atan2(d.x, d.z)); car.ignition = true; car.parked = false; car.linear_velocity = d * 12.0
+	_veil(w.kind, 1.0); create_tween().tween_property(veil, "color:a", 0.0, 2.2).set_delay(.4); _snap()
+
 func move_to(k: String) -> void:
 	save(); World.chosen = k; if not OS.has_environment("OFFROAD_TEST"): _note(k)
 	if hud.menu.visible: hud.toggle_menu()
@@ -75,7 +93,9 @@ func move_to(k: String) -> void:
 func _note(k: String) -> void:
 	var f := FileAccess.open(HERE, FileAccess.WRITE); if f: f.store_string(k); f.close()
 	var other := "user://save.json" if k == "world" else "user://save_%s.json" % k; var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(other)) if FileAccess.file_exists(other) else null
-	if d is Dictionary: d.car = car.kind; d.tunes = car.tunes; var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
+	if d is Dictionary:
+		d.car = car.kind; d.tunes = car.tunes; if Passage.via != "": d.hour = weather.hour
+	if d is Dictionary: var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
 	else: Vehicle.last = car.kind; Vehicle.last_tunes = car.tunes
 
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
@@ -103,9 +123,14 @@ func _load() -> void:
 		weather.hour = d.hour; weather.season = 1 if World.mild else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
 		saved = d; driven_m = d.get("metres", 0.0)
 	else: car.tunes = Vehicle.last_tunes; car.setup(Vehicle.last); var s := world.poi("start"); world.collide(s); car.place(s, .9)
+	if Passage.via != "": _arrive()
 
 ## Puts the car back on the nearest trail, facing along it.
 func to_trail() -> void:
+	var on := world.way_at(car.global_position)
+	if on and on.where(car.global_position).x > 30.0: # on a crossing: back to the middle of its road
+		var s := on.where(car.global_position).x; var d := on.dir(s); var a := atan2(d.x, d.z); if absf(wrapf(a - heading(), -PI, PI)) > PI / 2: a += PI
+		car.place(on.at(s), a); stuck = 0.0; _snap(); return
 	var p := Vector2(car.global_position.x, car.global_position.z); var b := 1e9; var at := Vector3.ZERO; var yaw := 0.0
 	for L: Array in world.info.trails:
 		for i in range(1, L.size() - 1):
@@ -219,7 +244,8 @@ func _physics_process(dt: float) -> void:
 	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq, mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
 	_border(p)
-	if maxf(absf(p.x), absf(p.z)) > 2047 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
+	_cross(p)
+	if maxf(absf(p.x), absf(p.z)) > 2047 or (p.y < -9 and not world.dry(p)): go("start" if found.is_empty() else found.keys()[-1])
 	var here := Vector2(p.x, p.z); nav.update(here, dt)
 	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "")); nav.clear(); _next()
 	if Engine.get_physics_frames() % 30 == 0:
@@ -237,7 +263,7 @@ func _process(dt: float) -> void:
 	# moving the probe is what redraws it: do so every few metres, and when the light has changed
 	var lit: float = weather.sun.light_energy + weather.cover * 2.0 + weather.night * 3.0 + weather.hour * .5
 	if probe.is_inside_tree() and (probe.global_position.distance_to(at) > 9.0 or absf(lit - probe_lit) > .3): probe.global_position = at + Vector3(0, randf() * .02, 0); probe_lit = lit
-	var e := cam.global_position; weather.eye = e; RenderingServer.global_shader_parameter_set("cam_pos", e); RenderingServer.global_shader_parameter_set("car_pos", car.get_global_transform_interpolated().origin); world.stream(e, 1 if OS.has_feature("web") else 5); world.flow(e, dt);
+	var e := cam.global_position; weather.eye = e; RenderingServer.global_shader_parameter_set("cam_pos", e); RenderingServer.global_shader_parameter_set("car_pos", car.get_global_transform_interpolated().origin); world.car_at = car.global_position; world.stream(e, 1 if OS.has_feature("web") else 5); world.flow(e, dt);
 	if Input.is_action_pressed("time") and not hud.menu.visible: weather.hour = fposmod(weather.hour + dt * 1.5, 24.0)
 	# lamps come on at dusk and go off at dawn; L still overrides them in between
 	var dark: bool = weather.night > (.25 if was_dark else .45)
@@ -245,7 +271,7 @@ func _process(dt: float) -> void:
 
 var show_a := 2.4
 func _showroom(dt: float) -> void: # garage: slowly round the car, which stands left of the panel
-	show_a += dt * .22; var fo := car.global_position + Vector3(0, .95, 0); var p := fo + Vector3(sin(show_a), .28, cos(show_a)) * 6.4; p.y = maxf(p.y, maxf(world.height(p.x, p.z), world.water(p.x, p.z)) + .7)
+	show_a += dt * .22; var fo := car.global_position + Vector3(0, .95, 0); var p := fo + Vector3(sin(show_a), .28, cos(show_a)) * 6.4; p = world.clear_view(p, car.global_position, .7, .7)
 	cam.fov = 48; cam.h_offset = 1.25; cam.look_at_from_position(p, fo); cam_pos = Vector3.ZERO
 
 func _camera(dt: float) -> void:
@@ -261,11 +287,13 @@ func _camera(dt: float) -> void:
 			var fo := t.origin + Vector3(0, 1.42, 0); var want := fo + Vector3(-sin(y) * cos(pit) * d, sin(pit) * d + .35, -cos(y) * cos(pit) * d)
 			if cam_pos == Vector3.ZERO: cam_pos = want - fo
 			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
-			p.y = maxf(p.y, world.height(p.x, p.z) + .55); p.y = maxf(p.y, world.water(p.x, p.z) + .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
+			p = world.clear_view(p, t.origin, .55, .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
 		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); cam.look_at_from_position(b + sh * .6, b + t.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), t.basis.y)
-		3: var b := t * Vector3(1.75, .72, -1.9); b.y = maxf(b.y, world.height(b.x, b.z) + .3); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
+		3: var b := t * Vector3(1.75, .72, -1.9); b = world.clear_view(b, t.origin, .3, -99); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
 		4:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
 				var f := v.normalized() if sp > 2 else t.basis.z; cine = t.origin + f * 34 + f.cross(Vector3.UP).normalized() * randf_range(6, 11) * [-1, 1].pick_random(); cine.y = maxf(world.height(cine.x, cine.z), world.water(cine.x, cine.z)) + randf_range(1.0, 3.6)
+				var w := world.way_at(t.origin) # on a crossing the camera waits beside the road ahead
+				if w: var s := clampf(w.where(t.origin).x + 34.0 * signf(f.dot(w.dir(w.where(t.origin).x))), 10, w.length - 4); cine = w.frame(int(s / Passage.STEP)) * Vector3([-3.7, 3.7].pick_random(), randf_range(1.2, 3.0), 0)
 			cam.look_at_from_position(cine, t.origin + Vector3(0, 1.0, 0)); cam.fov = clampf(560.0 / maxf(cine.distance_to(t.origin), 8), 16, 58)
 		5: var b := t * car.cockpit.eye; cam.look_at_from_position(b + sh * .4, b + sh * .4 + t.basis * Vector3(sin(orbit.x), -.12 - orbit.y * .6, cos(orbit.x)), t.basis.y)

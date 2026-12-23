@@ -19,6 +19,9 @@ func build() -> void:
 		var arms := _arms(id, c); if arms.size() < 2: continue
 		var at := _spot(c, near); if at == Vector2.INF: continue
 		posts.append({at = Vector3(at.x, world.height(at.x, at.y), at.y), boards = arms, down = false, node = null})
+	for w in world.ways: # where a crossing leaves the road
+		var c := Vector2(w.pts[7].x, w.pts[7].z); var d := Vector2(w.dir(40).x, w.dir(40).z).normalized(); var n := d.orthogonal(); var at := c + n * 6.4; if world.on_road(at.x, at.y): at = c - n * 6.4
+		posts.append({at = Vector3(at.x, world.height(at.x, at.y), at.y), boards = [{to = w.to, metres = w.length, dir = d, name = "%s: %s" % ["Ko'prik" if w.bridge() else "Shisha tunnel", Hud.SHORT[w.to]]}], down = false, node = null})
 	_raise()
 
 ## In how many directions roads leave: a bend or two roads side by side give two, a crossing three or more.
@@ -58,7 +61,7 @@ func _raise() -> void:
 		var n := Node3D.new(); n.position = q.at; add_child(n); q.node = n; q.down = false; var top: float = 1.55 + q.boards.size() * .33
 		var post := MeshInstance3D.new(); post.mesh = _box(Vector3(.11, top + .5, .11)); post.position.y = (top - .5) * .5; post.material_override = wood[i % 4]; post.visibility_range_end = 500; n.add_child(post)
 		for j in q.boards.size():
-			var b: Dictionary = q.boards[j]; var km: float = b.metres / 1000.0; var t := "%s   %s" % [Lang.t(Hud.NAMES[b.to]), "%.1f %s" % [km, Lang.t("km")] if km > .95 else "%d %s" % [int(b.metres / 50) * 50, Lang.t("m")]]
+			var b: Dictionary = q.boards[j]; var km: float = b.metres / 1000.0; var t := "%s   %s" % [Lang.t(b.name if b.has("name") else Hud.NAMES[b.to]), "%.1f %s" % [km, Lang.t("km")] if km > .95 else "%d %s" % [int(b.metres / 50) * 50, Lang.t("m")]]
 			var f := Look.font("sign", 700); var w := f.get_string_size(t, 0, -1, 64).x * .0021 + .42; var h := Node3D.new(); h.position.y = top - .20 - j * .33; h.rotation = Vector3(0, atan2(-b.dir.y, b.dir.x), [.012, -.018, .02, -.01][(i + j) % 4]); n.add_child(h)
 			var m := MeshInstance3D.new(); m.mesh = _plank(w, .27, .045); m.position.x = w * .5 - .32; m.material_override = wood[(i + j + 1) % 4]; m.visibility_range_end = 400; h.add_child(m)
 			for e in 2:

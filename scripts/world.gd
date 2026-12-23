@@ -142,6 +142,28 @@ func build() -> void:
 	elif place == "america": west.world = self; add_child(west); west.build()
 	elif place == "isles": isles.world = self; add_child(isles); isles.build()
 	else: _landmarks(); _columns(); _icebergs()
+	for q: Array in Passage.ROUTES[place]: var w := Passage.new(); w.kind = q[0]; w.world = self; w.weather = weather; add_child(w); w.build(); ways.append(w)
+var weather: Weather
+var ways: Array[Passage] = [] # the bridge and the tunnel to the neighbouring maps
+
+## The crossing a point is on, or null.
+func way_at(p: Vector3) -> Passage:
+	for w in ways: if w.where(p) != Vector3.INF: return w
+	return null
+func paved_deck(p: Vector3) -> bool:
+	for w in ways: if w.on_deck(w.where(p)): return true
+	return false
+func dry(p: Vector3) -> bool: # under the glass, whatever the level of the sea
+	for w in ways: if w.in_tube(w.where(p)): return true
+	return false
+
+## Keeps a camera above ground and water, or within the glass while it follows a car through the tunnel.
+func clear_view(p: Vector3, car: Vector3, ground: float, sea: float) -> Vector3:
+	for w in ways:
+		var q := w.where(car); if not w.in_tube(q): continue
+		var e := w.where(p); if e == Vector3.INF: return p
+		var f := w.frame(int(e.x / Passage.STEP)); var side := clampf(e.z, -4.1, 4.1); var y := clampf(e.y, .5, 4.6); return p + f.basis.x * (side - e.z) + Vector3.UP * (y - e.y)
+	p.y = maxf(p.y, maxf(height(p.x, p.z) + ground, water(p.x, p.z) + sea)); return p
 var island := Island.new()
 var west := West.new()
 var isles := Isles.new()
@@ -251,8 +273,10 @@ func _disc() -> ArrayMesh:
 ## A ring on the water, left by a wheel.
 func ripple(at: Vector3, k: float) -> void: rip[rip_n] = Vector4(at.x, at.z, clock, k); rip_n = (rip_n + 1) % rip.size()
 
+var car_at := Vector3.ZERO
 func flow(eye: Vector3, dt: float) -> void:
 	clock += dt; sea_node.position = Vector3(roundf(eye.x), 0, roundf(eye.z))
+	for w in ways: w.flow(eye, car_at, dt)
 	for m in waters: m.set_shader_parameter("now", clock); m.set_shader_parameter("rip", rip)
 
 func meshes_of(path: String) -> Dictionary:

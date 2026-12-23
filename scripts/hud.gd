@@ -29,6 +29,7 @@ const AMERICA := {start = "Lager", highway = "Cho'l yo'li", valleyend = "Monumen
 const ISLES := {start = "Lager", moher = "Moher qoyalari", light1 = "G'arbiy mayoq", light2 = "Shimoliy mayoq", light3 = "Janubiy mayoq", coastsouth = "Okean yo'li", coastnorth = "Shamol burni", passnorth = "Dovon shimoli", passglen = "Dovon janubi", saddle = "Bulutli dovon", glenmouth = "Vodiy og'zi", lochwest = "Ko'l boshi", castle = "Ko'ldagi qasr", locheast = "Ko'l etagi", glenend = "Tog' vodiysi", beach = "G'arbiy plyaj", southbeach = "Daryo quyilishi", eastbeach = "Sharqiy plyaj", northbeach = "Shimoliy plyaj", stones = "Qadimiy toshlar", village = "Qishloq", farm = "Ferma", bog = "Torf botqog'i", heath = "Yashil tepalar", ford = "Daryo kechuvi"}
 static var NAMES: Dictionary:
 	get: return {tropics = TROPICS, america = AMERICA, isles = ISLES}.get(World.place, ICELAND)
+const SHORT := {world = "Islandiya va Alyaska", tropics = "Gavayi va Bali", america = "Amerika", isles = "Irlandiya va Shotlandiya"}
 const MAPS := {world = "Islandiya va Alyaska", tropics = "Tropik orol: Gavayi va Bali", america = "Amerika: cho'l va sekvoyalar", isles = "Irlandiya va Shotlandiya"}
 
 func _text(l: Label, size: int, c := Color.WHITE, w := 500) -> Label: return Look.text(l, size, c, "ui", w)
@@ -164,6 +165,9 @@ func _draw_map() -> void:
 	for l in nv.legs: var o := PackedVector2Array(); for p in l: o.append(_mp(p.x, p.y)); line.call(o, Color(Look.GOLD, .85), 2.5)
 	var ln := PackedVector2Array(); for i in range(nv.at, nv.route.size()): ln.append(_mp(nv.route[i].x, nv.route[i].y))
 	line.call(ln, Look.ROUTE, 5.0)
+	for w: Passage in game.world.ways:
+		var l := PackedVector2Array(); for i in range(0, w.pts.size(), 8): l.append(_mp(w.pts[i].x, w.pts[i].z))
+		line.call(l, Color.WHITE if w.bridge() else Color(.40, .85, .95), 4.0)
 	if nv.goal != Vector2.INF: map.draw_circle(_mp(nv.goal.x, nv.goal.y), 17, Look.ROUTE, false, 3, true)
 	var taken: Array[Rect2] = []; for k: String in nv.tour: taken.append(Rect2(_mp(game.world.info.poi[k][0], game.world.info.poi[k][2]) - Vector2(12, 12), Vector2(24, 24)))
 	for i in nv.tour.size():
@@ -171,6 +175,9 @@ func _draw_map() -> void:
 		var nm := Lang.t(NAMES[k]); var w := bold.get_string_size(nm, 0, -1, 15).x; var r := Rect2(p + Vector2(17, -9), Vector2(w, 18)); var hits := func(q: Rect2) -> bool: return taken.any(func(o: Rect2) -> bool: return o.intersects(q))
 		if hits.call(r) or r.end.x > map.size.x - 8: var l := Rect2(p + Vector2(-17 - w, -9), r.size); if not hits.call(l): r = l
 		taken.append(r); map.draw_string_outline(bold, r.position + Vector2(0, 14), nm, 0, -1, 15, 6, Color(0, 0, 0, .75)); map.draw_string(bold, r.position + Vector2(0, 14), nm, 0, -1, 15, Color(1, 1, 1, .7) if done else Color.WHITE)
+	for w: Passage in game.world.ways:
+		var p := _mp(w.pts[-1].x, w.pts[-1].z); var nm := Lang.t(SHORT[w.to]); var ds := Lang.t("Ko'prik" if w.bridge() else "Shisha tunnel"); var wide := maxf(bold.get_string_size(nm, 0, -1, 15).x, bold.get_string_size(ds, 0, -1, 13).x) + 16; var r := Rect2(p + Vector2(-wide * .5, 8), Vector2(wide, 40)); r.position = r.position.clamp(Vector2(SIDE + 6, 6), map.size - r.size - Vector2(6, 6))
+		map.draw_rect(r, Color("0c100d", .88)); map.draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color.WHITE if w.bridge() else Color(.40, .85, .95)); map.draw_string(bold, r.position + Vector2(8, 19), nm, 0, -1, 15, Color.WHITE); map.draw_string(bold, r.position + Vector2(8, 34), ds, 0, -1, 13, Color(1, 1, 1, .7))
 	var c: Vehicle = game.car; var q := _mp(c.global_position.x, c.global_position.z); var d := Vector2(c.global_basis.z.x, c.global_basis.z.z).normalized(); var n := Vector2(-d.y, d.x)
 	for g: Array in [[1.35, Color.WHITE], [1.0, Color(.95, .22, .10)]]: map.draw_colored_polygon(PackedVector2Array([q + d * 17 * g[0], q - d * 10 * g[0] + n * 10 * g[0], q - d * 5, q - d * 10 * g[0] - n * 10 * g[0]]), g[1])
 	# north and a scale bar
@@ -197,6 +204,7 @@ func _draw_mini() -> void:
 	var c: Vehicle = game.car; var o := Vector2(c.global_position.x, c.global_position.z); var f := Vector2(c.global_basis.z.x, c.global_basis.z.z); var rot := -PI / 2 - f.angle(); var k := .5; var mid := Vector2(110, 130)
 	mini_face.draw_set_transform_matrix(Transform2D(rot, Vector2(k, k), 0, mid) * Transform2D(0, -o)); mini_face.draw_texture_rect(map_tex, Rect2(-2048, -2048, 4096, 4096), false, Color(1.15, 1.15, 1.15))
 	var nv: Navigator = game.nav; var ln := PackedVector2Array(); for i in range(nv.at, clampi(nv.at + 90, 0, nv.route.size())): ln.append(nv.route[i])
+	for w: Passage in game.world.ways: var l := PackedVector2Array(); for i in range(0, w.pts.size(), 8): l.append(Vector2(w.pts[i].x, w.pts[i].z)); mini_face.draw_polyline(l, Color.WHITE if w.bridge() else Color(.40, .85, .95), 9)
 	if ln.size() > 0: ln.insert(0, o); mini_face.draw_polyline(ln, Color(0, 0, 0, .6), 15); mini_face.draw_polyline(ln, Look.ROUTE, 9)
 	mini_face.draw_set_transform_matrix(Transform2D.IDENTITY); var at := func(p: Vector2) -> Vector2: var v := (p - o).rotated(rot) * k; var lim := (mid + v - Vector2(110, 110)); return Vector2(110, 110) + lim.limit_length(98)
 	for n: String in NAMES: var q := Vector2(game.world.info.poi[n][0], game.world.info.poi[n][2]); if q.distance_to(o) < 260: mini_face.draw_circle(at.call(q), 5, Look.GOLD if game.found.has(n) else Color(1, 1, 1, .8), true, -1, true)

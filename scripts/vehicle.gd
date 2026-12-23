@@ -301,13 +301,16 @@ func _lamps() -> void:
 	tail_light.light_energy = 1.6 if braking else (.35 if lights_on else 0.0); tail_light.visible = braking or lights_on
 
 func place(at: Vector3, yaw: float) -> void:
-	var n := world.normal(at.x, at.z); var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - n * f.dot(n)).normalized(); var b := Basis(n.cross(f), n, f)
-	global_transform = Transform3D(b, Vector3(at.x, world.height(at.x, at.z) + .25, at.z)); linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO; prev_v = Vector3.ZERO
+	var n := world.normal(at.x, at.z); var y := world.height(at.x, at.z); var way := world.way_at(at)
+	if way: var q := way.where(at); if q.x > 24.0 and absf(q.z) < 4.2: n = way.frame(int(q.x / Passage.STEP)).basis.y; y = way.at(q.x).y
+	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - n * f.dot(n)).normalized(); var b := Basis(n.cross(f), n, f)
+	global_transform = Transform3D(b, Vector3(at.x, y + .25, at.z)); linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO; prev_v = Vector3.ZERO
 	for w in wheels: w.dig = 0; w.w = 0; w.z = Vector2.ZERO; w.s = 0; w.ps = 0
 	gear = 1; reset_physics_interpolation()
 
 func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
 	if ground != "": return ground
+	if world.paved_deck(p): return "asphalt" if weather.snow < .8 or world.dry(p) else "packed"
 	if absf(p.y - world.height(p.x, p.z)) > .12: return "rock"
 	if world.on_road(p.x, p.z): return "snow" if weather.snow > .8 else "asphalt"
 	var m := world.surface(p.x, p.z); var alt := p.y - World.snow_line(p.x, p.z)
@@ -351,7 +354,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP); q.exclude = [get_rid()]; q.collision_mask = 3; q.hit_from_inside = false
 	var bump: float = spec.bump; var droop: float = spec.droop; shake = 0.0; submerged = 0.0
 	# the water around the car: a tilted plane that follows the waves, and its current
-	var sea: Array = world.water_plane(T.origin); flow_v = sea[1]
+	tube = world.dry(T.origin + Vector3(0, .5, 0)); var sea: Array = world.water_plane(T.origin); flow_v = Vector3.ZERO if tube else sea[1]
 	# ---- contacts and suspension
 	for w in wheels:
 		var sh: float = m * .5 * (spec.nose if w.front else 1.0 - spec.nose); var ks: float = sh * pow(TAU * spec.hz, 2); var sag := sh * 9.81 / ks; var cs := 2.0 * sqrt(ks * sh)
@@ -480,7 +483,9 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		wade = maxf(wade, w.water)
 	dirt = dirt.lerp(under, 1.0 - exp(-dt * roll * 6.0)); rim = clampf(rim + (roll * .5 - (1.0 if wade > .12 else 0.0) - (.02 if roll < .01 and av > 3 else 0.0)) * dt, 0, .95); wet = move_toward(wet, 1.0 if submerged > .02 or weather.rain > .2 else 0.0, dt * (.8 if submerged > .02 else .06))
 
+var tube := false # inside the glass tunnel
 func _water_at(sea: Array, p: Vector3) -> float:
+	if tube: return -1e3
 	var still := world.water(p.x, p.z); return maxf(still, sea[0].x + sea[0].y * (p.x - global_position.x) + sea[0].z * (p.z - global_position.z)) if sea[2] else still
 
 ## Hooks the cable to the nearest tree or rock ahead, or to a ground anchor. Returns what it found, "" when the cable is taken off.
