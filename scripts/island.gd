@@ -66,8 +66,9 @@ func _temple(at: Vector3) -> void:
 
 ## Candi bentar: one carved tower split down the middle, and the road runs through the cut.
 func _gate() -> void:
-	var g := world.poi("splitgate"); var dir := Vector3.BACK; var best := 1e9
-	for t: Array in world.info.trails: for i in t.size() - 1: var d := Vector2(t[i][0] - g.x, t[i][1] - g.z).length(); if d < best: best = d; dir = Vector3(t[i + 1][0] - t[i][0], 0, t[i + 1][1] - t[i][1]).normalized()
+	var near := world.poi("splitgate"); var g := near; var dir := Vector3.BACK
+	for r in int(world.info.roads): # on the road that starts at the crossing, a little way in
+		var a := world._bytes("road%d.bin" % r).to_float32_array(); if Vector2(a[0] - near.x, a[1] - near.z).length() < 12 and a[-2] < near.z: g = Vector3(a[60], a[62], a[61]); dir = Vector3(a[66] - a[54], 0, a[67] - a[55]).normalized()
 	var brick := SurfaceTool.new(); brick.begin(Mesh.PRIMITIVE_TRIANGLES); var stone := SurfaceTool.new(); stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for e: float in [-1.0, 1.0]:
 		var x := Vector3(dir.z, 0, -dir.x) * e; var foot := g + x * 4.7; foot.y = minf(world.height(foot.x, foot.z), world.height(foot.x + x.x * 3, foot.z + x.z * 3)) - .4; var b := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), foot); var y := 0.0

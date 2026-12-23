@@ -26,7 +26,7 @@ func _shot(n: String, at: Vector3, to: Vector3, fov: float) -> void:
 func _pictures(c: Vehicle, w: World, we: Weather) -> void:
 	g.hud.root.visible = false; var only := OS.get_environment("ONLY").split(",", false)
 	#   name, place, hour, weather, car moved along the trail m, camera: behind m, side m, up m, field of view
-	for q: Array in [["avenue", "avenue", 8.2, 0, 0, 9, 2.2, 1.5, 55], ["pass", "saddle", 9.0, 0, 0, 0, 0, 0, 60], ["passroad", "saddle", 8.3, 0, 130, 10, -2.5, 3.0, 62], ["cliff", "cliffroad", 16.5, 0, 0, 13, 2.5, 4.5, 62], ["rice", "terraces", 8.0, 0, 0, 14, 3, 5, 62], ["temple", "temple", 7.2, 0, 0, 0, 0, 0, 50], ["gate", "splitgate", 9.2, 0, -14, 9, 1.5, 1.8, 58], ["jungle", "jungle", 11.0, 0, 30, 8, 1.8, 2.2, 62],
+	for q: Array in [["avenue", "avenue", 8.2, 0, 0, 9, 2.2, 1.5, 55], ["noon", "avenue", 12.5, 0, 0, 9, 2.2, 1.5, 55], ["pass", "saddle", 9.0, 0, 0, 0, 0, 0, 60], ["passroad", "saddle", 8.3, 0, 130, 10, -2.5, 3.0, 62], ["cliff", "cliffroad", 16.5, 0, 0, 13, 2.5, 4.5, 62], ["rice", "terraces", 8.0, 0, 0, 14, 3, 5, 62], ["temple", "temple", 7.2, 0, 0, 0, 0, 0, 50], ["gate", "splitgate", 9.2, 0, -14, 9, 1.5, 1.8, 58], ["jungle", "jungle", 11.0, 0, 30, 8, 1.8, 2.2, 62],
 		["stream", "streamhi", 10.0, 0, 160, 9, 2, 2.2, 60], ["lava", "lavafield", 16.8, 0, 0, 9, 2.5, 2.0, 60], ["beach", "southbeach", 17.3, 0, 20, 9, 2.5, 1.8, 60], ["falls", "falls", 11.0, 0, 0, 14, 4, 3, 62], ["volcano", "volcano", 18.6, 0, -10, 12, 3, 4, 62], ["air", "saddle", 10.0, 1, 0, 0, 0, 0, 60]]:
 		if only.size() > 0 and not only.has(q[0]): continue
 		we.kind = q[3]; we.hour = q[2]; we.jump(); g.go(q[1]); var p := c.global_position
@@ -36,7 +36,7 @@ func _pictures(c: Vehicle, w: World, we: Weather) -> void:
 		for i in 60: await get_tree().physics_frame
 		p = c.global_position; var s := Vector3(-f.z, 0, f.x)
 		match q[0]:
-			"pass": await _shot(q[0], Vector3(560, 330, -1120), Vector3(430, 175, -1080), q[8])
+			"pass": await _shot(q[0], Vector3(330, 130, -1480), Vector3(450, 160, -1120), q[8])
 			"air": await _shot(q[0], Vector3(300, 420, 1900), Vector3(0, 150, 0), q[8])
 			"temple": var t: Array = w.info.temple; await _shot(q[0], Vector3(t[0] + 30, w.info.lake.level + 3.2, t[1] + 34), Vector3(t[0] - 6, w.info.lake.level + 5.5, t[1]), q[8])
 			_: await _shot(q[0], p - f * q[5] + s * q[6] + Vector3.UP * q[7], p + f * 6 + Vector3.UP * 1.2, q[8])

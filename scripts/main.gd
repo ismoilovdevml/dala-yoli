@@ -33,6 +33,7 @@ var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 func _ready() -> void:
 	World.place = OS.get_environment("PLACE") if OS.has_environment("PLACE") else "world"
 	if not OS.has_environment("OFFROAD_TEST") and FileAccess.file_exists(HERE): World.place = FileAccess.get_file_as_string(HERE).strip_edges()
+	if World.chosen != "": World.place = World.chosen
 	if not World.PLACES.has(World.place): World.place = "world"
 	if World.place != "world": SAVE = "user://save_%s.json" % World.place
 	Vehicle.earth(World.tropic); _keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
@@ -58,14 +59,16 @@ func _keys() -> void:
 
 ## Leaves for the other map. Each map keeps its own journey; the car and its tuning come along.
 func move_to(k: String) -> void:
-	save(); var f := FileAccess.open(HERE, FileAccess.WRITE); if f: f.store_string(k)
-	if f: f.close()
-	var other := "user://save.json" if k == "world" else "user://save_%s.json" % k; var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(other)) if FileAccess.file_exists(other) else null
-	if d is Dictionary: d.car = car.kind; d.tunes = car.tunes; var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
-	else: Vehicle.last = car.kind; Vehicle.last_tunes = car.tunes
+	save(); World.chosen = k; if not OS.has_environment("OFFROAD_TEST"): _note(k)
 	if hud.menu.visible: hud.toggle_menu()
 	hud.toast(Hud.MAPS[k], "Yo'lga chiqdik, bir necha soniya kuting"); for i in 3: await get_tree().process_frame
 	get_tree().reload_current_scene()
+
+func _note(k: String) -> void:
+	var f := FileAccess.open(HERE, FileAccess.WRITE); if f: f.store_string(k); f.close()
+	var other := "user://save.json" if k == "world" else "user://save_%s.json" % k; var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(other)) if FileAccess.file_exists(other) else null
+	if d is Dictionary: d.car = car.kind; d.tunes = car.tunes; var o := FileAccess.open(other, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close()
+	else: Vehicle.last = car.kind; Vehicle.last_tunes = car.tunes
 
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
 

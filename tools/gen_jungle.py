@@ -82,11 +82,11 @@ def taro(seed, n, size):
 
 
 def T(lod):
-    return [(big(15, 21, lod, (.34, .62), 34, .62, 1.0, 1.9, 5, 26, .25), 'boak', 'oak'), (big(27, 33, lod, (.60, .23), 30, .42, 1.15, 1.9, 6), 'bbirch', 'ash'), (big(15, 41, lod, (.42, .78), 34, .36, .95, 1.8, 0, 0, .42), 'boak', 'ash'),
+    return [(big(15, 21, lod, (.34, .62), 34, .62, 1.0, 1.9, 5, 26, .25), 'boak', 'oak'), (big(27, 33, lod, (.60, .23), 30, .42, 1.15, 1.9, 6), 'boak', 'ash'), (big(15, 41, lod, (.42, .78), 34, .36, .95, 1.8, 0, 0, .42), 'boak', 'ash'),
             (bamboo(5, lod), 'bbam', 'bamboo'), (banana(7, lod), 'bbam', 'banana'), (treefern(9, lod), 'boak', 'palm')]
 
 
-reset(); mats = {k: leafmat(k, P + f) for k, f in dict(oak='leaf_oak.png', ash='leaf_ash.png', bamboo='leaf_bamboo.png', banana='leaf_banana.png', palm='leaf_palm.png', boak='bark_oak.jpg', bbirch='bark_birch.jpg', bbam='bark_bamboo.jpg').items()}; objs = []
+reset(); mats = {k: leafmat(k, P + f) for k, f in dict(oak='leaf_oak.png', ash='leaf_ash.png', bamboo='leaf_bamboo.png', banana='leaf_banana.png', palm='leaf_palm.png', boak='bark_oak.jpg', bbam='bark_bamboo.jpg').items()}; objs = []
 for lod in (0, 1):
     for i, (m, a, b) in enumerate(T(lod)): objs.append(m.obj(f'tree{i}_l{lod}', [mats[a], mats[b]]))
 extra = [taro(1, 9, 1.0).obj('bush0', [bpy.data.materials.new('leaf')]), bush(2, 1.3, 80, .85).obj('bush1', [bpy.data.materials['leaf']])]

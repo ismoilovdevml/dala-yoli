@@ -61,7 +61,7 @@ vec3 meadow(vec2 p, float h, float forest) {
 	c = mix(c, mix(vec3(.185, .070, .022), vec3(.230, .140, .038), b), autumn * .75);
 	c = mix(c, vec3(.135, .115, .070), winter * .8);
 	c = mix(c, mix(vec3(.120, .118, .045), mix(vec3(.140, .085, .038), vec3(.170, .125, .055), b), smoothstep(200.0, 255.0, h)), smoothstep(130.0, 240.0, h + 60.0 * a) * .9);
-	c = mix(c, mix(vec3(.048, .098, .016), vec3(.115, .165, .026), smoothstep(.25, .75, a * .5 + b * .5)), tropic);
+	c = mix(c, mix(vec3(.036, .104, .015), vec3(.082, .142, .025), smoothstep(.25, .75, a * .5 + b * .5)), tropic);
 	return mix(c, vec3(.042, .066, .017), forest * .55);
 }
 float snow_on(vec3 p, vec3 n, float jit) {

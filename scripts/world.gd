@@ -5,6 +5,7 @@ const N := 4096
 const HALF := 2048.0
 const PLACES := {world = "res://assets/world/", tropics = "res://assets/tropics/"} # the maps
 static var place := "world"
+static var chosen := "" # set while moving from one map to the other
 static var tropic: bool:
 	get: return place == "tropics"
 static var DIR: String:
@@ -262,12 +263,12 @@ func _layer(file: String, n: String, ms: Array[Mesh], r0: float, r1: float, shad
 func _plants() -> void:
 	var P := "res://assets/plants/"; var t := meshes_of(P + ("jungle.glb" if tropic else "trees.glb"))
 	var wood := ["pine", "pine", "pine", "birch", "birch", "oak"]; var bark := wood; var sway := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-	if tropic: wood = ["oak", "ash", "ash", "bamboo", "banana", "palm"]; bark = ["oak", "birch", "oak", "bamboo", "bamboo", "oak"]; sway = [.7, .8, .8, 1.6, 2.2, 1.6]; girth = [1.0, .50, .40, .75, .16, .14]
+	if tropic: wood = ["oak", "ash", "ash", "bamboo", "banana", "palm"]; bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"]; sway = [.7, .8, .8, 1.6, 2.2, 1.6]; girth = [1.0, .50, .40, .75, .16, .14]
 	for lod in 2:
 		var ms: Array[Mesh] = []; var rng := Vector2(-20, 58) if lod == 0 else Vector2(46, 205)
 		for k in 6:
 			var m: Mesh = t["tree%d_l%d" % [k, lod]].duplicate(); var w: String = wood[k]; var bk: String = bark[k]; var nrm := P + "bark_%s_n.jpg" % ("oak" if bk == "bamboo" else bk)
-			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, tint = Color(1.25, 1.2, 1.15) if w == "birch" else Color(.72, .66, .58) if bk == "birch" else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
+			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, tint = Color(1.25, 1.2, 1.15) if w == "birch" else Color(1.25, 1.2, 1.1) if tropic and k == 1 else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
 			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = 1.0 if k < 3 and not tropic else 0.0, sway = sway[k], hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if k < 3 else Color(1, 1, .95), back = Color(.25, .32, .08) if k < 3 and not tropic else Color(.42, .5, .10)}))
 			ms.append(m)
 		for f in ["trees", "lone"]: _layer(f, f + ":%d" % lod, ms, 0.0 if lod == 0 else 20.0, 62.0 if lod == 0 else 208.0)

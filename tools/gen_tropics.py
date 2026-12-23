@@ -34,13 +34,29 @@ def macro(X, Z):
     return h.astype(np.float32)
 
 
-def switchback(x, z0, z1, rows, half):
-    """a road that climbs a wall in rows joined by hairpins, from z0 to z1"""
-    zs = np.linspace(z0, z1, rows); p = []; r = abs(zs[1] - zs[0]) / 2; sg = np.sign(z1 - z0)
-    for i, z in enumerate(zs):
-        d = 1 if i % 2 == 0 else -1; p += [(x + d * t, z) for t in np.arange(-half, half + 1, 6.0)]
-        if i < rows - 1: p += [(x + d * (half + r * np.sin(a)), z + sg * r * (1 - np.cos(a))) for a in np.linspace(.25, np.pi - .25, 9)]
-    return np.array(p)
+def mountain_road(h, start, head, y_end, seed, xr, z_end, grade=.10):
+    """follows a slope downhill at a steady grade: round the spurs and into the gullies, turning back after legs of very different length.
+    When it comes too close to an earlier leg it goes back a few hairpins and tries another way."""
+    g = np.random.default_rng(seed); z0, x0 = -1800, -300; f = nd.gaussian_filter(h[z0 + HALF:-300 + HALF, x0 + HALF:1300 + HALF], 11); gz, gx = np.gradient(f); s2 = 2.0
+    def S(a, p): return float(a[min(max(int(p[1] - z0), 0), 1499), min(max(int(p[0] - x0), 0), 1599)])
+    p = np.array(start, float); y = S(f, p) - 4; P, Y, hair = [p.copy()], [y], []; a, side, leg, run, turn, n0, rad = head, 1 if g.random() < .5 else -1, g.uniform(60, 160), 0., False, 0, 15.; low = -8.0; back = []; tries = 0; best = None
+    while len(P) < 2600:
+        dx, dz = S(gx, p), S(gz, p); sl = max(np.hypot(dx, dz), .08); down = np.arctan2(-dz, -dx); yn = S(f, p); off = np.arccos(np.clip((grade + .005 * (yn - y)) / sl, -.8, .95)); e = (down + side * off - a + np.pi) % (2 * np.pi) - np.pi; gr = grade
+        if turn:                                          # a hairpin through the downhill side, each with its own radius
+            a += side * s2 / rad; gr = grade * .6; n0 += 1
+            if abs(e) < .12 or n0 > rad * 1.9: turn = False; run = 0; leg = float(np.clip(g.lognormal(4.35, .75), 30, 430))
+        else:
+            a += np.clip(e, -s2 / 18, s2 / 18); run += s2; ahead = np.cos(a) * 55
+            # it turns only when back near the ground, as every hairpin lifts it off again
+            if (run > leg and yn - y > low) or (run > 36 and not xr[0] < p[0] + ahead < xr[1] and ahead * (p[0] - sum(xr) / 2) > 0): back.append((len(P), p.copy(), y, a, side, len(hair))); turn = True; n0 = 0; rad = max(g.uniform(13, 23) * min(.6 / sl, 1.0), 10.5); low = g.uniform(-26, 2); side = -side; hair.append(len(P))
+        p = p + np.array([np.cos(a), np.sin(a)]) * s2; y -= gr * s2; P.append(p.copy()); Y.append(y); old = np.array(P[:-32]) if len(P) > 40 else None
+        if (old is not None and (np.hypot(*(old - p).T) < 12 + .6 * np.abs(np.array(Y[:-32]) - y)).any()) or abs(yn - y) > 42 or not xr[0] - 45 < p[0] < xr[1] + 45:
+            tries += 1
+            if tries > 900 or not back: break
+            for _ in range(min(int(g.integers(1, 4)), len(back))): n, p, y, a, side, k = back.pop()
+            p = p.copy(); P, Y, hair = P[:n], Y[:n], hair[:k]; turn = False; run = 0; leg = float(g.uniform(8, 200)); continue
+        if y <= y_end or (p[1] < z_end if head < 0 else p[1] > z_end): best = 1; break
+    return np.array(P), np.array(Y), hair, tries, best
 
 
 def main(out, preview):
@@ -92,9 +108,12 @@ def main(out, preview):
     zs = nd.gaussian_filter1d(nd.median_filter(np.array(zs, float), 5), 4.5); cl = spline(np.c_[xs, zs], 1.0); cy = nd.gaussian_filter1d(np.interp(cl[:, 0], xs, ys), 12); D, V = raster(cl, [cy], 60); near = D < 59
     shelf = np.where(h > V[0], np.minimum(h, V[0] + np.maximum(D - 7.5, 0) * 2.1), np.maximum(h, V[0] - np.maximum(D - 7.5, 0) * 1.7)); h = np.where(near, shelf, h).astype(np.float32); log('cliff road', len(cl), 'm')
     # ---- the pass: hairpins on stone walls up the south face and down the north face of the ridge
-    pz = -880.0; py = float(soft[int(pz) - 14 + HALF:int(pz) + 14 + HALF, 430 + HALF:460 + HALF].min()) - 4; a, b = switchback(445, -612, -838, 7, 52), switchback(445, -925, -1375, 13, 60)
-    serp = spline(np.concatenate([a, [(445 + 74, pz + 24), (445 + 60, pz + 4), (445, pz), (445 - 50, pz - 6), (445 - 84, pz - 24)], b]), 1.0); k = int(np.argmin(np.hypot(serp[:, 0] - 445, serp[:, 1] - pz))); y0, y1 = (float(sample(soft, [q[0]], [q[1]])[0]) + 1 for q in (serp[0], serp[-1]))
-    sy = nd.gaussian_filter1d(np.interp(np.arange(len(serp)), [0, k - 14, k + 14, len(serp) - 1], [y0, py, py, y1]), 9, mode='nearest'); D, V = raster(serp, [sy], 44); near = D < 43; d_ = np.maximum(D - 5.6, 0)
+    legs = []
+    for start, head, y_end, xr, z_end in (((445, -896), -np.pi / 2, 38, (210, 760), -1480), ((445, -864), np.pi / 2, 180, (180, 520), -600)):
+        P_, Y_, hair, tries, ok = max((mountain_road(h, start, head, y_end, seed, xr, z_end) for seed in range(60)), key=lambda q: (len(q[2]) if len(q[2]) < 14 else 0) if q[4] else -1); assert ok, 'no way over the pass'
+        legs.append((P_, Y_)); log('  pass', len(P_) * 2, 'm', len(hair), 'hairpins')
+    serp = spline(np.concatenate([legs[1][0][::-1], legs[0][0]])[::3], 1.0, smooth=300.0); q_ = np.r_[0, np.cumsum(np.hypot(*np.diff(np.concatenate([legs[1][0][::-1], legs[0][0]]), axis=0).T))]; y_ = np.r_[legs[1][1][::-1], legs[0][1]]
+    s_ = np.r_[0, np.cumsum(np.hypot(*np.diff(serp, axis=0).T))]; sy = nd.gaussian_filter1d(np.interp(s_ * q_[-1] / s_[-1], q_, y_), 14, mode='nearest'); y0, py, y1 = sy[0], sy.max(), sy[-1]; D, V = raster(serp, [sy], 44); near = D < 43; d_ = np.maximum(D - 5.6, 0)
     # the wall itself is a mesh (scripts/island.gd); the ground drops behind its face
     fill = V[0] - np.minimum(np.maximum(D - 4.8, 0) * 7, 6.5 + d_ * .95); cut = V[0] + d_ * 1.9 + np.maximum(D - 8, 0) * .4; ed = ss(43, 30, D); h = np.where(near, h * (1 - ed) + np.clip(h, np.minimum(fill, cut), cut) * ed, h).astype(np.float32); log('pass', len(serp), 'm, from', round(y0), 'over', round(py), 'to', round(y1), 'steepest', round(float(np.abs(np.diff(sy)).max()), 2))
 
@@ -151,7 +170,7 @@ def main(out, preview):
     wet = np.clip(ss(50, 8, rd) * .8 + ss(1.5, 1.05, lake) * .7 + ss(.15, .55, fbm(X1, Z1, 240, 3, 55, False)) * .8, 0, 1) * (1 - ash * .9) * ss(16, 40, sd); wet = np.maximum(wet, rice * .75); ruts = np.exp(-((td - .85) / .24) ** 2); bumps = fbm(X1, Z1, 7, 3, 35, False); loose = trail * (1 - paved) * (1 - ford)
     h -= loose * (1 - rocky) * (ruts * (.04 + .17 * wet) + bumps * (.05 + .12 * wet)); h += loose * (1 - rocky) * ss(.25, .5, fbm(X1, Z1, 300, 2, 36, False)) * .14 * np.sin(ts * .75) * np.where(np.sin(ts * .19) > 0, 1, .4)
     # the stony track: ledges and half-buried blocks the suspension has to climb over
-    blocks = np.maximum(fbm(X1, Z1, 3.4, 2, 210, False) - .02, 0) * 1.15 + np.floor(fbm(X1, Z1, 13, 2, 211, False) * 7) * .055; h = (h + rocky * (1 - paved) * np.clip(blocks, -.2, .42)).astype(np.float32)
+    blocks = np.maximum(fbm(X1, Z1, 3.4, 2, 210, False) - .02, 0) * 1.15 + np.floor(fbm(X1, Z1, 13, 2, 211, False) * 7) * .055; h = (h + rocky * (1 - paved) * np.clip(blocks * .62, -.14, .24)).astype(np.float32)
     w_, out_ = W.lookout(h)
     for _ in range(14):
         bad = np.concatenate([L[::4][:-1][np.abs(np.diff(sample(h, L[::4, 0], L[::4, 1]))) / 4 > .38] for L in trails])
@@ -165,10 +184,10 @@ def main(out, preview):
     # ---- masks
     gz, gx = np.gradient(nd.gaussian_filter(h, 1.2)); slope = np.hypot(gx, gz); fl = nd.zoom(nd.gaussian_filter(np.log1p(flow), 1.0), 2, order=1, mode='nearest', grid_mode=True); sd = W.coastline(h, 5.0)
     water = np.maximum.reduce([np.where(q < 1.5, rlev, -99), np.where(lake < 1.25, lev, -99), np.zeros_like(h)]); under = h < water + .06; fn = fbm(X1, Z1, 420, 4, 51, False) + .35 * fbm(X1, Z1, 60, 3, 52, False)
-    wild = (1 - ash) * (1 - ss(.02, .3, terr)) * ss(5, 16, np.abs(Z1 - AVENUE[2]) + 30 * (np.abs(X1 - 725) > 460)); clear = np.ones_like(h)
+    wild = (1 - ash) * (1 - ss(.02, .3, terr)) * np.maximum(ss(42, 80, np.abs(Z1 - AVENUE[2])), ss(440, 520, np.abs(X1 - 725))); clear = np.ones_like(h)
     for k_, r_ in (('start', 55), ('temple', 45), ('splitgate', 34), ('falls', 34), ('saddle', 24), ('pali', 120)): clear *= ss(r_ * .55, r_, np.hypot(X1 - P[k_][0], Z1 - P[k_][1]))
     forest = ss(-.30, .02, fn) * ss(1.25, .75, slope) * ss(6, 14, h) * ss(45, 95, sd) * wild; forest *= clear * ss(3.2, 6.5, td) * (1 - ss(1.25, 1.1, lake)) * ss(1.5, 2.3, q)
-    pebble = np.maximum(ss(2.1, 1.25, q) * ss(6, 1.5, h - rlev), np.maximum(ss(1.2, 1.08, lake), rocky)); mask = np.stack([trail * (1 - rocky * .6), wet, forest, np.maximum(pebble, ss(.7, 1, fl / 5.5) * .35)], -1).astype(np.float32); M = lambda a: (np.clip(a[::2, ::2] * .25 + a[1::2, ::2] * .25 + a[::2, 1::2] * .25 + a[1::2, 1::2] * .25, 0, 1) * 255).astype(np.uint8)
+    pebble = np.maximum(ss(2.1, 1.25, q) * ss(6, 1.5, h - rlev), np.maximum(ss(1.2, 1.08, lake), rocky)); mask = np.stack([trail * (1 - rocky * .6) * (1 - sandy * .8), wet, forest, np.maximum(pebble, ss(.7, 1, fl / 5.5) * .35)], -1).astype(np.float32); M = lambda a: (np.clip(a[::2, ::2] * .25 + a[1::2, ::2] * .25 + a[::2, 1::2] * .25 + a[1::2, 1::2] * .25, 0, 1) * 255).astype(np.uint8)
     M(mask).tofile(f'{out}/mask.bin'); Z0 = np.zeros_like(h); M(np.stack([Z0, Z0, hot, paved], -1)).tofile(f'{out}/mask2.bin'); M(np.stack([ash, Z0, Z0, rice], -1)).tofile(f'{out}/mask3.bin'); del mask, Z0
 
     # ---- plants and rocks
@@ -182,17 +201,17 @@ def main(out, preview):
         np.r_[0, np.cumsum(np.bincount(key, minlength=nc * nc * total))].astype('<i4').tofile(f'{out}/{name}.idx'); counts[name] = total; log(name, len(x))
     turn = lambda g, m: g.uniform(0, 6.283, m)
     # 0 banyan, 1 tall jungle tree, 2 rain tree, 3 bamboo, 4 banana, 5 tree fern
-    bam = ss(.12, .3, fbm(X1, Z1, 170, 3, 220, False)); moist = ss(.0, .4, wet + .25 * fbm(X1, Z1, 90, 2, 221, False)); x, z, y, g = place(5.0, forest * .82, 1); i, j = (z + HALF).astype(int), (x + HALF).astype(int); u = g.random(len(x)); b = bam[i, j]; m = moist[i, j]
-    kind = np.where(u < b * .85, 3, np.where(u < b * .85 + .16 + .18 * m, 4 + (g.random(len(x)) < .55), np.where(g.random(len(x)) < .60, 1, np.where(g.random(len(x)) < .5, 0, 2)))); s = g.uniform(.75, 1.25, len(x)); save('trees', x, y - .12, z, s, turn(g, len(x)), kind, 6)
+    bam = ss(.12, .3, fbm(X1, Z1, 170, 3, 220, False)); moist = ss(.0, .4, wet + .25 * fbm(X1, Z1, 90, 2, 221, False)); x, z, y, g = place(5.4, forest * .74, 1); i, j = (z + HALF).astype(int), (x + HALF).astype(int); u = g.random(len(x)); b = bam[i, j]; m = moist[i, j]
+    kind = np.where(u < b * .85, 3, np.where(u < b * .85 + .16 + .18 * m, 4 + (g.random(len(x)) < .55), np.where(g.random(len(x)) < .60, 1, np.where(g.random(len(x)) < .5, 0, 2)))); kind[(kind == 0) & (td[i, j] < 12)] = 1; s = g.uniform(.75, 1.25, len(x)); save('trees', x, y - .12, z, s, turn(g, len(x)), kind, 6)
     x2, z2, y2, g = place(38, wild * clear * (1 - forest) * ss(.5, .3, slope) * ss(6, 9, td) * ss(6, 12, h) * .4 * ss(1.7, 2.6, q) * (lake > 1.2) * ss(45, 80, sd), 2); k2 = np.array([2, 2, 0, 4, 5, 2])[g.integers(0, 6, len(x2))]; s2 = g.uniform(.8, 1.3, len(x2)); save('lone', x2, y2 - .12, z2, s2, turn(g, len(x2)), k2, 6)
     X_, Y_, Z_, S_, K_ = [np.concatenate(v) for v in ((x, x2), (y, y2), (z, z2), (s, s2), (kind, k2))]; cell = np.floor((np.stack([X_, Z_]) + 4608) / 256).astype(int).clip(0, 35); key = cell[1] * 36 + cell[0]; o = np.argsort(key, kind='stable'); zz = np.zeros(len(o)); g9 = np.random.default_rng(9)
     np.stack([S_[o], zz, zz, X_[o], zz, S_[o], zz, Y_[o], zz, zz, S_[o], Z_[o], K_[o], g9.random(len(o)), zz, zz], 1).astype('<f4').tofile(f'{out}/billboards.bin'); np.r_[0, np.cumsum(np.bincount(key, minlength=36 * 36))].astype('<i4').tofile(f'{out}/billboards.idx')
     grove = ss(-.22, .10, fbm(X1, Z1, 95, 3, 109, False)) * ss(12, 24, sd) * ss(150, 70, sd) * (1 - cliffy) * ss(4.5, 7, td) * ss(.6, .4, slope) * ss(1.5, 2.3, q) * (1 - .8 * ash) * ss(10, 26, np.abs(Z1 - AVENUE[2])); grove = np.maximum(grove, .10 * forest * ss(160, 60, h)); grove = np.maximum(grove, .10 * ss(.02, .3, terr) * (rice < .1) * ss(5, 8, td))
-    x, z, y, g = place(8, grove * .8, 8); ax_ = np.arange(AVENUE[0] - 30, AVENUE[1] + 6, 11.0); rowx = np.r_[ax_, ax_]; rowz = np.r_[np.full(len(ax_), AVENUE[2] - 7.2), np.full(len(ax_), AVENUE[2] + 7.2)]; m = np.abs(z - AVENUE[2]) > 9
-    x = np.r_[x[m], rowx]; z = np.r_[z[m], rowz]; y = np.r_[y[m], sample(h, rowx, rowz)]; save('palms', x, y - .1, z, np.r_[g.uniform(.75, 1.2, m.sum()), g.uniform(1.12, 1.25, len(rowx))], turn(g, len(x)), np.r_[g.integers(0, 3, m.sum()), np.ones(len(rowx), int)], 3)
-    pb = wild * clear * (.45 * ss(.05, .5, forest) + .10) * ss(.9, .6, slope) * ss(3.6, 5.5, td) * ss(4, 9, h) * ss(1.3, 1.9, q) * ss(30, 50, sd); x, z, y, g = place(5.4, pb, 3); save('bushes', x, y - .05, z, g.uniform(.6, 1.4, len(x)), turn(g, len(x)), g.integers(0, 2, len(x)), 2)
-    x, z, y, g = place(3.0, forest * .6 * ss(3.0, 4.5, td), 4); save('ferns', x, y, z, g.uniform(.9, 2.2, len(x)), turn(g, len(x)), g.integers(0, 4, len(x)), 4)
-    rk = (.02 + .30 * ss(.7, 1.1, slope) * (1 - forest) + .28 * ss(1.0, 1.4, q) * ss(2.6, 1.7, q) + .16 * ash * ss(.2, .5, fbm(X1, Z1, 60, 3, 137, False) + .35) + .10 * ss(3, 1, h) * ss(.05, .3, fbm(X1, Z1, 160, 2, 108, False) + .5 * cliffy)) * ss(4.0, 6.0, td) * ss(.1, 0, hot) * (1 - terr); x, z, y, g = place(8, rk, 5); s = np.clip(g.lognormal(-.35, .55, len(x)), .25, 3.2)
+    x, z, y, g = place(8, grove * .8, 8); ax_ = np.arange(AVENUE[0] - 30, AVENUE[1] + 6, 8.5); rowx = np.r_[ax_, ax_]; rowz = np.r_[np.full(len(ax_), AVENUE[2] - 7.2), np.full(len(ax_), AVENUE[2] + 7.2)]; keep = sample(td, rowx, rowz) > 5.2; rowx, rowz = rowx[keep], rowz[keep]; m = np.abs(z - AVENUE[2]) > 9
+    x = np.r_[x[m], rowx]; z = np.r_[z[m], rowz]; y = np.r_[y[m], sample(h, rowx, rowz)]; save('palms', x, y - .1, z, np.r_[g.uniform(.75, 1.2, m.sum()), g.uniform(1.25, 1.45, len(rowx))], turn(g, len(x)), np.r_[g.integers(0, 3, m.sum()), np.ones(len(rowx), int)], 3)
+    pb = wild * clear * (.72 * ss(.05, .5, forest) + .10) * ss(.9, .6, slope) * ss(3.6, 5.5, td) * ss(4, 9, h) * ss(1.3, 1.9, q) * ss(30, 50, sd); x, z, y, g = place(5.4, pb, 3); save('bushes', x, y - .05, z, g.uniform(.8, 2.1, len(x)), turn(g, len(x)), (g.random(len(x)) < .35).astype(int), 2)
+    x, z, y, g = place(2.7, forest * .7 * ss(3.0, 4.5, td), 4); save('ferns', x, y, z, g.uniform(.9, 2.2, len(x)), turn(g, len(x)), g.integers(0, 4, len(x)), 4)
+    rk = (.02 + .30 * ss(.7, 1.1, slope) * (1 - forest) + .28 * ss(1.0, 1.4, q) * ss(2.6, 1.7, q) + .16 * ash * ss(.2, .5, fbm(X1, Z1, 60, 3, 137, False) + .35) + .10 * ss(3, 1, h) * ss(.05, .3, fbm(X1, Z1, 160, 2, 108, False) + .5 * cliffy)) * np.where(tk == 1, ss(6.5, 9, td), ss(4.0, 6.0, td)) * ss(.1, 0, hot) * (1 - terr); x, z, y, g = place(8, rk, 5); s = np.clip(g.lognormal(-.35, .55, len(x)), .25, 3.2)
     # small stones lying on the stony and the wet road: too low to stop a car, high enough to feel and see
     on_ = ((tk == 1) | (tk == 2)) * ss(4.2, 2.5, td) * .30; xb, zb, yb, gb = place(2.2, np.where(paved > .1, 0, on_), 15); g_ = np.random.default_rng(77); sb = g_.uniform(.10, .26, len(xb))
     m = tk[(HALF + river[1][0][:, 1]).astype(int).clip(0, N - 1), (HALF + river[1][0][:, 0]).astype(int).clip(0, N - 1)] == 2; L = river[1][0][m][::3]; o_ = g_.uniform(-4.5, 4.5, (len(L), 2)); xs_, zs_ = L[:, 0] + o_[:, 0], L[:, 1] + o_[:, 1]; ss_ = g_.uniform(.12, .28, len(L))
