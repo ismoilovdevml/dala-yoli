@@ -9,7 +9,7 @@ ID, SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:3]; PV = (sys.argv[sys.argv.
 C = dict(
     challenger=dict(L=5.02, R=.355, yaw=0, wheel=['RIMS_BLACK', 'Tire', 'Material.012', 'visse.001', 'plaquette_de_frein.001', 'Material'], color=(.62, .10, .008), cabin=True,
         kinds={'Carosserie': 'Paint', 'Material.001': 'Glass', 'Glace': 'Lens_Clear', 'Material.003': 'LED', 'Light_RED': 'LED_Halo', 'Material.006': 'Lens_Red', 'Material.015': 'Lens_Red', 'Material.004': 'Lens_Red', 'Chrom': 'Chrome', 'Miror': 'Chrome', 'Tire': 'Tyre'}),
-    huracan=dict(L=4.46, R=.345, yaw=0, wheel=['RIMS_BLACK', 'RIMS_WHITE', 'Tire', 'visse.001', 'plaquette_de_frein.001'], color=(.10, .30, .012), drop=['Toit', 'Material.013'], cabin=True, faces=230000,
+    huracan=dict(L=4.46, R=.345, yaw=0, wheel=['RIMS_BLACK', 'RIMS_WHITE', 'Tire', 'visse.001', 'plaquette_de_frein.001'], color=(.10, .30, .012), drop=['Toit', 'Material.013'], faces=230000,
         kinds={'Carrosserie': 'Paint', 'window': 'Glass', 'Vitres': 'Glass', 'f_light1': 'Chrome', 'f_light2': 'LED', 'f_light3': 'LED', 'Head': 'Lens_Clear', 'r_light0': 'Lens_Red', 'r_light2': 'Lens_Red', 'r_light3': 'Lens_Red', 'r_light4': 'Lens_Red', 'Miroir': 'Chrome', 'Chrome': 'Trim', 'CHrom': 'Chrome', 'Tire': 'Tyre'}))[ID]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=SRC)
 LOOK = dict(Paint=(C['color'], .3, .3, 1), Glass=((.02, .025, .03), 0, .04, .5), Lens_Clear=((.9, .92, .95), 0, .03, .16), LED=((.9, .9, .85), 0, .1, 1), LED_Halo=((.9, .9, .85), 0, .1, 1), Lens_Red=((.35, .01, .01), 0, .2, 1), Chrome=((.7, .71, .73), .9, .2, 1), Trim=((.022, .022, .024), .1, .5, 1), Tyre=((.025, .025, .026), 0, .92, 1), Cabin=((.02, .02, .022), 0, .8, 1), Seat=((.05, .045, .042), 0, .7, 1))
@@ -64,7 +64,7 @@ if C.get('cabin'): # the shells are empty: floor, dash and two seats behind the 
     def cube(c, d, k, r=(0, 0, 0)):
         bpy.ops.mesh.primitive_cube_add(size=1, location=c, rotation=r); o = bpy.context.object; o.scale = d; bpy.ops.object.transform_apply(location=False, rotation=True, scale=True); b = o.modifiers.new('b', 'BEVEL'); b.width = min(d) * .3; b.segments = 3; bpy.ops.object.modifier_apply(modifier='b'); o.data.materials.clear(); o.data.materials.append(look(k)); bake(o); extra.append(o)
     sy = float(top[1]) + .38
-    cube((0, base[1] + .42, z0 - .12), (1.36, .5, .2), 'Cabin'); cube((0, sy - .1, .26), (1.4, 1.9, .06), 'Cabin'); cube((0, sy - .05, .42), (.22, 1.3, .22), 'Cabin')
+    cube((0, sy - .1, .26), (1.4, 1.9, .06), 'Cabin'); cube((0, sy - .05, .42), (.22, 1.3, .22), 'Cabin')
     for sx in (-1, 1): cube((sx * .37, sy - .02, .40), (.48, .5, .16), 'Seat'); cube((sx * .37, sy + .30, .72), (.46, .14, .62), 'Seat', (-.24, 0, 0)); cube((sx * .37, sy + .41, min(1.08, roof - .12)), (.24, .09, .16), 'Seat', (-.2, 0, 0))
 b = join(body + extra, 'Body')
 for o in [b] + made: bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))

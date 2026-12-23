@@ -14,6 +14,7 @@ const SPECS := {
 	"ranger": {title = "Ford Ranger Raptor", mass = 2450.0, torque = 583.0, hz = 1.34, bump = 0.22, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.03, com = 0.63, engine = "turbo", nose = 0.57, solid = "r"},
 	"bronco": {title = "Ford Bronco", mass = 2350.0, torque = 563.0, hz = 1.36, bump = 0.21, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.04, com = 0.64, engine = "turbo", nose = 0.54, solid = "r"},
 	"wrangler": {title = "Jeep Wrangler", mass = 2050.0, torque = 470.0, hz = 1.4, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.62, engine = "six", nose = 0.52, solid = "fr"},
+	"rubicon": {title = "Jeep Wrangler Rubicon, tuning", mass = 2300.0, torque = 637.0, hz = 1.28, bump = 0.27, droop = 0.36, wheel = 1.2, lift = 0.15, grip = 1.17, com = 0.66, engine = "crawler", nose = 0.53, solid = "fr"},
 	"def110": {title = "Land Rover Defender 110 klassik", mass = 2150.0, torque = 400.0, hz = 1.45, bump = 0.2, droop = 0.3, wheel = 1.05, lift = 0.04, grip = 1.04, com = 0.7, engine = "diesel5", nose = 0.49, solid = "fr"},
 	"defender": {title = "Land Rover Defender", mass = 2550.0, torque = 550.0, hz = 1.38, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.041, grip = 1.0, com = 0.68, engine = "turbo", nose = 0.51, solid = ""},
 	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55, engine = "crawler", nose = 0.5, solid = "fr"},
@@ -153,9 +154,10 @@ var wet := 0.0
 var submerged := 0.0
 var shake := 0.0
 ## Foot of the windscreen (height, forward), measured with tests/hood.gd: the bonnet camera sits there.
-const HOOD := {"challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
+const HOOD := {"rubicon": Vector2(1.31, 0.5), "challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
 ## Skin of the car in front of its lamps: [head and fog lamps, tail lamps], left side, measured with tests/lampz.gd.
 const LAMPS := {
+	"rubicon": [[Vector3(.49, 1.03, 1.77), Vector3(.30, 1.08, 2.24), Vector3(.80, 1.34, .65)], [Vector3(.72, 1.07, -1.77)]],
 	"challenger": [[Vector3(.74, .67, 2.29), Vector3(.59, .67, 2.31)], [Vector3(.60, .82, -2.39)]],
 	"huracan": [[Vector3(.67, .53, 1.84)], [Vector3(.66, .73, -2.12)]],
 	"lc300": [[Vector3(.72, 1.10, 2.28), Vector3(.80, .70, 2.32)], [Vector3(.80, 1.20, -2.31)]],
@@ -205,7 +207,7 @@ func setup(k: String) -> void:
 		if sport and not own: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
 		w.rest.x *= 1.03; w.node.position = w.rest; wheels.append(w)
 	center_of_mass = Vector3(0, spec.com - .08, lerpf(wheels[2].rest.z, wheels[0].rest.z, spec.nose))
-	snorkel = scene.find_child("*norkel*", true, false) != null or k in ["hilux", "lc70", "lc200", "defender", "rock-crawler"]
+	snorkel = scene.find_child("*norkel*", true, false) != null or k in ["rubicon", "hilux", "lc70", "lc200", "defender", "rock-crawler"]
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; mi.layers = 2 # layer 2: reflects the probe, is not drawn into it
 		var on_body: bool = body.is_ancestor_of(mi) or mi == body; var ov := ShaderMaterial.new(); ov.shader = ds; ov.set_shader_parameter("to_car", global_transform.affine_inverse() * mi.global_transform); ov.set_meta("wheel", not on_body)

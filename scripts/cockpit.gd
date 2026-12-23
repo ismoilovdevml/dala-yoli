@@ -3,12 +3,17 @@ extends Node3D
 ## Dashboard, steering wheel, dials and door trim for the cabin camera. The car models are empty shells, so this is drawn only from inside.
 
 ## Per car: base of the windscreen (height, distance ahead), its top edge (height, distance ahead), in metres before the lift.
-const SCREEN := {"challenger": [.93, 1.16, 1.31, .40], "huracan": [.70, 1.33, 1.01, .56], "lc300": [1.35, 1.09, 1.82, .38], "lc200": [1.23, 1.19, 1.72, .52], "lc70": [1.33, .52, 1.84, .22], "tacoma": [1.15, 1.35, 1.63, .77], "hilux": [1.27, 1.39, 1.70, .66], "runner4": [1.15, 1.2, 1.64, .62], "raptor": [1.19, 1.45, 1.655, .75], "ranger": [1.27, 1.50, 1.72, .72], "bronco": [1.30, .95, 1.76, .50], "wrangler": [1.31, .44, 1.76, .10], "def110": [1.46, .87, 1.98, .42], "defender": [1.30, 1.14, 1.78, .66], "rock-crawler": [1.16, .65, 1.75, .30], "desert-prerunner": [1.18, .80, 1.86, .15]}
+const SCREEN := {"rubicon": [1.31, .44, 1.76, .10], "challenger": [.93, 1.16, 1.31, .40], "huracan": [.70, 1.33, 1.01, .56], "lc300": [1.35, 1.09, 1.82, .38], "lc200": [1.23, 1.19, 1.72, .52], "lc70": [1.33, .52, 1.84, .22], "tacoma": [1.15, 1.35, 1.63, .77], "hilux": [1.27, 1.39, 1.70, .66], "runner4": [1.15, 1.2, 1.64, .62], "raptor": [1.19, 1.45, 1.655, .75], "ranger": [1.27, 1.50, 1.72, .72], "bronco": [1.30, .95, 1.76, .50], "wrangler": [1.31, .44, 1.76, .10], "def110": [1.46, .87, 1.98, .42], "defender": [1.30, 1.14, 1.78, .66], "rock-crawler": [1.16, .65, 1.75, .30], "desert-prerunner": [1.18, .80, 1.86, .15]}
 ## These models come with an interior of their own.
-const OWN := ["lc300", "lc200", "tacoma", "raptor", "bronco", "desert-prerunner"]
+const OWN := ["huracan", "lc300", "lc200", "tacoma", "raptor", "bronco", "desert-prerunner"]
 ## Windows of these models use a material that is not called glass.
 const PANES := {"lc70": "Trim_3", "ranger": "Trim_2"}
+## Seats that do not follow from the windscreen.
+const EYE := {"huracan": Vector3(.36, .90, -.06)}
 var eye := Vector3.ZERO
+var rear: SubViewport       # what the mirrors show
+var back := Camera3D.new()
+var plates := 0
 var fill := OmniLight3D.new()
 var rim: Node3D
 var needles: Array[Node3D] = []
@@ -40,6 +45,7 @@ func build(c: Vehicle) -> void:
 	car = c; var q: Array = SCREEN[c.look]; var up: float = c.spec.lift; var low: float = q[0] + up; var far: float = q[1]; var top: float = q[2] + up
 	eye = Vector3(.36, minf(low + .25, top - .13), float(q[3]) - .32); var w := Vector3(.36, eye.y - .315, eye.z + .47); var dz := w.z + .13; far = maxf(far, dz + .25); var h := minf(low - .015, eye.y - .16)
 	fill.position = eye + Vector3(-.36, .05, .15); fill.omni_range = 1.9; fill.light_cull_mask = 2; fill.light_specular = .1; fill.light_volumetric_fog_energy = 0; add_child(fill)
+	eye = EYE.get(c.look, eye); _mirrors(top)
 	if c.kind in OWN: return
 	var soft := _mat(Color(.035, .036, .038), .85); var mid := _mat(Color(.10, .098, .095), .8); var dark := _mat(Color(.012, .012, .013), .5); var trim := _mat(Color(.42, .43, .44), .35, .8)
 	_sweep(PackedVector2Array([Vector2(far + .05, h), Vector2(dz + .08, h + .012), Vector2(dz + .02, h - .003), Vector2(dz, h - .04), Vector2(dz + .02, h - .10)]), -.76, .76, soft)
@@ -69,8 +75,34 @@ func build(c: Vehicle) -> void:
 	for a: float in [0.0, PI, PI / 2]: _box(Vector3(.14, .034 if a != PI / 2 else .028, .012), mid if a != PI / 2 else trim, Vector3(-cos(a) * .108, -sin(a) * .108, .006), Vector3(0, 0, a), rim)
 	var tube := CylinderMesh.new(); tube.top_radius = .035; tube.bottom_radius = .035; tube.height = .22; _part(tube, dark, Vector3(0, 0, .12), Vector3(PI / 2, 0, 0), column)
 
+## Finds the housings of the outer mirrors in the car model and hangs a third one under the roof.
+func _mirrors(top: float) -> void:
+	rear = SubViewport.new(); rear.size = Vector2i(768, 224); rear.render_target_update_mode = SubViewport.UPDATE_DISABLED; rear.positional_shadow_atlas_size = 0; rear.mesh_lod_threshold = 4.0; rear.scaling_3d_scale = 1.0; rear.use_occlusion_culling = false; add_child(rear); rear.add_child(back)
+	back.keep_aspect = Camera3D.KEEP_WIDTH; back.fov = 96; back.near = .3; back.far = 1600; back.cull_mask = 0xFFFFF ^ 2; back.current = true
+	var e: Environment = car.weather.env.duplicate() if "env" in car.weather and car.weather.env is Environment else null
+	if e: e.volumetric_fog_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; e.sdfgi_enabled = false; e.glow_enabled = false; back.environment = e
+	var case := _mat(Color(.02, .02, .022), .6); plates = 1; _box(Vector3(.262, .078, .02), case, Vector3(0, top - .085, eye.z + .40), Vector3(.10, .20, 0)); _glass(Vector2(.246, .062), Vector3(0, top - .085, eye.z + .40), Vector3(.10, .20, 0), Vector2(.30, .70), .011)
+	for sd: float in [1.0, -1.0]:
+		var P: Array[Vector3] = []; var wide := 0.0
+		for mi: MeshInstance3D in car.body.find_children("*", "MeshInstance3D", true, false) + ([car.body] if car.body is MeshInstance3D else []):
+			var rel := car.global_transform.affine_inverse() * mi.global_transform
+			for i in mi.mesh.get_surface_count():
+				for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					var q := rel * v; if q.x * sd > .80 and q.y > eye.y - .40 and q.y < eye.y + .16 and q.z > eye.z + .05 and q.z < eye.z + 1.25: P.append(q); wide = maxf(wide, q.x * sd)
+		if P.size() < 12: continue
+		var box := AABB(); var first := true
+		for q in P: if q.x * sd > wide - .15: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
+		if box.size.y < .07 or box.size.y > .40 or box.size.z > .45: continue
+		plates += 1; _glass(Vector2(clampf(box.size.x * .88, .12, .24), clampf(box.size.y * .74, .08, .22)), Vector3(box.get_center().x, box.get_center().y, box.position.z), Vector3(0, -.16 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .006)
+
+func _glass(size: Vector2, at: Vector3, rot: Vector3, part: Vector2, off: float) -> void:
+	var q := QuadMesh.new(); q.size = size; var m := ShaderMaterial.new(); m.shader = load("res://shaders/mirror.gdshader"); m.set_shader_parameter("rear", rear.get_texture()); m.set_shader_parameter("part", part); m.set_shader_parameter("shape", size); var b := Basis.from_euler(rot); _part(q, m, at - b.z * off, (b * Basis(Vector3.UP, PI)).get_euler())
+
 func _process(_dt: float) -> void:
 	if not visible: return
+	if plates > 0 and Engine.get_process_frames() % 2 == 0: # one small picture for all three mirrors, every other frame
+		var t := car.get_global_transform_interpolated(); var from := t * Vector3(0, eye.y + .05, -1.2); back.look_at_from_position(from, from - t.basis.z * 10.0 + t.basis.y * -.35, t.basis.y); rear.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
 	fill.light_energy = .03 + .45 * clampf(car.weather.sun.light_energy, 0, 1)
 	if rim == null: return
-	rim.rotation.z = -(car.steer + car.kick) * 15.0; needles[0].rotation.z = deg_to_rad(-120 + 240 * clampf(car.engine * 9.549 / (float(car.motor.red) * 1.12), 0, 1)); needles[1].rotation.z = deg_to_rad(-120 + 240 * clampf(absf(car.speed) * 3.6 / 200.0, 0, 1)); digits.text = "%d" % int(absf(car.speed) * 3.6)
+	rim.rotation.z = -(car.steer + car.kick) * 15.0; needles[0].rotation.z = deg_to_rad(-120 + 240 * clampf(car.engine * 9.549 / (float(car.motor.red) * 1.12), 0, 1)); needles[1].rotation.z = deg_to_rad(-120 + 240 * clampf(absf(car.speed) * 3.6 / (340.0 if car.sport else 200.0), 0, 1)); digits.text = "%d" % int(absf(car.speed) * 3.6)
