@@ -7,7 +7,7 @@ const SCREEN := {"m4": [1.01, .92, 1.32, .35], "porsche": [.89, .88, 1.20, .25],
 ## Windows of these models use a material that is not called glass.
 const PANES := {"lc70": "Trim_3", "ranger": "Trim_2"}
 ## Seats that do not follow from the windscreen.
-const EYE := {"huracan": Vector3(.36, .90, -.06)}
+const EYE := {"cobra": Vector3(.33, 1.04, -.60), "huracan": Vector3(.36, .90, -.06)}
 var eye := Vector3.ZERO
 var rear: SubViewport       # what the mirrors show
 var back := Camera3D.new()
@@ -42,8 +42,8 @@ func _sweep(p: PackedVector2Array, x0: float, x1: float, m: Material) -> void:
 ## Which of the modelled cabins (tools/build_cabin.py) a car has, and its colours: leather, lower parts, inlay, thread.
 const STYLE := {"lc70": "classic", "wrangler": "classic", "rubicon": "classic", "def110": "classic", "rock-crawler": "classic", "desert-prerunner": "classic", "challenger": "sport", "huracan": "sport", "porsche": "sport", "mustang": "sport", "ferrari": "sport", "m4": "sport", "jeep41": "classic", "cobra": "classic"}
 const TONES := {
-	"m4": [Color(.26, .018, .016), Color(.036, .036, .038), Color(.05, .05, .052), Color(.08, .30, .62)], "porsche": [Color(.026, .026, .027), Color(.045, .045, .046), Color(.055, .055, .057), Color(.62, .46, .16)], "mustang": [Color(.028, .028, .030), Color(.05, .05, .052), Color(.10, .10, .105), Color(.70, .42, .14)], "cobra": [Color(.030, .028, .027), Color(.05, .048, .046), Color(.22, .11, .045), Color(.50, .47, .42)],
-	"lc250": [Color(.24, .105, .038), Color(.036, .035, .034), Color(.12, .06, .025), Color(.75, .55, .35)], "lc300vx": [Color(.27, .022, .020), Color(.036, .035, .035), Color(.07, .07, .072), Color(.70, .16, .12)], "jeep41": [Color(.034, .034, .035), Color(.065, .064, .062), Color(.42, .24, .03), Color(.80, .52, .10)], "hummer": [Color(.05, .050, .052), Color(.09, .088, .084), Color(.16, .10, .045), Color(.72, .50, .28)], "runner06": [Color(.10, .092, .082), Color(.045, .043, .041), Color(.13, .125, .12), Color(.55, .52, .47)],
+	"m4": [Color(.028, .028, .030), Color(.13, .012, .011), Color(.05, .05, .052), Color(.55, .05, .04)], "porsche": [Color(.026, .026, .027), Color(.045, .045, .046), Color(.055, .055, .057), Color(.62, .46, .16)], "mustang": [Color(.028, .028, .030), Color(.05, .05, .052), Color(.10, .10, .105), Color(.70, .42, .14)], "cobra": [Color(.030, .028, .027), Color(.05, .048, .046), Color(.22, .11, .045), Color(.50, .47, .42)],
+	"lc250": [Color(.15, .068, .028), Color(.036, .035, .034), Color(.12, .06, .025), Color(.75, .55, .35)], "lc300vx": [Color(.030, .029, .029), Color(.12, .014, .013), Color(.07, .07, .072), Color(.70, .16, .12)], "jeep41": [Color(.034, .034, .035), Color(.065, .064, .062), Color(.42, .24, .03), Color(.80, .52, .10)], "hummer": [Color(.05, .050, .052), Color(.09, .088, .084), Color(.16, .10, .045), Color(.72, .50, .28)], "runner06": [Color(.10, .092, .082), Color(.045, .043, .041), Color(.13, .125, .12), Color(.55, .52, .47)],
 	"": [Color(.030, .030, .032), Color(.060, .058, .056), Color(.10, .095, .09), Color(.55, .53, .50)], "lc200": [Color(.23, .165, .105), Color(.040, .036, .033), Color(.16, .075, .030), Color(.75, .66, .52)], "lc70": [Color(.050, .050, .050), Color(.10, .097, .088), Color(.33, .31, .26), Color(.45, .44, .40)],
 	"hilux": [Color(.030, .030, .032), Color(.055, .055, .056), Color(.16, .025, .02), Color(.62, .06, .04)], "ranger": [Color(.028, .029, .032), Color(.055, .056, .06), Color(.05, .06, .08), Color(.85, .28, .04)], "runner4": [Color(.05, .042, .036), Color(.03, .029, .028), Color(.12, .06, .03), Color(.70, .55, .38)], "tacoma": [Color(.033, .033, .035), Color(.07, .068, .064), Color(.10, .10, .10), Color(.75, .30, .06)],
 	"wrangler": [Color(.036, .036, .037), Color(.075, .073, .068), Color(.055, .06, .062), Color(.60, .58, .53)], "rubicon": [Color(.034, .033, .033), Color(.055, .054, .052), Color(.34, .035, .025), Color(.85, .10, .06)], "def110": [Color(.115, .070, .038), Color(.045, .042, .038), Color(.085, .105, .070), Color(.70, .60, .44)], "lc300": [Color(.028, .028, .030), Color(.052, .050, .048), Color(.13, .065, .025), Color(.58, .55, .50)], "raptor": [Color(.030, .030, .032), Color(.055, .056, .058), Color(.03, .07, .15), Color(.10, .35, .75)], "bronco": [Color(.034, .038, .045), Color(.055, .058, .062), Color(.15, .16, .165), Color(.70, .70, .68)], "defender": [Color(.17, .11, .065), Color(.032, .033, .034), Color(.12, .125, .12), Color(.72, .62, .48)],
@@ -80,7 +80,7 @@ func build(c: Vehicle) -> void:
 	for o: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false): kit[String(o.name)] = o.mesh
 	s.free(); var m := _cloth(TONES.get(c.look, TONES[""])); _mirrors(top, low, kit.Mirror, m)
 	var h := minf(low - .015, eye.y - .20); var dz := eye.z + .60; far = maxf(far, dz + .25); 
-	var zero := Vector3(0, h, dz); var slim := .93 if c.sport else 1.0
+	var zero := Vector3(0, h, dz); var slim := .80 if c.spec.get("open", false) else .93 if c.sport else 1.0
 	_hang(kit, "Dash", Transform3D(Basis.from_scale(Vector3(slim, 1, 1)), zero), m); _hang(kit, "Shelf", Transform3D(Basis.from_scale(Vector3(slim, 1, far - dz - .16)), zero + Vector3(0, -.003, .215)), m)
 	var column := Node3D.new(); column.position = zero + Vector3(.36 * slim, -.05, -.13); column.rotation = Vector3(.38, 0, 0); add_child(column); rim = Node3D.new(); column.add_child(rim); _hang(kit, "Wheel", Transform3D(), m, rim); _hang(kit, "Column", Transform3D(), m, column)
 	var floor_ := eye.y - .90; _hang(kit, "Console", Transform3D(Basis(), Vector3(0, floor_, dz - .20)), m)

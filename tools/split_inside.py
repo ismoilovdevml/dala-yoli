@@ -1,14 +1,15 @@
 """Puts what a car model has inside its cabin (seats, dashboard, trim) into nodes of their own, called Inside, so that the game can
-swap it for a finer cabin when the camera sits in the car: python -I split_inside.py <car.glb> [--dry] lowx top far back low screen edge
+swap it for a finer cabin when the camera sits in the car: python -I split_inside.py <car.glb> [--dry] [--whole] lowx top far back low screen edge
 
 Works on the GLB itself: only new index lists are added, nothing else in the file changes. An island of triangles counts as inside when it lies
 wholly within |x| < lowx, below top, between back and far, and is not glass. Dashboards are often welded to the doors, so in the space of the dashboard
 (below the foot of the windscreen: height low, distance screen) and right under the front of the roof (distance edge) single triangles are taken too.
+--whole: the model has a complete cabin of its own (build_full.py): its headliner, pillars and upper door frames stay, only seats and dashboard go.
 """
 import sys, json, struct, numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-P = sys.argv[1]; dry = "--dry" in sys.argv; X, TOP, FAR, BACK, LOW, SCREEN, EDGE = [float(v) for v in sys.argv[-7:]]; SEAT = min(.42, LOW - .55)
+P = next(a for a in sys.argv[1:] if a.endswith(".glb")); dry = "--dry" in sys.argv; whole = "--whole" in sys.argv; X, TOP, FAR, BACK, LOW, SCREEN, EDGE = [float(v) for v in sys.argv[-7:]]; SEAT = min(.42, LOW - .55)
 raw = open(P, "rb").read(); n = struct.unpack("<I", raw[12:16])[0]; J = json.loads(raw[20:20 + n]); BIN = bytearray(raw[28 + n:28 + n + struct.unpack("<I", raw[20 + n:24 + n])[0]])
 OUTER = ("Wiper", "Frit", "Seal", "Gap", "Steel", "Damper", "Caliper", "Spring", "Engine", "Exhaust", "Chassis", "Tube", "Rope", "Mirror_Case") # never part of a cabin, or wanted from the seat too
 CT = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -44,6 +45,9 @@ def walk(i, M):
         f |= flat & (wide < .82) & (mid[:, 1] > SEAT) & (mid[:, 1] < LOW - .04) & (mid[:, 2] > SCREEN - 2.2) & (mid[:, 2] < SCREEN)
         f |= small & (wide < .66) & (mid[:, 1] > SEAT) & (mid[:, 1] < TOP - .20) & (mid[:, 2] > SCREEN - 2.0) & (mid[:, 2] < SCREEN - .9)
         if name.startswith("In_"): f[:] = True # the builder knows that this is cabin
+        if whole: # small pieces stay or go in one piece, only large ones are cut
+            e = hi - lo; o = (hi + lo) / 2; one = e.max(1) < 1.0; stay = (o[:, 1] > LOW + .05) & ((o[:, 1] > TOP - .16) | (np.abs(o[:, 0]) > .55) | (o[:, 2] < EDGE - 1.25)) & ~((np.abs(o[:, 0]) < .25) & (e[:, 0] < .5) & (o[:, 2] > EDGE - .45))
+            f = np.where(one[tl], f & ~stay[tl], f & ~((mid[:, 1] > LOW + .05) & ((mid[:, 1] > TOP - .13) | (np.abs(mid[:, 0]) > .58) | (mid[:, 2] < EDGE - 1.25))))
         if not f.any(): continue
         moved += int(f.sum()); print("KM   ", nd.get("name"), name, int(f.sum()), "of", len(f)); tri = ix.reshape(-1, 3)
         if dry: continue

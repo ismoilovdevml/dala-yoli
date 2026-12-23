@@ -247,7 +247,9 @@ func setup(k: String) -> void:
 					var p0: Vector3 = rel * vs[ids[j]]; var p1: Vector3 = rel * vs[ids[j + 1]]; var p2: Vector3 = rel * vs[ids[j + 2]]; var nn: Vector3 = (p1 - p0).cross(p2 - p0).normalized(); if absf(nn.z) > .18 and absf(nn.x) < .75 and maxf(p0.z, maxf(p1.z, p2.z)) > float(scr[3]) - .15: tris.append_array([p0, p1, p2])
 				film = screen.material(rel)
 			if nm == Cockpit.PANES.get(k, ""): panes.append(q)
-			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, .14); q.roughness = .02; hazes.append(q)
+			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, _haze()); q.roughness = .02; hazes.append(q)
+			if nm.contains("Grille"): q.albedo_color = Color(.16, .16, .17)
+			if nm.contains("Soft_top"): q.uv1_scale = Vector3.ONE * 40; q.normal_scale = .5; q.roughness_texture = null; q.roughness = .92
 			if nm.begins_with("Chrome"): q.metallic = 1.0; q.roughness = .14
 			if nm.begins_with("Lens_Tail"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.55, .02, .015, .6); q.roughness = .05
 			for lamp: String in ["LED_Red", "Lens_Red", "Lens_Tail", "LED", "Projector"]: # exported names carry suffixes such as "LED.001"
@@ -272,6 +274,7 @@ func setup(k: String) -> void:
 	if not sport: gear_parts.build(self) # low cars hide theirs
 	set_lights(lights_on); _lamps(); repaint()
 
+func _haze() -> float: return .05 if look == "porsche" else .14 # its lamps have two covers
 func _tint() -> float: return .16 if spec.get("open", false) else .55 # only closed cars have dark windows
 
 func repaint() -> void:
@@ -528,7 +531,7 @@ func toggle_winch() -> String:
 ## Seen from the driver's seat: clear windows, dashboard on, and trim instead of body paint on the inside of the shell.
 func clear_glass(on: bool) -> void:
 	for q in glass: q.albedo_color.a = .06 if on else _tint()
-	for q in hazes: q.albedo_color.a = .03 if on else .14 # the Bronco has its windscreen in this material
+	for q in hazes: q.albedo_color.a = .03 if on else _haze() # the Bronco has its windscreen in this material
 	if on and cockpit == null: cockpit = Cockpit.new(); add_child(cockpit); cockpit.build(self)
 	if cockpit: cockpit.visible = on
 	steering_wheel.visible = not on

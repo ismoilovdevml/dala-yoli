@@ -12,7 +12,7 @@ C = dict(
     runner06=dict(L=4.80, tyre='^Tyres', names=[('^Main_Paint', 'Paint'), ('^Glass', 'Glass'), ('^Tail_Lights', 'Lens_Tail'), ('^Chrome|^Mirrors', 'Chrome')], colors={'Paint': (.40, .012, .010)}),
     hummer=dict(L=5.0, tyre='^tire', inside='Leather|Fabric|Cerpet|floor_F|^seat|stitches|Gold|SW_|Airbag|[Ss]creen|Speaker|Sepaker|Star_Black|SQ_Plas|LineP_', names=[('^CarPaint', 'Paint'), ('^Windows1|^D_glass', 'Glass'), ('^Light_glass1', 'Lens_Clear'), ('^red_glass', 'Lens_Tail'), ('^Light_Cold', 'LED'), ('^Chrome1', 'Chrome')]),
     jeep41=dict(L=4.33, tyre='^tyre$', brake='^calliper', inside='^interior$|^blk_mat_1$|^nrm_tex', drop='^Shadow', names=[('^bodypaint_A', 'Paint'), ('^Back_Glass', 'Glass'), ('^Outer_glass|^Glass$|^light_gls|^White_Glass', 'Lens_Clear'), ('^Red_Glass', 'Lens_Tail')]),
-    lc250=dict(L=4.925, tyre='^(side_)?tire', inside='Cuero|^floor|^seatb|^display|^roof$|^red_plastic|^gray_plastic', names=[('^CarPaint$', 'Paint'), ('^Window|^Dark_glass', 'Glass'), ('^Light_glass', 'Lens_Clear'), ('^red_glasss', 'Lens_Tail'), ('^mirror', 'Chrome')]),
+    lc250=dict(L=4.925, faces=380000, tyre='^(side_)?tire', inside='Cuero|^floor|^seatb|^display|^roof$|^red_plastic|^gray_plastic', names=[('^CarPaint$', 'Paint'), ('^Window|^Dark_glass', 'Glass'), ('^Light_glass', 'Lens_Clear'), ('^red_glasss', 'Lens_Tail'), ('^mirror', 'Chrome')]),
     lc300vx=dict(L=4.985, tyre='Suspension_B1', inside='Cabin|Dashboard', drop='Engine', names=[('1350010001', 'Paint'), ('Glass_011', 'Glass'), ('Glass_Light', 'Lens_Clear'), ('^phong1', 'Lens_Tail'), ('Mirror', 'Chrome')]),
     porsche=dict(L=4.573, tyre='Wheel1A', brake='Callipers', inside='Interior', names=[('Paint_', 'Paint'), ('Window', 'Glass'), ('^RED_GLASS', 'Lens_Tail')]),
     mustang=dict(L=4.82, tyre='Wheel1A', brake='Callipers|phong4', inside='Interior|in_emiss', names=[('2024Paint', 'Paint'), ('2024Window', 'Glass'), ('red_glass', 'Lens_Tail'), ('orange_glass', 'Lens_Clear'), ('mirror', 'Chrome')]),
@@ -80,7 +80,7 @@ if have > room: # the heaviest materials give most: everything above one common 
     for _ in range(40): p = (a + b_) / 2; t = sum(count(o) ** p * 6000 ** (1 - p) for o in big); a, b_ = (p, b_) if t < room else (a, p)
     lim = a
     for o in big:
-        r = (count(o) ** lim * 6000 ** (1 - lim)) / count(o); only([o]); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = r; print('KM thinner', name(o), count(o), '-> x%.2f' % r); bpy.ops.object.modifier_apply(modifier='d')
+        r = (count(o) ** lim * 6000 ** (1 - lim)) / count(o); only([o]); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.0001); bpy.ops.object.mode_set(mode='OBJECT'); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = r; print('KM thinner', name(o), count(o), '-> x%.2f' % r); bpy.ops.object.modifier_apply(modifier='d')
         if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
 # ---- wheels: found by the tyres, then every loose piece that lies wholly inside the drum of a wheel turns with it
