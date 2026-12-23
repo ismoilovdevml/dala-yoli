@@ -14,6 +14,7 @@ var eye := Vector3.ZERO
 var rear: SubViewport       # what the mirrors show
 var back := Camera3D.new()
 var plates := 0
+var seen := []             # tests: size and place of what was taken for a mirror
 var fill := OmniLight3D.new()
 var rim: Node3D
 var needles: Array[Node3D] = []
@@ -45,7 +46,7 @@ func build(c: Vehicle) -> void:
 	car = c; var q: Array = SCREEN[c.look]; var up: float = c.spec.lift; var low: float = q[0] + up; var far: float = q[1]; var top: float = q[2] + up
 	eye = Vector3(.36, minf(low + .25, top - .13), float(q[3]) - .32); var w := Vector3(.36, eye.y - .315, eye.z + .47); var dz := w.z + .13; far = maxf(far, dz + .25); var h := minf(low - .015, eye.y - .16)
 	fill.position = eye + Vector3(-.36, .05, .15); fill.omni_range = 1.9; fill.light_cull_mask = 2; fill.light_specular = .1; fill.light_volumetric_fog_energy = 0; add_child(fill)
-	eye = EYE.get(c.look, eye); _mirrors(top)
+	eye = EYE.get(c.look, eye); _mirrors(top, low)
 	if c.kind in OWN: return
 	var soft := _mat(Color(.035, .036, .038), .85); var mid := _mat(Color(.10, .098, .095), .8); var dark := _mat(Color(.012, .012, .013), .5); var trim := _mat(Color(.42, .43, .44), .35, .8)
 	_sweep(PackedVector2Array([Vector2(far + .05, h), Vector2(dz + .08, h + .012), Vector2(dz + .02, h - .003), Vector2(dz, h - .04), Vector2(dz + .02, h - .10)]), -.76, .76, soft)
@@ -76,24 +77,32 @@ func build(c: Vehicle) -> void:
 	var tube := CylinderMesh.new(); tube.top_radius = .035; tube.bottom_radius = .035; tube.height = .22; _part(tube, dark, Vector3(0, 0, .12), Vector3(PI / 2, 0, 0), column)
 
 ## Finds the housings of the outer mirrors in the car model and hangs a third one under the roof.
-func _mirrors(top: float) -> void:
+func _mirrors(top: float, low: float) -> void:
 	rear = SubViewport.new(); rear.size = Vector2i(768, 224); rear.render_target_update_mode = SubViewport.UPDATE_DISABLED; rear.positional_shadow_atlas_size = 0; rear.mesh_lod_threshold = 4.0; rear.scaling_3d_scale = 1.0; rear.use_occlusion_culling = false; add_child(rear); rear.add_child(back)
 	back.keep_aspect = Camera3D.KEEP_WIDTH; back.fov = 96; back.near = .3; back.far = 1600; back.cull_mask = 0xFFFFF ^ 2; back.current = true
 	var e: Environment = car.weather.env.duplicate() if "env" in car.weather and car.weather.env is Environment else null
 	if e: e.volumetric_fog_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; e.sdfgi_enabled = false; e.glow_enabled = false; back.environment = e
-	var case := _mat(Color(.02, .02, .022), .6); plates = 1; _box(Vector3(.262, .078, .02), case, Vector3(0, top - .085, eye.z + .40), Vector3(.10, .20, 0)); _glass(Vector2(.246, .062), Vector3(0, top - .085, eye.z + .40), Vector3(.10, .20, 0), Vector2(.30, .70), .011)
+	var case := _mat(Color(.02, .02, .022), .6); plates = 1; _box(Vector3(.216, .062, .02), case, Vector3(0, top - .07, eye.z + .52), Vector3(.10, .20, 0)); _glass(Vector2(.202, .050), Vector3(0, top - .07, eye.z + .52), Vector3(.10, .20, 0), Vector2(.30, .70), .011)
 	for sd: float in [1.0, -1.0]:
 		var P: Array[Vector3] = []; var wide := 0.0
 		for mi: MeshInstance3D in car.body.find_children("*", "MeshInstance3D", true, false) + ([car.body] if car.body is MeshInstance3D else []):
 			var rel := car.global_transform.affine_inverse() * mi.global_transform
 			for i in mi.mesh.get_surface_count():
 				for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-					var q := rel * v; if q.x * sd > .80 and q.y > eye.y - .40 and q.y < eye.y + .16 and q.z > eye.z + .05 and q.z < eye.z + 1.25: P.append(q); wide = maxf(wide, q.x * sd)
-		if P.size() < 12: continue
-		var box := AABB(); var first := true
-		for q in P: if q.x * sd > wide - .15: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
-		if box.size.y < .07 or box.size.y > .40 or box.size.z > .45: continue
-		plates += 1; _glass(Vector2(clampf(box.size.x * .88, .12, .24), clampf(box.size.y * .74, .08, .22)), Vector3(box.get_center().x, box.get_center().y, box.position.z), Vector3(0, -.16 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .006)
+					var q := rel * v; if q.x * sd > .80 and q.y > eye.y - .40 and q.y < eye.y + .16 and q.z > eye.z + .05 and q.z < eye.z + 1.25 and q.y > low - .10: P.append(q); wide = maxf(wide, q.x * sd)
+		var box := AABB()
+		for step in 5: # raise the lower limit until only the housing is left, not the fender under it
+			var floor_ := low - .10 + step * .07; var Q := P.filter(func(q: Vector3) -> bool: return q.y > floor_); if Q.size() < 12: break
+			wide = 0.0; for q: Vector3 in Q: wide = maxf(wide, q.x * sd)
+			box = _around(Q.filter(func(q: Vector3) -> bool: return q.x * sd > wide - .12)); if box.size.y > .05 and box.size.y < .34 and box.size.z < .30: break
+		seen.append([P.size(), box.position.snappedf(.01), box.size.snappedf(.01)]); if box.size.y < .05 or box.size.y > .34 or box.size.z > .30: continue
+		var near := box.grow(.012); var full := _around(P.filter(func(q: Vector3) -> bool: return q.x * sd > maxf(wide - .25, .83) and q.y > near.position.y and q.y < near.end.y and q.z > near.position.z - .05 and q.z < near.end.z))
+		plates += 1; _glass(Vector2(clampf(full.size.x * .84, .10, .22), clampf(box.size.y * .74, .07, .20)), Vector3(full.get_center().x - sd * .025, box.get_center().y, full.position.z), Vector3(0, .10 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .010)
+
+func _around(a: Array) -> AABB:
+	var b := AABB(a[0], Vector3.ZERO) if a.size() > 0 else AABB()
+	for q: Vector3 in a: b = b.expand(q)
+	return b
 
 func _glass(size: Vector2, at: Vector3, rot: Vector3, part: Vector2, off: float) -> void:
 	var q := QuadMesh.new(); q.size = size; var m := ShaderMaterial.new(); m.shader = load("res://shaders/mirror.gdshader"); m.set_shader_parameter("rear", rear.get_texture()); m.set_shader_parameter("part", part); m.set_shader_parameter("shape", size); var b := Basis.from_euler(rot); _part(q, m, at - b.z * off, (b * Basis(Vector3.UP, PI)).get_euler())
