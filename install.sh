@@ -19,6 +19,7 @@ main() {
 		fail "this installer is for macOS. On Windows use install.ps1; on Linux run the game from source, see the README."
 	fi
 	if [ -n "${DALA_WAIT:-}" ]; then
+		cd "$DIR" # the game was started inside the folder that is about to be replaced
 		trap 'open "$DIR/$APP"' EXIT
 		i=0; while kill -0 "$DALA_WAIT" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 1; i=$((i + 1)); done
 	fi
