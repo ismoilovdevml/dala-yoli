@@ -37,7 +37,7 @@ func _sweep(p: PackedVector2Array, x0: float, x1: float, m: Material) -> void:
 	_part(s.commit(), m, Vector3.ZERO)
 
 func build(c: Vehicle) -> void:
-	car = c; var q: Array = SCREEN[c.kind]; var up: float = c.spec.lift; var low: float = q[0] + up; var far: float = q[1]; var top: float = q[2] + up
+	car = c; var q: Array = SCREEN[c.look]; var up: float = c.spec.lift; var low: float = q[0] + up; var far: float = q[1]; var top: float = q[2] + up
 	eye = Vector3(.36, minf(low + .25, top - .13), float(q[3]) - .32); var w := Vector3(.36, eye.y - .315, eye.z + .47); var dz := w.z + .13; far = maxf(far, dz + .25); var h := minf(low - .015, eye.y - .16)
 	fill.position = eye + Vector3(-.36, .05, .15); fill.omni_range = 1.9; fill.light_cull_mask = 2; fill.light_specular = .1; fill.light_volumetric_fog_energy = 0; add_child(fill)
 	if c.kind in OWN: return

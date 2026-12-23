@@ -35,7 +35,7 @@ func material(to_car: Transform3D) -> ShaderMaterial:
 
 ## tris: windscreen triangles in car space.
 func build(c: Vehicle, tris: PackedVector3Array) -> void:
-	car = c; var q: Array = Cockpit.SCREEN[c.kind]; var up: float = c.spec.lift; base = Vector3(0, float(q[0]) + up, q[1]); var top := Vector3(0, float(q[2]) + up, q[3]); along = (top - base).normalized(); out = Vector3(0, -along.z, along.y); if out.z < 0: out = -out
+	car = c; var q: Array = Cockpit.SCREEN[c.look]; var up: float = c.spec.lift; base = Vector3(0, float(q[0]) + up, q[1]); var top := Vector3(0, float(q[2]) + up, q[3]); along = (top - base).normalized(); out = Vector3(0, -along.z, along.y); if out.z < 0: out = -out
 	off.resize(GX * GS); off.fill(-9.0); var lo := 9.0; var hi := -9.0; var wide := 0.0
 	for i in range(0, tris.size(), 3): # rasterise the glass into a small height map
 		var a := _flat(tris[i]); var b := _flat(tris[i + 1]); var d := _flat(tris[i + 2])

@@ -31,7 +31,7 @@ static func _span(o: Node3D, a: Vector3, b: Vector3, thick := 1.0) -> void:
 	var d := b - a; var l := maxf(d.length(), .01); var y := d / l; var x := y.cross(Vector3.BACK if absf(y.z) < .9 else Vector3.RIGHT).normalized(); o.transform = Transform3D(Basis(x * thick, y * l, x.cross(y) * thick), (a + b) * .5)
 
 func build(c: Vehicle) -> void:
-	car = c; var steel := _mat(Color(.045, .045, .048), .6, .5); var rod := _mat(Color(.75, .76, .78), .18, 1.0); var body := _mat(DAMPER[c.kind], .4, .2); var spring := _mat({"def110": Color(.5, .5, .5), "rock-crawler": Color(.62, .04, .03)}.get(c.kind, Color(.03, .03, .032)), .45, .2)
+	car = c; var steel := _mat(Color(.045, .045, .048), .6, .5); var rod := _mat(Color(.75, .76, .78), .18, 1.0); var body := _mat(DAMPER.get(c.kind, Color(.62, .04, .03)), .4, .2); var spring := _mat({"def110": Color(.5, .5, .5), "rock-crawler": Color(.62, .04, .03)}.get(c.kind, Color(.03, .03, .032)), .45, .2)
 	for w in c.wheels:
 		var half := .16; var box := AABB(); for m: MeshInstance3D in ([w.node] if w.node is MeshInstance3D else []) + w.node.find_children("*", "MeshInstance3D", true, false): box = box.merge(m.get_aabb())
 		if box.size.x > .1: half = box.size.x * .5 * c.spec.wheel

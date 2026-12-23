@@ -217,7 +217,7 @@ func _water() -> void:
 	shore_b = _bytes("shore.bin"); var foam := load("res://assets/ground/foam.png"); var si := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGH, shore_b); var shore := ImageTexture.create_from_image(si)
 	var sea := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore}); sea_node = _still(_disc(), sea, Vector3(0, .001, 0)); sea_node.custom_aabb = AABB(Vector3(-14000, -3, -14000), Vector3(28000, 6, 28000))
 	var lm := PlaneMesh.new(); lm.size = Vector2(info.lake.get("w", 860), info.lake.get("d", 620)); lm.subdivide_width = 170; lm.subdivide_depth = 120
-	var lake := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore, swell = 0.0, deep = Color(.012, .17, .20), shallow = Color(.10, .47, .46)}); _still(lm, lake, Vector3(info.lake.x, info.lake.level, info.lake.z))
+	var lake := mat("sea", {wn = wn, foam_tex = foam, shore_tex = shore, swell = 0.0, deep = Color(.022, .040, .044) if place == "isles" else Color(.012, .17, .20), shallow = Color(.13, .125, .085) if place == "isles" else Color(.10, .47, .46)}); _still(lm, lake, Vector3(info.lake.x, info.lake.level, info.lake.z))
 	var rm := mat("water", {wn = wn, foam_tex = foam, river = true, deep = Color(.02, .10, .09), shallow = Color(.13, .33, .28)})
 	waters = [sea, lake, rm]
 	for r in info.river_rows.size():
@@ -273,7 +273,7 @@ const FLORA := {
 	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
 	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["oak", "oak", "oak", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(.98, .90, 1.10), Color(1.0, 1.1, .85)],
 		stem = [Color(1.02, .68, .54), Color(1.02, .68, .54), Color(.95, .68, .56), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)},
-	isles = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], shrub = [Color(2.1, 1.55, .35), Color(1.0, 1.15, .85)], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)}}
+	isles = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], shrub = [Color(1.7, 1.25, .30), Color(1.0, 1.15, .85)], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)}}
 
 func _plants() -> void:
 	var P := "res://assets/plants/"; var F: Dictionary = FLORA.get(place, FLORA.world); var t := meshes_of(P + F.file); girth = F.girth

@@ -261,7 +261,7 @@ func _camera(dt: float) -> void:
 			if cam_pos == Vector3.ZERO: cam_pos = want - fo
 			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
 			p.y = maxf(p.y, world.height(p.x, p.z) + .55); p.y = maxf(p.y, world.water(p.x, p.z) + .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
-		2: var hd: Vector2 = Vehicle.HOOD[car.kind]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); cam.look_at_from_position(b + sh * .6, b + t.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), t.basis.y)
+		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); cam.look_at_from_position(b + sh * .6, b + t.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), t.basis.y)
 		3: var b := t * Vector3(1.75, .72, -1.9); b.y = maxf(b.y, world.height(b.x, b.z) + .3); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
 		4:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:

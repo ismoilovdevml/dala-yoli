@@ -19,6 +19,20 @@ const SPECS := {
 	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55, engine = "crawler", nose = 0.5, solid = "fr"},
 	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6, engine = "race", nose = 0.5, solid = "r"},
 }
+## Road cars. front: share of the torque that goes to the front wheels; drag: air resistance, N per (m/s)^2; press: downforce, N per (m/s)^2;
+## stiff: how directly the tyre answers; axle: half track, front and rear axle ahead of the middle, wheel radius, m. Weights and outputs are those of the real cars.
+const SPORTS := {
+	"porsche": {title = "Porsche 911 Carrera S", mass = 1590.0, torque = 530.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.24, com = .50, engine = "flat6", nose = .39, solid = "", front = 0.0, drag = .38, press = .10, stiff = 38.0, brake = 1.25, axle = [.80, 1.20, -1.25, .345]},
+	"mustang": {title = "Ford Mustang GT", mass = 1800.0, torque = 567.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.12, com = .54, engine = "v8", nose = .53, solid = "", front = 0.0, drag = .48, press = .02, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
+	"challenger": {title = "Dodge Challenger Hellcat", mass = 2020.0, torque = 889.0, hz = 1.7, bump = .09, droop = .10, wheel = 1.0, lift = 0.0, grip = 1.10, com = .56, engine = "v8sc", nose = .56, solid = "", front = 0.0, drag = .56, press = .03, stiff = 30.0, brake = 1.2, axle = [.81, 1.47, -1.48, .355]},
+	"huracan": {title = "Lamborghini Huracán", mass = 1560.0, torque = 600.0, hz = 2.3, bump = .06, droop = .07, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v10", nose = .43, solid = "", front = .32, drag = .47, press = .35, stiff = 42.0, brake = 1.35, axle = [.83, 1.31, -1.31, .345]},
+	"ferrari": {title = "Ferrari 488 GTB", mass = 1545.0, torque = 760.0, hz = 2.2, bump = .065, droop = .075, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v8t", nose = .415, solid = "", front = 0.0, drag = .41, press = .40, stiff = 42.0, brake = 1.35, axle = [.83, 1.32, -1.33, .345]},
+	"sl300": {title = "Mercedes-Benz 300 SL Roadster", mass = 1400.0, torque = 275.0, hz = 1.45, bump = .09, droop = .11, wheel = 1.0, lift = 0.0, grip = .78, com = .52, engine = "old6", nose = .48, solid = "", front = 0.0, drag = .46, press = 0.0, stiff = 21.0, brake = .95, axle = [.71, 1.20, -1.20, .335]},
+	"bmw507": {title = "BMW 507 Roadster", mass = 1420.0, torque = 237.0, hz = 1.4, bump = .09, droop = .11, wheel = 1.0, lift = 0.0, grip = .77, com = .52, engine = "old8", nose = .50, solid = "r", front = 0.0, drag = .50, press = 0.0, stiff = 21.0, brake = .95, axle = [.72, 1.24, -1.24, .335]},
+}
+## Low road tyres are lost on soft ground.
+const ROAD_TYRE := {mud = .55, sand = .60, snow = .62, packed = .72, grass = .74, forest = .72, dirt = .84, ash = .66, riverbed = .74, gravel = .80, rock = .86}
+static func of(k: String) -> Dictionary: return SPECS[k] if SPECS.has(k) else SPORTS[k]
 static var last := "lc300" # taken along to a map that has no save yet
 static var last_tunes := {}
 static var SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
@@ -33,7 +47,14 @@ const ENGINES := {
 	"turbo": {peak = 2200.0, peak_to = 4600.0, red = 6100.0, low = .62, lag = 2.8, hold = .9, shift = .13, final = 3.7, gears = [4.7, 3.0, 2.15, 1.77, 1.52, 1.27, 1.0, .85]},
 	"six": {peak = 3200.0, peak_to = 4700.0, red = 6000.0, low = .62, lag = 0.0, hold = 1.0, shift = .22, final = 3.9, gears = [4.2, 2.7, 1.85, 1.4, 1.0, .8]},
 	"crawler": {peak = 2000.0, peak_to = 4600.0, red = 6300.0, low = .8, lag = 0.0, hold = 1.6, shift = .16, final = 5.1, gears = [3.0, 1.9, 1.3, 1.0]},
-	"race": {peak = 3600.0, peak_to = 6200.0, red = 7200.0, low = .5, lag = 0.0, hold = 1.1, shift = .10, final = 4.6, gears = [3.1, 2.1, 1.55, 1.2, 1.0]}}
+	"race": {peak = 3600.0, peak_to = 6200.0, red = 7200.0, low = .5, lag = 0.0, hold = 1.1, shift = .10, final = 4.6, gears = [3.1, 2.1, 1.55, 1.2, 1.0]},
+	"flat6": {peak = 2300.0, peak_to = 5200.0, red = 7500.0, low = .60, lag = 4.5, hold = .8, shift = .05, up = .96, fly = .17, final = 3.39, gears = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61]},
+	"v8": {peak = 4200.0, peak_to = 6000.0, red = 7500.0, low = .66, lag = 0.0, hold = .9, shift = .12, up = .95, fly = .22, final = 3.55, gears = [4.70, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, .85, .69, .64]},
+	"v8sc": {peak = 3000.0, peak_to = 5700.0, red = 6300.0, low = .72, lag = 0.0, hold = 1.0, shift = .11, up = .95, fly = .26, final = 2.62, gears = [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, .84, .67]},
+	"v10": {peak = 5500.0, peak_to = 7700.0, red = 8500.0, low = .62, lag = 0.0, hold = .9, shift = .05, up = .97, fly = .14, final = 4.10, gears = [3.13, 2.18, 1.63, 1.29, 1.03, .84, .67]},
+	"v8t": {peak = 2900.0, peak_to = 5800.0, red = 8000.0, low = .58, lag = 5.0, hold = .8, shift = .05, up = .97, fly = .15, final = 4.38, gears = [3.08, 2.19, 1.63, 1.29, 1.03, .84, .69]},
+	"old6": {peak = 3800.0, peak_to = 5700.0, red = 6400.0, low = .70, lag = 0.0, hold = 1.0, shift = .34, up = .93, fly = .30, final = 3.42, gears = [3.34, 1.97, 1.39, 1.0]},
+	"old8": {peak = 3200.0, peak_to = 4700.0, red = 5500.0, low = .74, lag = 0.0, hold = 1.0, shift = .36, up = .92, fly = .32, final = 3.70, gears = [3.39, 2.07, 1.36, 1.0]}}
 ## Depth of the rut a tyre presses into the ground, m. shaders/terrain.gdshader lowers the ground by the same amounts.
 const RUT := {"mud": .11, "snow": .10, "sand": .06, "dirt": .02, "forest": .015, "grass": .012, "riverbed": .02, "ash": .03, "packed": .04}
 
@@ -77,6 +98,10 @@ var tune: Dictionary = STOCK
 var paint: Array = []       # [material, its own colour, its own texture]
 var tyre: Dictionary = {}   # grip of the fitted tyres by surface
 var ignition := true
+var sport := false          # a low road car
+var aids := true            # traction and stability control; off lets the tail slide
+var look := "lc300"          # the model it wears
+var ground := ""            # tests: one surface everywhere
 var crank := 0.0            # the starter is turning, s
 var parked := false         # handbrake left on
 
@@ -157,22 +182,25 @@ signal splash(at: Vector3, strength: float)
 var was_wet := false
 
 func setup(k: String) -> void:
-	kind = k; spec = SPECS[k].duplicate(); tune = STOCK.duplicate(); for q: String in tunes.get(k, {}): if tune.has(q): tune[q] = int(tunes[k][q])
-	var up: float = LIFT[tune.lift][1]; spec.lift += up; spec.com += up * .7; spec.hz *= RIDE[tune.ride][1]; spec.torque *= POWER[tune.power][1]; tyre = TYRES[tune.tyre][1]; paint.clear(); ignition = true; crank = 0.0; motor = ENGINES[spec.engine]; winch = false; rope = null; cockpit = null; boost = 0; drown = 0
+	kind = k; spec = of(k).duplicate(); sport = SPORTS.has(k); aids = true; tune = STOCK.duplicate(); for q: String in tunes.get(k, {}): if tune.has(q): tune[q] = int(tunes[k][q])
+	var up: float = LIFT[tune.lift][1]; spec.lift += up; spec.com += up * .7; spec.hz *= RIDE[tune.ride][1]; spec.torque *= POWER[tune.power][1]; tyre = TYRES[tune.tyre][1].duplicate()
+	if sport: for q: String in ROAD_TYRE: tyre[q] = tyre.get(q, 1.0) * ROAD_TYRE[q]
+	paint.clear(); ignition = true; crank = 0.0; motor = ENGINES[spec.engine]; winch = false; rope = null; cockpit = null; boost = 0; drown = 0
 	for c in get_children(): c.free()
 	wheels.clear(); head.clear(); lamp_mats.clear(); glow.clear()
 	mass = spec.mass; center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.com - .08, .05); var m: float = mass
-	inertia = Vector3(m * 1.85, m * 2.0, m * .58); can_sleep = false; continuous_cd = true; contact_monitor = true; max_contacts_reported = 6; linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = .15
+	inertia = Vector3(m * 1.35, m * 1.5, m * .36) if sport else Vector3(m * 1.85, m * 2.0, m * .58); can_sleep = false; continuous_cd = true; contact_monitor = true; max_contacts_reported = 6; linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = .15
 	low_range = false; rear_only = false
 	var pm := PhysicsMaterial.new(); pm.friction = .35; pm.bounce = .05; physics_material_override = pm
-	var scene: Node = load("res://assets/cars/%s.glb" % k).instantiate(); add_child(scene)
+	var own := ResourceLoader.exists("res://assets/cars/%s.glb" % k); look = k if own else "lc300"; var scene: Node = load("res://assets/cars/%s.glb" % look).instantiate(); add_child(scene)
 	body = scene.find_child("Body", true, false); body.position.y += spec.lift; steering_wheel = scene.find_child("Steering_Wheel", true, false); steering_wheel.reparent(body); wheel_at = to_local(steering_wheel.global_position)
 	for c in scene.find_children("Spare_Wheel*", "Node3D", true, false):
 		if c.get_parent() != body: c.reparent(body)
-	var tris := PackedVector3Array(); screen = Windscreen.new(); screen.name = "Windscreen"; var scr: Array = Cockpit.SCREEN[k]
+	var tris := PackedVector3Array(); screen = Windscreen.new(); screen.name = "Windscreen"; var scr: Array = Cockpit.SCREEN[look]
 	overlays.clear(); glass.clear(); panes.clear(); var ds: Shader = load("res://shaders/dirt.gdshader")
 	for n in ["FL", "FR", "RL", "RR"]:
 		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
+		if sport: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
 		w.rest.x *= 1.03; w.node.position = w.rest; wheels.append(w)
 	center_of_mass = Vector3(0, spec.com - .08, lerpf(wheels[2].rest.z, wheels[0].rest.z, spec.nose))
 	snorkel = scene.find_child("*norkel*", true, false) != null or k in ["hilux", "lc70", "lc200", "defender", "rock-crawler"]
@@ -203,16 +231,16 @@ func setup(k: String) -> void:
 			elif not on_body: q.next_pass = _overlay(ov, nm)
 			if film: (q.next_pass if q.next_pass else q).next_pass = film
 	var L: float = wheels[0].rest.z - wheels[2].rest.z; var crawler := k == "rock-crawler"
-	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
+	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.78, .50, L + 1.65), Vector3(0, .52, -.05)], [Vector3(1.25, .42, 1.9), Vector3(0, .98, -.25)]] if sport else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
 		var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = b[0]; x.margin = .04; c.shape = x; c.position = b[1]; add_child(c)
 	for sd in [-.62, .62]:
 		var l := SpotLight3D.new(); l.position = Vector3(sd, .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
 	for side in 2:
-		for at: Vector3 in LAMPS[k][side]:
+		for at: Vector3 in LAMPS[look][side]:
 			for sd in [-1.0, 1.0]:
 				if side == 0: _glow(Vector3(at.x * sd, at.y, at.z), "head" if at.y > .8 else "fog")
 				else: _glow(Vector3(at.x * sd, at.y, at.z), "tail"); _glow(Vector3((at.x - .02) * sd, at.y - .10, at.z), "back")
-	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[k][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
+	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[look][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
 	body.add_child(screen); screen.transform = global_transform.affine_inverse() * body.global_transform; screen.transform = screen.transform.affine_inverse(); screen.build(self, tris)
 	gear_parts = RunningGear.new(); add_child(gear_parts); gear_parts.build(self)
 	set_lights(lights_on); _lamps(); repaint()
@@ -274,6 +302,7 @@ func place(at: Vector3, yaw: float) -> void:
 	gear = 1; reset_physics_interpolation()
 
 func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
+	if ground != "": return ground
 	if absf(p.y - world.height(p.x, p.z)) > .12: return "rock"
 	if world.on_road(p.x, p.z): return "snow" if weather.snow > .8 else "asphalt"
 	var m := world.surface(p.x, p.z); var alt := p.y - World.snow_line(p.x, p.z)
@@ -304,8 +333,11 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		st.linear_velocity = Vector3(v0.x, st.linear_velocity.y, v0.z); st.angular_velocity = w0; break
 	var a := (st.linear_velocity - v0) / dt; prev_v = st.linear_velocity; prev_w = st.angular_velocity; g_force = g_force.lerp(T.basis.inverse() * a / 9.81, .12)
 	# steering: slower and shallower with speed; let go of and the wheels run straight by themselves (caster)
-	var lim := lerpf(.62, .15, clampf(av / 34.0, 0, 1) ** .85); var goal := steer_in * lim; var back := absf(goal) < absf(steer) or goal * steer < 0
-	steer = move_toward(steer, goal, dt * lerpf(2.2, .85, clampf(av / 25.0, 0, 1)) * ((1.25 + clampf(av / 6.0, 0, 1) * .6) if back else 1.0) * (.85 if aired and av < 4 else 1.0))
+	var lim := lerpf(.62, .15, clampf(av / 34.0, 0, 1) ** .85); var beta := 0.0
+	if sport and speed > 5.0: # when the tail comes round, the caster turns the front wheels towards where the car is really going; the driver adds to that
+		var lv := T.basis.inverse() * (st.linear_velocity + st.angular_velocity.cross(fwd * wheels[0].rest.z)); beta = clampf(atan2(lv.x, maxf(lv.z, 1.0)), -.65, .65); var over := maxf(absf(beta) - .06, 0.0) * signf(beta); beta = over * (.75 if steer_in * beta >= 0 or steer_in == 0 else .55)
+	var goal := clampf(steer_in * lim + beta, -.68, .68); var back := absf(goal) < absf(steer) or goal * steer < 0
+	steer = move_toward(steer, goal, dt * lerpf(2.2, .85, clampf(av / 25.0, 0, 1)) * (1.0 + 2.2 * minf(absf(beta) * 6.0, 1.0)) * ((1.25 + clampf(av / 6.0, 0, 1) * .6) if back else 1.0) * (.85 if aired and av < 4 else 1.0))
 	# the ground pulls at the rim: uneven drag left and right, side forces, stones and the walls of a rut
 	var align := 0.0; for w in wheels: if w.front and w.contact: align += (w.fx * (6e-5 if w.left else -6e-5) - w.side * 4e-6 + w.normal.dot(T.basis.x) * w.load * 1.2e-5 + w.guide * w.load * 5e-5)
 	kick_v += (align * lerpf(1.0, .25, clampf(av / 28.0, 0, 1)) * 160.0 - kick * 420.0 - kick_v * 20.0) * dt; kick = clampf(kick + kick_v * dt, -.15, .15); var ang := steer + kick
@@ -347,7 +379,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		if l.contact and o.contact: var f := (l.s - o.s) * ks * bar; f = clampf(f, -l.load, o.load); l.load += f; o.load -= f
 		var lean := atan2(l.s - o.s, l.rest.x - o.rest.x) if solid else 0.0; l.tilt = lean; o.tilt = lean
 	# ---- drivetrain + tyres, substepped
-	var N := 8; var h := dt / N; var ratio := 0.0
+	var fly: float = motor.get("fly", .32); var stiff: float = spec.get("stiff", 26.0); var stop: float = spec.get("brake", 1.0); var N := 8; var h := dt / N; var ratio := 0.0
 	if shift_t > 0: shift_t -= dt
 	var red: float = motor.red; var fin: float = motor.final
 	if gear > 0: ratio = motor.gears[mini(gear, motor.gears.size()) - 1] * fin
@@ -356,7 +388,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var Iw := 1.9 * pow(spec.wheel, 2); var acc: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]; var vel: Array[Vector2] = []; var dirs: Array = []
 	for w in wheels:
 		var hd := (fwd * cos(w.turn) + T.basis.x * sin(w.turn)) if w.front else fwd; var f := (hd - w.normal * hd.dot(w.normal)).normalized(); var sd := w.normal.cross(f); var pv := st.linear_velocity + st.angular_velocity.cross(w.point - com); vel.append(Vector2(pv.dot(f), pv.dot(sd))); dirs.append([f, sd])
-	var thr := (throttle if shift_t <= 0 else .0) * (1.0 - .75 * drown); var two := rear_only and not low_range
+	var thr := (throttle if shift_t <= 0 else .0) * (1.0 - .75 * drown); var fs: float = 0.0 if rear_only and not low_range else spec.get("front", .5); var two := fs == 0.0
+	if sport and aids and speed > 1.0: # traction control: only as much torque as the driven tyres can use
+		var sl := 0.0; for w in wheels: if w.contact and (not w.front or fs > 0): sl = maxf(sl, w.w * w.r - av)
+		thr *= lerpf(1.0, .12, World.ss(.7 + av * .05, 2.6 + av * .12, sl))
 	if crank > 0: crank -= dt; engine = 24.0 + 5.0 * sin(crank * 55.0); if crank <= 0: ignition = true; engine = 125.0
 	var off := not ignition
 	if off: thr = 0.0
@@ -369,21 +404,21 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var e0 := engine; var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
 		if rpm > red: tq = 0
 		var te := tq * thr - (18.0 + engine * .13) * hold * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
-		var mean := 0.0; for w in wheels: mean += w.w * (.25 if not two else (0.0 if w.front else .5))
-		var inp := mean * ratio; var sr := clampf(inp / maxf(engine, 40), -1, 2); var tc := .0115 * engine * engine * (1.0 - sr) * (1.0 + .75 * maxf(1.0 - maxf(sr, 0), 0)); if sr > 1: tc *= .7
+		var mean := 0.0; for w in wheels: mean += w.w * .5 * (fs if w.front else 1.0 - fs)
+		var inp := mean * ratio; var sr := clampf(inp / maxf(engine, 40), -1, 2); var tc := (lerpf(.0115, .05, World.ss(.55, .9, sr)) if sport else .0115) * engine * engine * (1.0 - sr) * (1.0 + .75 * maxf(1.0 - maxf(sr, 0), 0)); if sr > 1: tc *= .7
 		if thr < .02 and brake > .1 and av < 1.5: tc *= .15
-		tc = clampf(tc, -350, spec.torque * 2.1); engine = clampf(engine + (te - tc) / .32 * h, 60, red / 9.549 * 1.06); var part := tc * ratio * .9
+		tc = clampf(tc, -350, spec.torque * 2.1); engine = clampf(engine + (te - tc) / fly * h, 60, red / 9.549 * 1.06); var part := tc * ratio * .9
 		if off: part = 0.0; engine = maxf(e0 - (150.0 * h if crank <= 0 else 0.0), 0.0)
 		for i in 4:
-			var w := wheels[i]; var drive := part * (.25 if not two else (0.0 if w.front else .5)); var sf: Array = SURF[w.surf]; var vx := vel[i].x; var vy := vel[i].y; var vs := Vector2(w.w * w.r - vx, -vy); var F := Vector2.ZERO
+			var w := wheels[i]; var drive := part * .5 * (fs if w.front else 1.0 - fs); var sf: Array = SURF[w.surf]; var vx := vel[i].x; var vy := vel[i].y; var vs := Vector2(w.w * w.r - vx, -vy); var F := Vector2.ZERO
 			if w.contact and w.load > 1:
-				var K := w.load * 26.0; var mu: float = sf[0] * spec.grip * tyre.get(w.surf, 1.0) * (1.0 - weather.wetness * (.14 if w.surf != "sand" else -.08)); mu *= clampf(1.12 - w.load / (share * 9.81) * .10, .72, 1.12) # load sensitivity
+				var K := w.load * stiff; var mu: float = sf[0] * spec.grip * tyre.get(w.surf, 1.0) * (1.0 - weather.wetness * (.14 if w.surf != "sand" else -.08)); mu *= clampf(1.12 - w.load / (share * 9.81) * .10, .72, 1.12) # load sensitivity
 				if w.water > .25: mu *= .85
 				if aired: mu *= 1.05 if w.surf == "rock" else 1.18
 				w.z += (vs - w.z * absf(w.w * w.r) / .40) * h; var lim2 := mu * (1.0 - .20 * clampf(vs.length() / 7.0, 0, 1)) * w.load; F = w.z * K + vs * w.load * .05
 				if F.length() > lim2: F = F.normalized() * lim2; w.z = w.z.limit_length(lim2 / K)
 			else: w.z = Vector2.ZERO
-			acc[i] += F / N; var bt := brake * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front or parked else 0.0)
+			acc[i] += F / N; var bt := brake * stop * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front or parked else 0.0)
 			if brake > 0 and av > 4 and absf(vs.x) > av * .28: bt *= .35 # ABS
 			var res: float = bt + (w.load * sf[1] * w.r if w.contact else 6.0) + w.water * absf(w.w) * 9.0; w.w += (drive - F.x * w.r) / Iw * h; w.w = move_toward(w.w, 0, res / Iw * h); w.slip = vs.length(); w.side = F.y
 		for i in [0, 2]: # differentials: solid when locked, otherwise the brakes hold back a wheel that spins, harder in low range, so the other one keeps pulling
@@ -403,8 +438,12 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	for i in 6: # buoyancy and drag of the body itself
 		var lp := Vector3(.6 if i % 2 else -.6, .55, (i / 2 - 1) * 1.6); var p := T * lp; var lv := _water_at(sea, p); var dep := clampf(lv - p.y, 0, 1.1)
 		if dep > 0: submerged += dep / 6.0; var pv := st.linear_velocity + st.angular_velocity.cross(p - com) - flow_v; st.apply_force(Vector3.UP * dep * 1000 * 9.81 * .9 - pv * (dep * 900.0) - pv * pv.length() * dep * 260.0, p - T.origin)
-	var vv := st.linear_velocity; st.apply_central_force(weather.push(T.origin) * m); st.apply_central_force(-vv * vv.length() * .85 - (vv - flow_v) * water_drag * 850.0)
+	var vv := st.linear_velocity; st.apply_central_force(weather.push(T.origin) * m); if sport: st.apply_central_force(-up * vv.length_squared() * float(spec.press))
+	st.apply_central_force(-vv * vv.length() * float(spec.get("drag", .85)) - (vv - flow_v) * water_drag * 850.0)
 	var intake := T * Vector3(0, 1.75 if snorkel else 1.0, .9); drown = clampf(drown + (dt * .25 if _water_at(sea, intake) > intake.y else -dt * .4), 0, 1)
+	if sport and aids and av > 6.0 and handbrake < .1: # stability control: brakes single wheels until the car turns as fast as it is steered
+		var ask := clampf(speed * tan(steer) / base, -12.0 / av, 12.0 / av); var err := st.angular_velocity.dot(up) - ask
+		if absf(err) > .10: st.apply_torque(up * -signf(err) * minf((absf(err) - .10) * 9.0, 2.4) * m)
 	if winch: # pulls the nose towards the anchor at walking pace
 		var hook := T * Vector3(0, .65, wheels[0].rest.z + .75); var d := anchor - hook; var pull := d.normalized(); var vel_in := (st.linear_velocity + st.angular_velocity.cross(hook - com)).dot(pull)
 		if d.length() < 2.2 or d.length() > 42.0: winch = false
@@ -421,8 +460,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	# ---- gearbox
 	if gear > 0 and shift_t <= 0:
 		var wm := absf(speed) / wheels[0].r * absf(ratio) * 9.549 # rpm the road asks for; a slipping wheel must not cause a shift
-		if wm > lerpf(.44, .87, throttle) * red and gear < motor.gears.size(): gear += 1; shift_t = motor.shift
-		elif gear > 1 and wm < lerpf(.22, .42, throttle) * red: gear -= 1; shift_t = motor.shift * .8
+		if wm > lerpf(.44, motor.get("up", .87), throttle) * red and gear < motor.gears.size(): gear += 1; shift_t = motor.shift
+		elif gear > 1 and wm < lerpf(.22, .46 if sport else .42, throttle) * red: gear -= 1; shift_t = motor.shift * .8
 	# ---- dirt build-up
 	var sl := 0.0
 	for w in wheels: if w.contact and w.surf in ["mud", "dirt", "sand", "riverbed", "forest"]: sl += absf(w.w * w.r) * (.0007 if w.surf == "mud" else .00012) + w.slip * (.0012 if w.surf == "mud" else .0001)
@@ -458,7 +497,7 @@ func clear_glass(on: bool) -> void:
 	if cockpit: cockpit.visible = on
 	var own: bool = kind in Cockpit.OWN; steering_wheel.visible = not on or own
 	for q in panes: q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED; q.albedo_color.a = .06 if on else 1.0
-	for o in overlays: o.set_shader_parameter("inside", float(Cockpit.SCREEN[kind][1]) + .02 if on and o.get_meta("shell") and (o.get_meta("paint") or not own) else -99.0)
+	for o in overlays: o.set_shader_parameter("inside", float(Cockpit.SCREEN[look][1]) + .02 if on and o.get_meta("shell") and (o.get_meta("paint") or not own) else -99.0)
 
 func _rope() -> void:
 	if rope == null:
