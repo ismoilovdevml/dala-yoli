@@ -1,0 +1,20 @@
+extends Node
+## Portraits of cars on an asphalt road: OFFROAD_TEST=lot PLACE=.. OUT=<dir> CARS=a,b [COLORS=5,2] [AIDS=1]. Front and back of each, and from the driver's seat.
+var g: Node
+func _ready() -> void: call_deferred("_run")
+func _run() -> void:
+	var w: World = g.world; var we: Weather = g.weather; g.hud.root.visible = false; g.fixed = true; g.car.auto_input = true; we.flow = false; we.day_minutes = 1e9; we.kind = 0; we.hour = 9.6; we.jump()
+	var T: Array = w.info.trails[w.info.trail_kinds.find({"america": "straight", "isles": "cliff"}.get(World.place, "paved"))]; var i := int(T.size() * .4); var at := Vector3(T[i][0], 0, T[i][1]); var f := Vector3(T[i + 1][0] - T[i - 1][0], 0, T[i + 1][1] - T[i - 1][1]).normalized(); var side := Vector3(f.z, 0, -f.x); w.stream(at, 1 << 30); w.collide(at); var n := 0; var cols := OS.get_environment("COLORS").split(",", false)
+	for k in OS.get_environment("CARS").split(","):
+		g.car.setup(k); if n < cols.size(): g.car.choose("color", int(cols[n]))
+		n += 1; g.car.place(at, atan2(f.x, f.z)); g.car.drive(0, 0, 0, 1)
+		for j in 90: await get_tree().physics_frame
+		var p: Vector3 = g.car.global_position
+		for v: Array in [["front", 5.0, 3.2, 1.25, .1], ["back", -5.2, 3.0, 1.5, .1]]:
+			var e: Vector3 = p + f * float(v[1]) + side * float(v[2]) + Vector3.UP * float(v[3]); g.cam.fov = 46; g.cam.look_at_from_position(e, p + Vector3.UP * .6); we.eye = e; await _shot(k + "_" + v[0])
+		g.car.clear_glass(true); var c: Cockpit = g.car.cockpit; var t: Transform3D = g.car.global_transform; g.cam.fov = 70; g.cam.look_at_from_position(t * c.eye, t * (c.eye + Vector3(0, -.12, 2))); await _shot(k + "_seat"); g.car.clear_glass(false)
+	get_tree().quit()
+func _shot(n: String) -> void:
+	for j in 30: await get_tree().process_frame
+	if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [OS.get_environment("OUT"), n], .92); print("KM ", n)

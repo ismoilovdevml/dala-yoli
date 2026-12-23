@@ -1,7 +1,7 @@
 extends Node
 ## Road cars side by side on an endless flat asphalt pad high above the map: acceleration, top speed, braking, cornering and drifting.
 ## PART=line|turn|drift, ONLY=a,b picks cars. Run headless with --fixed-fps 120.
-const REAL := {"porsche": [3.7, 308], "mustang": [4.5, 250], "challenger": [3.9, 320], "huracan": [3.2, 325], "ferrari": [3.0, 330], "sl300": [9.5, 220], "bmw507": [11.0, 200], "lc300": [6.8, 210]}
+const REAL := {"porsche": [3.7, 308], "mustang": [4.5, 250], "challenger": [3.9, 320], "huracan": [3.2, 325], "ferrari": [3.0, 330], "m4": [4.1, 250], "lc300": [6.8, 210]}
 var g: Node
 var cars: Array[Vehicle] = []
 func _ready() -> void:

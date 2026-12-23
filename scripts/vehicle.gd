@@ -26,13 +26,14 @@ const SPORTS := {
 	"mustang": {title = "Ford Mustang GT", mass = 1800.0, torque = 567.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.12, com = .54, engine = "v8", nose = .53, solid = "", front = 0.0, drag = .48, cap = 69.5, press = .02, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
 	"challenger": {title = "Dodge Challenger Hellcat", mass = 2020.0, torque = 889.0, hz = 1.7, bump = .09, droop = .10, wheel = 1.0, lift = 0.0, grip = 1.17, com = .56, engine = "v8sc", nose = .56, solid = "", front = 0.0, drag = .56, press = .03, stiff = 30.0, brake = 1.2, axle = [.81, 1.47, -1.48, .355]},
 	"huracan": {title = "Lamborghini Huracán", mass = 1560.0, torque = 600.0, hz = 2.3, bump = .06, droop = .07, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v10", nose = .43, solid = "", front = .32, drag = .47, press = .35, stiff = 42.0, brake = 1.35, axle = [.83, 1.31, -1.31, .345]},
-	"ferrari": {title = "Ferrari 488 GTB", mass = 1545.0, torque = 760.0, hz = 2.2, bump = .065, droop = .075, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v8t", nose = .415, solid = "", front = 0.0, drag = .41, press = .40, stiff = 42.0, brake = 1.35, axle = [.83, 1.32, -1.33, .345]},
-	"sl300": {title = "Mercedes-Benz 300 SL Roadster", mass = 1400.0, torque = 275.0, hz = 1.45, bump = .09, droop = .11, wheel = 1.0, lift = 0.0, grip = .78, com = .52, engine = "old6", nose = .48, solid = "", front = 0.0, drag = .46, press = 0.0, stiff = 21.0, brake = .95, axle = [.71, 1.20, -1.20, .335]},
-	"bmw507": {title = "BMW 507 Roadster", mass = 1420.0, torque = 237.0, hz = 1.4, bump = .09, droop = .11, wheel = 1.0, lift = 0.0, grip = .77, com = .52, engine = "old8", nose = .50, solid = "r", front = 0.0, drag = .50, press = 0.0, stiff = 21.0, brake = .95, axle = [.72, 1.24, -1.24, .335]},
+	"ferrari": {title = "Ferrari 488 Spider", mass = 1595.0, torque = 760.0, hz = 2.2, bump = .065, droop = .075, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v8t", nose = .415, solid = "", front = 0.0, drag = .41, press = .40, stiff = 42.0, brake = 1.35, axle = [.83, 1.32, -1.33, .345]},
+	"m4": {title = "BMW M4 (F82)", mass = 1610.0, torque = 550.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.18, com = .51, engine = "six_m", nose = .52, solid = "", front = 0.0, drag = .44, cap = 69.5, press = .06, stiff = 36.0, brake = 1.25, axle = [.79, 1.40, -1.41, .34]},
 }
 ## Low road tyres are lost on soft ground.
 const ROAD_TYRE := {mud = .55, sand = .60, snow = .62, packed = .72, grass = .74, forest = .72, dirt = .84, ash = .66, riverbed = .74, gravel = .80, rock = .86}
 static func of(k: String) -> Dictionary: return SPECS[k] if SPECS.has(k) else SPORTS[k]
+## Every car that can be chosen: road cars appear as soon as their model is there.
+static func garage() -> Array: return SPECS.keys() + SPORTS.keys().filter(func(k: String) -> bool: return ResourceLoader.exists("res://assets/cars/%s.glb" % k))
 static var last := "lc300" # taken along to a map that has no save yet
 static var last_tunes := {}
 static var SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
@@ -53,8 +54,7 @@ const ENGINES := {
 	"v8sc": {peak = 3000.0, peak_to = 5700.0, red = 6300.0, low = .72, lag = 0.0, hold = 1.0, shift = .11, up = .95, fly = .26, final = 2.62, gears = [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, .84, .67]},
 	"v10": {peak = 5500.0, peak_to = 7700.0, red = 8500.0, low = .62, lag = 0.0, hold = .9, shift = .05, up = .97, fly = .14, final = 4.10, gears = [3.13, 2.18, 1.63, 1.29, 1.03, .84, .67]},
 	"v8t": {peak = 2900.0, peak_to = 5800.0, red = 8000.0, low = .58, lag = 5.0, hold = .8, shift = .05, up = .97, fly = .15, final = 4.38, gears = [3.08, 2.19, 1.63, 1.29, 1.03, .84, .69]},
-	"old6": {peak = 3800.0, peak_to = 5700.0, red = 6400.0, low = .70, lag = 0.0, hold = 1.0, shift = .34, up = .93, fly = .30, final = 3.42, gears = [3.34, 1.97, 1.39, 1.0]},
-	"old8": {peak = 3200.0, peak_to = 4700.0, red = 5500.0, low = .74, lag = 0.0, hold = 1.0, shift = .36, up = .92, fly = .32, final = 3.70, gears = [3.39, 2.07, 1.36, 1.0]}}
+	"six_m": {peak = 1850.0, peak_to = 5500.0, red = 7500.0, low = .60, lag = 4.5, hold = .8, shift = .06, up = .96, fly = .17, final = 3.46, gears = [4.81, 2.59, 1.70, 1.28, 1.0, .84, .67]}}
 ## Depth of the rut a tyre presses into the ground, m. shaders/terrain.gdshader lowers the ground by the same amounts.
 const RUT := {"mud": .11, "snow": .10, "sand": .06, "dirt": .02, "forest": .015, "grass": .012, "riverbed": .02, "ash": .03, "packed": .04}
 
@@ -153,9 +153,11 @@ var wet := 0.0
 var submerged := 0.0
 var shake := 0.0
 ## Foot of the windscreen (height, forward), measured with tests/hood.gd: the bonnet camera sits there.
-const HOOD := {"lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
+const HOOD := {"challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
 ## Skin of the car in front of its lamps: [head and fog lamps, tail lamps], left side, measured with tests/lampz.gd.
 const LAMPS := {
+	"challenger": [[Vector3(.74, .67, 2.29), Vector3(.59, .67, 2.31)], [Vector3(.60, .82, -2.39)]],
+	"huracan": [[Vector3(.67, .53, 1.84)], [Vector3(.66, .73, -2.12)]],
 	"lc300": [[Vector3(.72, 1.10, 2.28), Vector3(.80, .70, 2.32)], [Vector3(.80, 1.20, -2.31)]],
 	"lc200": [[Vector3(.78, 1.02, 2.18)], [Vector3(.75, 1.15, -2.35)]],
 	"lc70": [[Vector3(.53, .98, 1.77)], [Vector3(.82, .90, -1.76)]],
@@ -200,7 +202,7 @@ func setup(k: String) -> void:
 	overlays.clear(); glass.clear(); panes.clear(); var ds: Shader = load("res://shaders/dirt.gdshader")
 	for n in ["FL", "FR", "RL", "RR"]:
 		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
-		if sport: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
+		if sport and not own: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
 		w.rest.x *= 1.03; w.node.position = w.rest; wheels.append(w)
 	center_of_mass = Vector3(0, spec.com - .08, lerpf(wheels[2].rest.z, wheels[0].rest.z, spec.nose))
 	snorkel = scene.find_child("*norkel*", true, false) != null or k in ["hilux", "lc70", "lc200", "defender", "rock-crawler"]
@@ -234,15 +236,16 @@ func setup(k: String) -> void:
 	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.78, .50, L + 1.65), Vector3(0, .52, -.05)], [Vector3(1.25, .42, 1.9), Vector3(0, .98, -.25)]] if sport else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
 		var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = b[0]; x.margin = .04; c.shape = x; c.position = b[1]; add_child(c)
 	for sd in [-.62, .62]:
-		var l := SpotLight3D.new(); l.position = Vector3(sd, .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
+		var l := SpotLight3D.new(); l.position = Vector3(sd, .62 if sport else .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
 	for side in 2:
 		for at: Vector3 in LAMPS[look][side]:
 			for sd in [-1.0, 1.0]:
-				if side == 0: _glow(Vector3(at.x * sd, at.y, at.z), "head" if at.y > .8 else "fog")
+				if side == 0: _glow(Vector3(at.x * sd, at.y, at.z), "head" if at.y > .8 or sport else "fog")
 				else: _glow(Vector3(at.x * sd, at.y, at.z), "tail"); _glow(Vector3((at.x - .02) * sd, at.y - .10, at.z), "back")
 	tail_light = OmniLight3D.new(); tail_light.position = Vector3(0, .9 + spec.lift, LAMPS[look][1][0].z - .55); tail_light.omni_range = 7; tail_light.omni_attenuation = 1.4; tail_light.light_color = Color(1, .06, .03); tail_light.light_specular = .3; tail_light.light_volumetric_fog_energy = .2; tail_light.light_cull_mask = 0xFFFFFFFF ^ 2; add_child(tail_light)
 	body.add_child(screen); screen.transform = global_transform.affine_inverse() * body.global_transform; screen.transform = screen.transform.affine_inverse(); screen.build(self, tris)
-	gear_parts = RunningGear.new(); add_child(gear_parts); gear_parts.build(self)
+	gear_parts = RunningGear.new(); add_child(gear_parts)
+	if not sport: gear_parts.build(self) # low cars hide theirs
 	set_lights(lights_on); _lamps(); repaint()
 
 func repaint() -> void:

@@ -105,9 +105,9 @@ func _garage() -> void:
 				b.text = ""; b.tooltip_text = q[2][i][0]; for st in ["normal", "hover", "pressed"]: var x := StyleBoxFlat.new(); x.bg_color = (q[2][i][1] as Color).linear_to_srgb(); x.set_corner_radius_all(8); x.border_color = Color(1, 1, 1, .30); x.set_border_width_all(1); b.add_theme_stylebox_override(st, x)
 			elif q[0] == "color": b.text = "Zavod"; b.add_theme_font_size_override("font_size", 13)
 	v.add_child(_btn("Hammasini zavod holatiga qaytarish", func() -> void: game.car.tunes.erase(game.car.kind); _step(0))); v.add_child(_btn("Tayyor", func() -> void: toggle_garage(); game.save()))
-func _step(d: int) -> void: var all := Vehicle.SPECS.keys(); pick_car.emit(all[posmod(all.find(game.car.kind) + d, all.size())]); toast_t = 0; _marks()
+func _step(d: int) -> void: var all := Vehicle.garage(); pick_car.emit(all[posmod(all.find(game.car.kind) + d, all.size())]); toast_t = 0; _marks()
 func _marks() -> void:
-	car_name.text = Vehicle.SPECS[game.car.kind].title
+	car_name.text = Vehicle.of(game.car.kind).title
 	for k: String in picks:
 		for i in picks[k].size():
 			var b: Button = picks[k][i]; var on: bool = game.car.tune[k] == i

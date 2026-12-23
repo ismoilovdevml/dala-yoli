@@ -53,7 +53,7 @@ func _home() -> void: # what the traveller has done so far
 
 func _cars() -> void:
 	var v: Control = pages["Mashinalar"]; var a := []
-	for k: String in Vehicle.SPECS: a.append(_btn(Vehicle.SPECS[k].title, func() -> void: hud.pick_car.emit(k), func() -> bool: return game.car.kind == k))
+	for k: String in Vehicle.garage(): a.append(_btn(Vehicle.of(k).title, func() -> void: hud.pick_car.emit(k), func() -> bool: return game.car.kind == k))
 	_grid(v, 3, a); v.add_child(_btn("Garaj: rang va tyuning", func() -> void: hud.toggle_garage()))
 
 func _now() -> void: game.weather.jump(); game.weather._process(0.0) # the world is paused, so show the choice at once
@@ -113,6 +113,6 @@ func _light() -> void:
 
 func refresh() -> void:
 	for q: Array in marks: Look.mark(q[0], q[1].call())
-	var nv: Navigator = game.nav; var nxt := nv.next_stop(); facts["Ko'rilgan joylar"].text = "%d / %d" % [nv.seen.size(), nv.tour.size()]; facts["Bosib o'tilgan yo'l"].text = "%.1f %s" % [game.driven_m / 1000.0, Lang.t("km")]; facts["Keyingi manzil"].text = Hud.NAMES.get(nxt, "—"); facts["Mashina"].text = Vehicle.SPECS[game.car.kind].title; facts["Soat"].text = game.weather.time_text(); facts["Ob-havo"].text = game.weather.about(); bar.queue_redraw()
+	var nv: Navigator = game.nav; var nxt := nv.next_stop(); facts["Ko'rilgan joylar"].text = "%d / %d" % [nv.seen.size(), nv.tour.size()]; facts["Bosib o'tilgan yo'l"].text = "%.1f %s" % [game.driven_m / 1000.0, Lang.t("km")]; facts["Keyingi manzil"].text = Hud.NAMES.get(nxt, "—"); facts["Mashina"].text = Vehicle.of(game.car.kind).title; facts["Soat"].text = game.weather.time_text(); facts["Ob-havo"].text = game.weather.about(); bar.queue_redraw()
 
 func open() -> void: visible = true; show_page(""); boards["Davom etish"].grab_focus()
