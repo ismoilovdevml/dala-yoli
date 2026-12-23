@@ -3,11 +3,13 @@ class_name World extends Node3D
 
 const N := 4096
 const HALF := 2048.0
-const PLACES := {world = "res://assets/world/", tropics = "res://assets/tropics/"} # the maps
+const PLACES := {world = "res://assets/world/", tropics = "res://assets/tropics/", america = "res://assets/america/", isles = "res://assets/isles/"} # the maps
 static var place := "world"
 static var chosen := "" # set while moving from one map to the other
 static var tropic: bool:
 	get: return place == "tropics"
+static var mild: bool: # maps without snow and seasons
+	get: return place != "world"
 static var DIR: String:
 	get: return PLACES[place]
 const CHUNK := 64.0
@@ -44,7 +46,7 @@ class Layer:
 	var live := {}
 
 ## The plain before the glacier is swept bare by the wind, so snow starts higher there. Same as snow_line() in shaders/world.gdshaderinc.
-static func snow_line(x: float, z: float) -> float: return 1e4 if tropic else SNOW_LINE + 60.0 * ss(520, 330, Vector2(x + 1400, z + 730).length())
+static func snow_line(x: float, z: float) -> float: return 1e4 if mild else SNOW_LINE + 60.0 * ss(520, 330, Vector2(x + 1400, z + 730).length())
 
 static func ss(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0)
@@ -119,7 +121,8 @@ func poi(n: String) -> Vector3:
 
 # ------------------------------------------------------------------ build
 func build() -> void:
-	rip.resize(20); RenderingServer.global_shader_parameter_set("tropic", float(tropic)); info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "info.json"))
+	rip.resize(20); for q: Array in [["tropic", mild], ["desert", place == "america"], ["moor", place == "isles"]]: RenderingServer.global_shader_parameter_set(q[0], float(q[1]))
+	info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "info.json"))
 	var hb := _bytes("height.bin"); heights = hb.to_float32_array()
 	mask = _bytes("mask.bin"); levels = _bytes("water_level.bin").to_float32_array()
 	_global("height_tex", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hb)))
@@ -134,10 +137,13 @@ func build() -> void:
 	noise_b = nb
 	var nm := Image.create_from_data(256, 256, false, Image.FORMAT_RF, nb.to_byte_array()); nm.convert(Image.FORMAT_RH); _global("noise_tex", ImageTexture.create_from_image(nm))
 	alb = load("res://assets/ground/albedo_h.webp"); nra = load("res://assets/ground/normal_ra.webp")
-	_terrain(); _backdrop(); _water(); _plants(); _grass(); _roads(); _waterfall()
+	_terrain(); _backdrop(); _water(); _plants(); _grass(); _roads(); if info.has("fall"): _waterfall()
 	if tropic: island.world = self; add_child(island); island.build()
+	elif place == "america": west.world = self; add_child(west); west.build()
+	elif place == "isles": pass
 	else: _landmarks(); _columns(); _icebergs()
 var island := Island.new()
+var west := West.new()
 
 func _mips(i: Image) -> ImageTexture: i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 
@@ -260,16 +266,21 @@ func _layer(file: String, n: String, ms: Array[Mesh], r0: float, r1: float, shad
 	if l.buf.is_empty(): l.buf = _bytes(file + ".bin").to_float32_array(); l.idx = _bytes(file + ".idx").to_int32_array()
 	layers.append(l); return l
 
+## What grows on each map: the six kinds of trees, the two bushes and the far pictures. girth: radius of the trunks, m.
+const FLORA := {
+	world = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)},
+	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
+	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["pine", "pine", "pine", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(1.55, 1.50, 1.75), Color(1.0, 1.1, .85)],
+		stem = [Color(1.45, .80, .62), Color(1.45, .80, .62), Color(1.35, .80, .62), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)}}
+
 func _plants() -> void:
-	var P := "res://assets/plants/"; var t := meshes_of(P + ("jungle.glb" if tropic else "trees.glb"))
-	var wood := ["pine", "pine", "pine", "birch", "birch", "oak"]; var bark := wood; var sway := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-	if tropic: wood = ["oak", "ash", "ash", "bamboo", "banana", "palm"]; bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"]; sway = [.7, .8, .8, 1.6, 2.2, 1.6]; girth = [1.0, .50, .40, .75, .16, .14]
+	var P := "res://assets/plants/"; var F: Dictionary = FLORA.get(place, FLORA.world); var t := meshes_of(P + F.file); girth = F.girth
 	for lod in 2:
 		var ms: Array[Mesh] = []; var rng := Vector2(-20, 58) if lod == 0 else Vector2(46, 205)
 		for k in 6:
-			var m: Mesh = t["tree%d_l%d" % [k, lod]].duplicate(); var w: String = wood[k]; var bk: String = bark[k]; var nrm := P + "bark_%s_n.jpg" % ("oak" if bk == "bamboo" else bk)
-			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, tint = Color(1.25, 1.2, 1.15) if w == "birch" else Color(1.25, 1.2, 1.1) if tropic and k == 1 else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
-			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = 1.0 if k < 3 and not tropic else 0.0, sway = sway[k], hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if k < 3 else Color(1, 1, .95), back = Color(.25, .32, .08) if k < 3 and not tropic else Color(.42, .5, .10)}))
+			var m: Mesh = t["tree%d_l%d" % [k, lod]].duplicate(); var w: String = F.leaf[k]; var bk: String = F.bark[k]; var con: bool = w == "pine"; var nrm := P + "bark_%s_n.jpg" % ("oak" if bk == "bamboo" else bk)
+			m.surface_set_material(0, mat("bark", {tex = load(P + "bark_%s.jpg" % bk), nrm = load(nrm), lod = rng, green = .1 if place == "america" and k > 2 else .55, tint = F.stem[k] if F.has("stem") else Color(1.25, 1.2, 1.15) if w == "birch" else Color(1.25, 1.2, 1.1) if tropic and k == 1 else Color(1.1, 1.1, 1.0) if bk == "bamboo" else Color(.85, .78, .72)}))
+			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = float(con), sway = F.sway[k], hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if con else Color(.80, .95, .85) if w == "banana" else Color(1, 1, .95), back = Color(.25, .32, .08) if con else Color(.42, .5, .10)}))
 			ms.append(m)
 		for f in ["trees", "lone"]: _layer(f, f + ":%d" % lod, ms, 0.0 if lod == 0 else 20.0, 62.0 if lod == 0 else 208.0)
 	var pl := meshes_of(P + "palms.glb"); var ptex := load(P + "leaf_palm.png")
@@ -279,9 +290,9 @@ func _plants() -> void:
 			var m: Mesh = pl["palm%d_l%d" % [k, lod]].duplicate(); m.surface_set_material(0, mat("bark", {tex = load(P + "bark_oak.jpg"), nrm = load(P + "bark_oak_n.jpg"), lod = rng, tint = Color(1.15, 1.02, .85)}))
 			m.surface_set_material(1, mat("foliage", {tex = ptex, lod = rng, conifer = 1.0, hue = .2, sway = 1.6, tint = Color(1.35, 1.35, 1.1), back = Color(.40, .50, .10)})); ms.append(m)
 		_layer("palms", "palms:%d" % lod, ms, 0.0 if lod == 0 else 100.0, 124.0 if lod == 0 else 905.0)
-	var s := t if tropic else meshes_of(P + "small.glb"); var bm: Array[Mesh] = []; var bush := ["leaf_taro.png", "leaf_ash.png"] if tropic else ["leaf_ash.png", "leaf_oak.png"]
+	var s := t if F.has("bush") else meshes_of(P + "small.glb"); var bm: Array[Mesh] = []; var bush: Array = F.get("bush", ["leaf_ash.png", "leaf_oak.png"])
 	for k in 2:
-		var m: Mesh = s["bush%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + bush[k]), lod = Vector2(-20, 110), tint = Color(1.1, 1.15, .9), hue = .5})); bm.append(m); (m.surface_get_material(0) as ShaderMaterial).set_shader_parameter("yield_", 1.0)
+		var m: Mesh = s["bush%d" % k].duplicate(); m.surface_set_material(0, mat("foliage", {tex = load(P + bush[k]), lod = Vector2(-20, 110), tint = F.shrub[k] if F.has("shrub") else Color(1.1, 1.15, .9), hue = .5})); bm.append(m); (m.surface_get_material(0) as ShaderMaterial).set_shader_parameter("yield_", 1.0)
 	_layer("bushes", "bushes:0", bm, 0, 112)
 	var fl := meshes_of(P + "floor.glb"); var fm: Array[Mesh] = []
 	for k in 4:
@@ -301,7 +312,7 @@ func _plants() -> void:
 		var m: Mesh = cl[n + "0"].duplicate(); m.surface_set_material(0, _rock("res://assets/rocks/" + n, .5, Vector3(.8, .8, .8))); cm.append(m)
 	_layer("cliffs", "cliffs:0", cm, 0, 1500)
 	# billboards for everything further away
-	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + ("billboards_tropic.png" if tropic else "billboards.png")), near = 193.0, broad = tropic, size_a = Vector3(20.82, 28.724, 26.232) if tropic else Vector3(15.947, 19.826, 10.798), size_b = Vector3(14.036, 5.512, 6.07) if tropic else Vector3(13.740, 15.298, 13.585)}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + F.atlas), near = 193.0, broad = tropic, size_a = F.size_a, size_b = F.size_b}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
 	for c in idx.size() - 1:
 		if idx[c + 1] > idx[c]:
 			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); boards.append(o); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26
@@ -324,7 +335,7 @@ func _grass() -> void:
 		["poppy", 90.0, 1.3, Vector2(-9, 44), 2, 41.0, .018, Vector2(.52, .66)], ["blue", 60.0, 1.1, Vector2(-9, 29), 2, 51.0, .03, Vector2(.46, .62)],
 		["pampas0", 170.0, 1.5, Vector2(-9, 84), 3, 61.0, .012, Vector2(.57, .68)], ["pampas1", 230.0, 2.4, Vector2(-9, 114), 3, 61.0, .012, Vector2(.55, .66)],
 		["lupine0", 96.0, .50, Vector2(-9, 46), 4, 71.0, 0.0, Vector2.ZERO], ["lupine1", 160.0, .80, Vector2(38, 78), 4, 72.0, 0.0, Vector2.ZERO], ["poppy", 60.0, .29, Vector2(-9, 38), 5, 73.0, 0.0, Vector2.ZERO], ["poppy", 150.0, .55, Vector2(32, 73), 5, 74.0, 0.0, Vector2.ZERO]]
-	if tropic: sets = sets.filter(func(g: Array) -> bool: return g[4] == 0 or g[0] in ["yellow", "poppy"] and g[4] == 2) # no lupines, pampas or flower fields there
+	if mild: var some: Array = {tropics = ["yellow", "poppy"], america = ["yellow", "poppy", "lupine0", "lupine1"], isles = ["yellow", "daisy", "blue"]}[place]; sets = sets.filter(func(g: Array) -> bool: return g[4] == 0 or g[0] in some and g[4] < 3) # no lupines, pampas or flower fields there
 	for g in sets: # each carpet is K x K tiles sharing one MultiMesh; stream() keeps them around the camera so the GPU can cull tiles
 		var n := int(g[1] / g[2] / K); var tile: float = n * g[2]; var buf := PackedFloat32Array(); buf.resize(n * n * 12); var r := RandomNumberGenerator.new(); r.seed = int(g[5]) + 7; var k := 0
 		for j in n:
@@ -385,10 +396,10 @@ func _roads() -> void:
 			for c in 7: var u := (c - 3) / 3.0; var q := p + s * u * 3.4; q.y = height(q.x, q.z) + .035; st.set_color(Color(_crossed(near, q, r), 0, 0)); st.set_uv(Vector2(u, i * 2.0)); st.set_normal(Vector3.UP); st.add_vertex(q)
 			for dx in [-1, 0, 1]: for dz in [-1, 0, 1]: var key := Vector2i(floori(p.x / 4) + dx, floori(p.z / 4) + dz); paved[key] = paved.get(key, []); paved[key].append(p)
 			if i > 0: for c in 6: var q := i * 7 + c; for v: int in [q - 7, q + 1, q - 6, q - 7, q, q + 1]: st.add_index(v)
-			if i % 13 == 6 and not tropic:
+			if i % 13 == 6 and not mild:
 				for e: float in [-1.0, 1.0]: var q := p + s * e * 4.3; q.y = height(q.x, q.z); post.append_array([1, 0, 0, q.x, 0, 1, 0, q.y + .42, 0, 0, 1, q.z]); top.append_array([1, 0, 0, q.x, 0, 1, 0, q.y + .82, 0, 0, 1, q.z])
 		var o := _still(st.commit(), m); o.custom_aabb = o.mesh.get_aabb().grow(6)
-	if tropic: return
+	if mild: return
 	for q: Array in [[post, Vector3(.10, 1.05, .10), Color(.85, .46, .02), 0.0], [top, Vector3(.106, .11, .106), Color(.9, .9, .88), .25]]:
 		var b := BoxMesh.new(); b.size = q[1]; var pm := StandardMaterial3D.new(); pm.albedo_color = q[2]; pm.roughness = .55; pm.emission_enabled = q[3] > 0; pm.emission = q[2]; pm.emission_energy_multiplier = q[3]; var o := _multi(b, q[0]); o.material_override = pm
 

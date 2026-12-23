@@ -23,6 +23,7 @@ signal erupted(near: bool)
 
 func build() -> void:
 	var ice := world.info.has("geyser"); if ice: var g: Array = world.info.geyser; geyser = Vector3(g[0], g[1], g[2])
+	if not world.info.has("volcano"): return
 	var v: Array = world.info.volcano; crater = Vector3(v[0], v[1], v[2])
 	for s: Array in world.info.get("springs", []):
 		var m := PlaneMesh.new(); m.size = Vector2.ONE * float(s[3]) * 2.5; m.subdivide_depth = 2; m.subdivide_width = 2; var o := world._still(m, world.mat("spring"), Vector3(s[0], s[1], s[2])); o.visibility_range_end = 1400

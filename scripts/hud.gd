@@ -25,9 +25,11 @@ var root := Control.new()
 var bold: Font
 const ICELAND := {start = "Lager", gate = "Tosh darvoza", cape = "Shimoliy burun", beach = "Dengiz yoqasi", forest = "Janubiy o'rmon", southpeak = "Janub tepaligi", lakeside = "Ko'l bo'yi", falls = "Daryo darasi", waterfall = "Katta sharshara", glacier = "Muzlik", basalt = "Bazalt ustunlar", "pass" = "Qorli dovon", ridge = "Shamol tizmasi", northwood = "Shimol o'rmoni", ford = "Daryo kechuvi", delta = "Daryo etagi", snow = "Oq cho'qqi", lakenorth = "Ko'l shimoli", westmeadow = "G'arb yaylovi", fjordhead = "Fyord boshi", fjordmouth = "Fyord og'zi", surf = "To'lqinlar sohili", blacksand = "Qora qum", palmbay = "Palmazor qo'ltig'i", geyser = "Geyzerlar vodiysi", volcano = "Vulqon og'zi", icecave = "Muz g'ori", lavender = "Gullar dalasi", birch = "Oltin qayinzor", sky = "Osmon dovoni", iceroad = "Muzlik yo'li"}
 const TROPICS := {start = "Lager", avenue = "Palma xiyoboni", lagoon = "Laguna", surf = "To'lqinlar sohili", terraces = "Sholi zinapoyalari", splitgate = "Bo'lingan darvoza", temple = "Ko'ldagi ibodatxona", falls = "O'rmon sharsharasi", jungle = "Jungli", streamhi = "Daryo-yo'l boshi", streamlo = "Daryo-yo'l etagi", saddle = "Osmon darvozasi", pali = "Shimoliy vodiy", northbeach = "Shimoliy plyaj", cliffroad = "Qoya ustidagi yo'l", cliffwest = "G'arbiy burun", westbay = "G'arbiy qo'ltiq", lavafield = "Lava dalasi", volcano = "Vulqon og'zi", blacksand = "Qora qum", banyan = "Banyan o'rmoni", southbeach = "Janubiy plyaj"}
+const AMERICA := {start = "Lager", highway = "Cho'l yo'li", valleyend = "Monumentlar vodiysi", mittens = "Qo'lqop qoyalar", thumb = "Barmoq qoya", dunes = "Qum tepalari", horseshoe = "Taqa burilishi", lakeview = "Kanyon ko'li", canyon = "Qizil kanyon", arch = "Tosh kamar", rim = "Kanyon labi", plateau = "Baland yassi tog'", mesa = "G'arbiy yassi tog'", overlook = "Sharqiy manzara", passeast = "Dovon etagi", saddle = "Sekvoya dovoni", passwest = "O'rmon chekkasi", giants = "Gigantlar xiyoboni", grove = "Qadimiy sekvoyalar", creek = "Jimjit o'rmon", coastnorth = "Shimoliy qirg'oq", bigsur = "Okean ustidagi yo'l", coastsouth = "Janubiy qirg'oq", beach = "Oltin plyaj", wash = "Quruq soy", slickrock = "Silliq qoyalar"}
+const ISLES := {start = "Lager"}
 static var NAMES: Dictionary:
-	get: return TROPICS if World.tropic else ICELAND
-const MAPS := {world = "Islandiya va Alyaska", tropics = "Tropik orol: Gavayi va Bali"}
+	get: return {tropics = TROPICS, america = AMERICA, isles = ISLES}.get(World.place, ICELAND)
+const MAPS := {world = "Islandiya va Alyaska", tropics = "Tropik orol: Gavayi va Bali", america = "Amerika: cho'l va sekvoyalar"}
 
 func _text(l: Label, size: int, c := Color.WHITE, w := 500) -> Label: return Look.text(l, size, c, "ui", w)
 

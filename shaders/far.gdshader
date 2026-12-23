@@ -22,6 +22,7 @@ void fragment() {
 	float forest = smoothstep(.36, .5, n + (n2 - .5) * .25) * max(smoothstep(275.0, 200.0, wp.y), tropic * smoothstep(1300.0, 700.0, wp.y));
 	vec3 c = mix(meadow(p, wp.y, 0.0) * .95, mix(vec3(.020, .034, .015), vec3(.16, .085, .02), autumn * smoothstep(.45, .65, n2) * smoothstep(200.0, 90.0, wp.y)) * (.6 + n2), forest);
 	vec3 r = texture(alb, vec3(p * .012 + wp.y * .009, 4.0)).rgb; r = mix(r, vec3(dot(r, vec3(.33))), .7) * vec3(.50, .53, .57); r = mix(r, r * vec3(1.65, 1.42, 1.20), smoothstep(1500.0, 500.0, length((p - vec2(-3750.0, 560.0)) * vec2(1.0, .7))) * smoothstep(620.0, 900.0, wp.y)); r = mix(r, moss_col(p * .3), smoothstep(.6, .8, N.y + (n2 - .5) * .4) * smoothstep(260.0, 170.0, wp.y) * .8);
+	float dr = desert * smoothstep(-420.0, -200.0, p.x + (n - .5) * 300.0); r = mix(r, red_beds(wp, 0.0) * (.7 + .6 * n2), dr); rock = mix(rock, smoothstep(.10, .22, slope), dr); c = mix(c, mix(vec3(.300, .108, .046), vec3(.400, .205, .105), n) * (.8 + .4 * n2), dr); c = mix(c, vec3(.13, .13, .055), dr * smoothstep(.52, .62, n2) * .45);
 	c = mix(c, r, rock); c = mix(c, vec3(.80, .83, .88), snow * (1.0 - forest * .55)); c = mix(c, mix(vec3(.05, .05, .055), vec3(.40, .32, .21), tropic), smoothstep(6.0, 2.0, wp.y));
 	float ice = smoothstep(.3, .7, texture(ice_tex, (p + 8196.0) / 16384.0).r + (n2 - .5) * .5); float rough_ = 0.0;
 	if (ice > .01) { // broken ice: white crests, blue between them, long bands of ash

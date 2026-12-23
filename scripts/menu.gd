@@ -59,9 +59,9 @@ func _cars() -> void:
 func _now() -> void: game.weather.jump(); game.weather._process(0.0) # the world is paused, so show the choice at once
 func _sky() -> void:
 	var v: Control = pages["Ob-havo va vaqt"]; var we: Weather = game.weather; var a := []
-	if not World.tropic: _head(v, "Fasl"); for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: hud.set_season.emit(i); _now(), func() -> bool: return we.season == i))
+	if not World.mild: _head(v, "Fasl"); for i in 4: a.append(_btn(Weather.SEASONS[i], func() -> void: hud.set_season.emit(i); _now(), func() -> bool: return we.season == i))
 	if a.size() > 0: _grid(v, 4, a)
-	a = []; _head(v, "Ob-havo"); for i in 7 if World.tropic else 8: a.append(_btn(Weather.KINDS[i] if i != 2 or World.tropic else "Yomg'ir / qor", func() -> void: hud.set_weather.emit(i); _now(), func() -> bool: return we.kind == i))
+	a = []; _head(v, "Ob-havo"); for i in 7 if World.mild else 8: a.append(_btn(Weather.KINDS[i] if i != 2 or World.mild else "Yomg'ir / qor", func() -> void: hud.set_weather.emit(i); _now(), func() -> bool: return we.kind == i))
 	_grid(v, 4, a); a = []; _head(v, "Vaqt")
 	for q in [["Quyosh chiqishi", 6.25], ["Ertalab", 8.5], ["Tush", 12.5], ["Quyosh botishi", 17.55], ["Tun", 22.0]]: a.append(_btn(q[0], func() -> void: hud.set_hour.emit(q[1]); _now(), func() -> bool: return absf(we.hour - q[1]) < .4))
 	_grid(v, 5, a); a = []; for on: bool in [true, false]: a.append(_btn("Vaqt o'zi yursin: ha" if on else "Vaqt o'zi yursin: yo'q", func() -> void: we.flow = on; we.next_t = 45.0, func() -> bool: return we.flow == on))

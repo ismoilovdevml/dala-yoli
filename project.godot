@@ -64,4 +64,6 @@ winter={ "type": "float", "value": 0.0 }
 twister_at={ "type": "vec4", "value": Vector4(0, 0, 0, 0) }
 cloud_shade={ "type": "vec4", "value": Vector4(0, 0, 0, 0) }
 tropic={ "type": "float", "value": 0.0 }
+desert={ "type": "float", "value": 0.0 }
+moor={ "type": "float", "value": 0.0 }
 wind={ "type": "float", "value": 1.0 }

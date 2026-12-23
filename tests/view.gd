@@ -1,0 +1,24 @@
+extends Node
+## OFFROAD_TEST=view PLACE=<map> OUT=<dir> [ONLY=a,b] [CAR=hilux] : photographs the maps without seasons and prints the GPU cost of each view.
+## A view is either the car seen from behind on a road: [name, hour, weather, kind of road, share of its length, turn of the camera, distance, height, fov]
+## or free: [name, hour, weather, eye x, z, metres up, target x, z, metres up, fov].
+var g: Node
+const VIEWS := {
+	america = [["valley", 9.0, 0, "straight", .12, 0.0, 9.0, 2.6, 50], ["valley2", 17.2, 1, "straight", .62, .25, 8.0, 1.8, 55], ["red", 9.5, 0, "red", .30, .3, 9.0, 3.0, 62], ["red2", 16.0, 1, "red", .62, -.4, 9.0, 4.0, 62], ["arch", 10.0, 0, "red", .425, .0, 9.0, 2.6, 62], ["giants", 11.0, 0, "giants", .25, .0, 9.0, 2.2, 62], ["tunnel", 12.0, 0, "giants", .405, .15, 14.0, 2.6, 62], ["bigsur", 16.5, 0, "cliff", .45, .7, 12.0, 5.0, 62], ["pass", 9.5, 0, "serp", .35, .9, 16.0, 12.0, 65],
+		["horseshoe", 14.0, 0, 1130, 215, 14, 1205, -10, -30, 80], ["buttes", 17.0, 0, 905, 1395, 3, 770, 1440, 70, 65], ["hoodoo", 9.0, 0, 330, -700, 30, 420, -860, 40, 60], ["dunes", 17.2, 0, 1450, 720, 6, 1700, 560, 5, 60], ["desert", 10.0, 0, 330, 330, 2, 500, 900, 20, 60], ["high", 10.0, 0, 300, 700, 260, 900, 1500, 40, 65]],
+	isles = [["coast", 10.0, 1, "cliff", .3, .6, 11.0, 4.0, 62]]}
+func tick() -> void:
+	await get_tree().process_frame; if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
+func _ready() -> void: call_deferred("_run")
+func _run() -> void:
+	var w: Weather = g.weather; var W: World = g.world; g.hud.root.visible = false; g.fixed = true; var car := OS.get_environment("CAR"); g.car.setup(car if car != "" else "hilux"); var rid := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(rid, true); print("KM start ", World.place)
+	for q: Array in VIEWS[World.place]:
+		if OS.has_environment("ONLY") and not q[0] in OS.get_environment("ONLY").split(","): continue
+		w.hour = q[1]; w.night = smoothstep(.04, -.14, w.sun_dir(w.hour).y); w.kind = q[2]; w.jump(); var e: Vector3; var to: Vector3; var at := Vector3.INF; var yaw := 0.0
+		if q[3] is String:
+			var T: Array = W.info.trails[W.info.trail_kinds.find(q[3])]; var i := clampi(int(q[4] * T.size()), 2, T.size() - 3); at = Vector3(T[i][0], 0, T[i][1]); var f := Vector3(T[i + 1][0] - T[i - 1][0], 0, T[i + 1][1] - T[i - 1][1]).normalized(); yaw = atan2(f.x, f.z); at.y = W.height(at.x, at.z); e = at - f.rotated(Vector3.UP, q[5]) * float(q[6]); e.y = maxf(W.height(e.x, e.z) + 1.0, at.y + q[7]); to = at + f * 6 + Vector3.UP * 1.4
+		else: e = Vector3(q[3], W.height(q[3], q[4]) + q[5], q[4]); to = Vector3(q[6], W.height(q[6], q[7]) + q[8], q[7])
+		w.eye = e; W.stream(e, 1 << 30); W.collide(e); g.car.freeze = true; g.car.place(at if at != Vector3.INF else Vector3(e.x, 0, e.z) - (to - e).normalized() * 300, yaw); g.cam.fov = q[-1]; g.cam.look_at_from_position(e, to)
+		var a := []; for i in 40: await tick(); w.eye = e; if i > 22: a.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		await tick(); get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [OS.get_environment("OUT"), q[0]], .9); a.sort(); print("KM %-9s GPU %.1f ms" % [q[0], a[a.size() / 2]])
+	get_tree().quit()

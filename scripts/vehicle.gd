@@ -281,10 +281,11 @@ func surface_at(p: Vector3, n: Vector3, col: Object) -> String:
 	if (alt > 0 and world.special(p.x, p.z).r < .5) or (weather.snow > .45 and m.r < .7) or weather.snow > .8: return "packed" if m.r > .45 else "snow"
 	if m.a > .4 and p.y > 3.0: return "riverbed"
 	if world.special(p.x, p.z).r > .5: return "ash"
-	if p.y < (5.4 if World.tropic else 3.4) and (World.tropic or p.x > 700 or p.z < -1350): return "sand"
+	if World.place == "america" and world.special(p.x, p.z).b > .55 and m.r < .5: return "sand"
+	if p.y < (5.4 if World.mild else 3.4) and (World.mild or p.x > 700 or p.z < -1350): return "sand"
 	var rain: float = weather.wetness
 	if m.r > .45: return "mud" if m.g + rain * .45 > .58 else "dirt"
-	return "forest" if m.b > .5 else "grass"
+	return "forest" if m.b > .5 else "dirt" if World.place == "america" and world.special(p.x, p.z).g > .5 else "grass"
 
 # ------------------------------------------------------------------ simulation
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:

@@ -25,7 +25,9 @@ global uniform float rain_wet;   // 0..1 soaked ground
 global uniform float spring;
 global uniform float autumn;
 global uniform float winter;
-global uniform float tropic;     // 1 on the tropical island
+global uniform float tropic;     // 1 on the maps without snow and seasons
+global uniform float desert;     // 1 on the American map, where mask3.g says how dry the land is
+global uniform float moor;       // 1 on the map of Ireland and Scotland, where mask3.g is heather
 
 global uniform vec4 cloud_shade; // xy = drift, m; z = strength of cloud shadows; w = how much of the sky is covered
 
@@ -62,6 +64,8 @@ vec3 meadow(vec2 p, float h, float forest) {
 	c = mix(c, vec3(.135, .115, .070), winter * .8);
 	c = mix(c, mix(vec3(.120, .118, .045), mix(vec3(.140, .085, .038), vec3(.170, .125, .055), b), smoothstep(200.0, 255.0, h)), smoothstep(130.0, 240.0, h + 60.0 * a) * .9);
 	c = mix(c, mix(vec3(.036, .104, .015), vec3(.082, .142, .025), smoothstep(.25, .75, a * .5 + b * .5)), tropic);
+	c = mix(c, mix(vec3(.088, .110, .030), vec3(.235, .180, .066), smoothstep(.36, .60, a * .6 + b * .4)), desert * .9); // golden hills
+	c = mix(c, mix(vec3(.040, .098, .020), vec3(.120, .135, .040), smoothstep(.40, .66, a * .7 + b * .3)) * mix(vec3(1.0), vec3(1.15, .92, .75), smoothstep(90.0, 260.0, h)), moor * .9);
 	return mix(c, vec3(.042, .066, .017), forest * .55);
 }
 float snow_on(vec3 p, vec3 n, float jit) {
@@ -69,6 +73,12 @@ float snow_on(vec3 p, vec3 n, float jit) {
 	return max(alt, smoothstep(.0, .55, snow_cover * 1.5 - .5 + jit * .9) * step(.01, snow_cover)) * smoothstep(.5, .74, n.y + jit * .1);
 }
 // colour a leaf by season; r is a per-tree random
+// The red rock country lies in level beds of red, orange and pale stone.
+vec3 red_beds(vec3 p, float fine) {
+	float y = p.y + (fbm3(p.xz * .006) - .5) * 16.0 + (vnoise(p.xz * .05) - .5) * 1.6, b = vnoise(vec2(y * .055, 3.5)), s = vnoise(vec2(y * .30, 9.5)), t = vnoise(vec2(y * 1.5, 1.5));
+	vec3 c = mix(vec3(.260, .072, .034), vec3(.420, .150, .062), smoothstep(.25, .7, b)); c = mix(c, vec3(.540, .330, .200), smoothstep(.66, .82, s) * .65); c = mix(c, vec3(.170, .050, .030), smoothstep(.30, .16, s) * .6);
+	return c * mix(1.0, .74 + .52 * t, fine);
+}
 vec3 season_leaf(vec3 c, float r, float conifer) {
 	float l = dot(c, vec3(.3, .55, .15));
 	vec3 fall = l * mix(mix(vec3(2.6, .95, .10), vec3(2.3, 1.55, .20), smoothstep(.2, .6, r)), vec3(1.9, .48, .10), smoothstep(.75, .95, r));
@@ -91,8 +101,9 @@ vec3 lean(vec3 d, float h) {
 }
 // A whole tree: bends with the gusts and rocks back and forth at its own pace when it blows hard.
 vec3 tree_lean(vec2 root, float h, float t) {
+	float h2 = h < 28.0 ? h * h : 784.0 + (h - 28.0) * 14.0; // the giants hardly move
 	vec3 g = gust(root, t); float a = length(g), q = hash12(root) * 6.283;
-	return lean(g * (1.0 + smoothstep(1.5, 6.0, a) * (.30 * sin(t * (1.7 + .12 * q) + q) + .12 * sin(t * 4.3 + q * 2.0))) * (1.0 + smoothstep(2.5, 9.0, a) * 1.5) * .0034 * h * h, h);
+	return lean(g * (1.0 + smoothstep(1.5, 6.0, a) * (.30 * sin(t * (1.7 + .12 * q) + q) + .12 * sin(t * 4.3 + q * 2.0))) * (1.0 + smoothstep(2.5, 9.0, a) * 1.5) * .0034 * h2, h);
 }
 
 // The flower fields: rows along x, 1.5 m apart; lavender north of the track, bands of tulips south of it.
