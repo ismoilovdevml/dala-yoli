@@ -48,7 +48,8 @@ static func later(a: String, b: String) -> bool:
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; net.timeout = 20.0; add_child(net); _clean()
 
-func _clean() -> void: for n in DirAccess.get_files_at(DIR): if n != "log.txt": DirAccess.remove_absolute(DIR.path_join(n))
+func _clean() -> void:
+	if DirAccess.dir_exists_absolute(DIR): for n in DirAccess.get_files_at(DIR): if n != "log.txt": DirAccess.remove_absolute(DIR.path_join(n))
 
 func _turn(s: int) -> void: state = s; changed.emit()
 
