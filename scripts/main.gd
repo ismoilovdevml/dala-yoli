@@ -286,20 +286,18 @@ func _showroom(dt: float) -> void: # garage: slowly round the car, which stands 
 	show_a += dt * .22; var fo := car.global_position + Vector3(0, .95, 0); var p := fo + Vector3(sin(show_a), .28, cos(show_a)) * 6.4; p = world.clear_view(p, car.global_position, .7, .7)
 	cam.fov = 48; cam.h_offset = 1.25; cam.look_at_from_position(p, fo); cam_pos = Vector3.ZERO
 
-## The head of the driver: seat, back and neck take up the quick knocks of the road, and the eyes hold the horizon. Slow leaning is felt in full.
+## The head of the driver goes with the seat, so the dashboard stands almost still in the picture. The neck takes up only the quick knocks,
+## and never more than GIVE: a horizon held any steadier makes the whole cabin swing before the eyes.
+const GIVE := .007 # radians, .4 degrees
 var head_q := Quaternion.IDENTITY
-var head_y := 0.0
-var head_v := 0.0
 var head_at := Vector3.INF
 func _head(t: Transform3D, eye: Vector3, dt: float) -> Transform3D:
 	var q := t.basis.get_rotation_quaternion()
-	if head_at.distance_to(eye) > 4.0: head_q = q; head_y = eye.y; head_v = 0.0
+	if head_at.distance_to(eye) > 4.0: head_q = q
 	elif dt > 0.0:
-		head_v = lerpf(head_v, clampf((eye.y - head_at.y) / dt, -12, 12), 1.0 - exp(-dt * 2.5)); head_y += head_v * dt; head_y = clampf(lerpf(head_y, eye.y, 1.0 - exp(-dt * 6.0)), eye.y - .045, eye.y + .045)
-		# turning is followed at once, nodding and rolling with a delay
-		var rel := (head_q.inverse() * q).normalized(); if rel.w < 0: rel = -rel
-		var a := rel.get_euler(); var far := maxf(absf(a.x), absf(a.z)); var k := 1.0 - exp(-dt * lerpf(3.0, 16.0, smoothstep(.05, .18, far))); head_q = (head_q * Quaternion.from_euler(Vector3(a.x * k, a.y * (1.0 - exp(-dt * 26.0)), a.z * k))).normalized()
-	head_at = eye; return Transform3D(Basis(head_q), Vector3(eye.x, head_y, eye.z))
+		var rel := (q.inverse() * head_q).normalized(); if rel.w < 0: rel = -rel
+		var a := rel.get_euler() * exp(-dt * 9.0); head_q = (q * Quaternion.from_euler(Vector3(clampf(a.x, -GIVE, GIVE), 0, clampf(a.z, -GIVE, GIVE)))).normalized()
+	head_at = eye; return Transform3D(Basis(head_q), eye)
 
 func _camera(dt: float) -> void:
 	if hud.garage.visible: _showroom(dt); return
