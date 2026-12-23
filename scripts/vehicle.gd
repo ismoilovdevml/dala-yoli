@@ -13,15 +13,15 @@ const SPECS := {
 	"hilux": {title = "Toyota Hilux", mass = 2250.0, torque = 500.0, hz = 1.48, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.62, engine = "diesel", nose = 0.58, solid = "r"},
 	"runner4": {title = "Toyota 4Runner", mass = 2300.0, torque = 460.0, hz = 1.45, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.65, engine = "six", nose = 0.53, solid = "r"},
 	"runner06": {title = "Toyota 4Runner V8", mass = 2150.0, torque = 415.0, hz = 1.42, bump = 0.2, droop = 0.27, wheel = 1.05, lift = 0.05, grip = 1.04, com = 0.67, engine = "crawler", nose = 0.53, solid = "r"},
-	"raptor": {title = "Ford F-150 Raptor", mass = 2850.0, torque = 740.0, hz = 1.3, bump = 0.25, droop = 0.3, wheel = 1.05, lift = 0.027, grip = 1.04, com = 0.66, engine = "turbo", nose = 0.57, solid = "r"},
+	"raptor": {title = "Ford F-150 Raptor", brake = 1.3, mass = 2850.0, torque = 740.0, hz = 1.3, bump = 0.25, droop = 0.3, wheel = 1.05, lift = 0.027, grip = 1.04, com = 0.66, engine = "turbo", nose = 0.57, solid = "r"},
 	"ranger": {title = "Ford Ranger Raptor", mass = 2450.0, torque = 583.0, hz = 1.34, bump = 0.22, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.03, com = 0.63, engine = "turbo", nose = 0.57, solid = "r"},
 	"bronco": {title = "Ford Bronco", mass = 2350.0, torque = 563.0, hz = 1.36, bump = 0.21, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.04, com = 0.64, engine = "turbo", nose = 0.54, solid = "r"},
 	"wrangler": {title = "Jeep Wrangler", mass = 2050.0, torque = 470.0, hz = 1.4, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.62, engine = "six", nose = 0.52, solid = "fr"},
 	"jeep41": {title = "Jeep Wrangler 1941", mass = 1950.0, torque = 470.0, hz = 1.42, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.64, engine = "six", nose = 0.52, solid = "fr"},
-	"rubicon": {title = "Jeep Wrangler Rubicon, tuning", mass = 2300.0, torque = 637.0, hz = 1.28, bump = 0.27, droop = 0.36, wheel = 1.2, lift = 0.15, grip = 1.17, com = 0.66, engine = "crawler", nose = 0.53, solid = "fr"},
+	"rubicon": {title = "Jeep Wrangler Rubicon, tuning", brake = 1.3, mass = 2300.0, torque = 637.0, hz = 1.28, bump = 0.27, droop = 0.36, wheel = 1.2, lift = 0.15, grip = 1.17, com = 0.66, engine = "crawler", nose = 0.53, solid = "fr"},
 	"def110": {title = "Land Rover Defender 110 klassik", mass = 2150.0, torque = 400.0, hz = 1.45, bump = 0.2, droop = 0.3, wheel = 1.05, lift = 0.04, grip = 1.04, com = 0.7, engine = "diesel5", nose = 0.49, solid = "fr"},
 	"defender": {title = "Land Rover Defender", mass = 2550.0, torque = 550.0, hz = 1.38, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.041, grip = 1.0, com = 0.68, engine = "turbo", nose = 0.51, solid = ""},
-	"hummer": {title = "GMC Hummer EV", mass = 4000.0, torque = 1290.0, hz = 1.35, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.05, grip = 1.05, com = 0.60, engine = "ev", nose = 0.50, solid = "", cap = 47.5},
+	"hummer": {title = "GMC Hummer EV", brake = 2.1, mass = 4000.0, torque = 1290.0, hz = 1.35, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.05, grip = 1.05, com = 0.60, engine = "ev", nose = 0.50, solid = "", cap = 47.5},
 	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55, engine = "crawler", nose = 0.5, solid = "fr"},
 	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6, engine = "race", nose = 0.5, solid = "r"},
 }
@@ -455,7 +455,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 				if F.length() > lim2: F = F.normalized() * lim2; w.z = w.z.limit_length(lim2 / K)
 			else: w.z = Vector2.ZERO
 			acc[i] += F / N; var bt := brake * stop * (3600.0 if w.front else 2100.0) + (handbrake * 5200.0 if not w.front or parked else 0.0)
-			if brake > 0 and av > 4 and absf(vs.x) > av * .28: bt *= .35 # ABS
+			if brake > 0 and av > 3: bt *= 1.0 - .92 * World.ss(.3 + av * .06, .6 + av * .14, -vs.x) # ABS: holds the tyre just short of sliding, where it grips best
 			var res: float = bt + (w.load * sf[1] * w.r if w.contact else 6.0) + w.water * absf(w.w) * 9.0; w.w += (drive - F.x * w.r) / Iw * h; w.w = move_toward(w.w, 0, res / Iw * h); w.slip = vs.length(); w.side = F.y
 		for i in [0, 2]: # differentials: solid when locked, otherwise the brakes hold back a wheel that spins, harder in low range, so the other one keeps pulling
 			var a0 := (wheels[i].w + wheels[i + 1].w) * .5; var b := 1.0 if lock else (.30 if low_range else (.10 if i == 0 else .14)); wheels[i].w = lerpf(wheels[i].w, a0, b); wheels[i + 1].w = lerpf(wheels[i + 1].w, a0, b)
