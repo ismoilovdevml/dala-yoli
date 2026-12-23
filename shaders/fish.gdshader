@@ -1,6 +1,6 @@
 shader_type spatial;
 // A school of fish. Each one follows the same long loop round the middle of the school, some way behind the next, and swims with its whole body.
-render_mode cull_disabled, specular_schlick_ggx;
+render_mode skip_vertex_transform, cull_disabled, specular_schlick_ggx;
 #define ONLY_NOISE
 #include "world.gdshaderinc"
 #include "caustic.gdshaderinc"
@@ -18,10 +18,9 @@ void vertex() {
 	vec3 v = VERTEX * k; up = NORMAL.y; along = UV.x; v.x += sin(UV.x * 5.0 - TIME * (7.0 + 5.0 * INSTANCE_CUSTOM.y) / max(k * 1.0, .5) + INSTANCE_CUSTOM.w * 6.28) * UV.x * UV.x * .075 * (length(size) > 20.0 ? 2.4 : 1.0) * (abs(pace) * 6.0);
 	vec3 w = p + x * v.x + y * v.y + f * v.z; float c = cos(turn), s = sin(turn); mat3 T = mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c));
 	wp = T * w + NODE_POSITION_WORLD; vec3 n = T * (x * NORMAL.x + y * NORMAL.y + f * NORMAL.z); VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
-	MODELVIEW_MATRIX = VIEW_MATRIX;
 }
 void fragment() {
-	if (!FRONT_FACING) NORMAL = -NORMAL; vec3 c = mix(belly, back, smoothstep(-.35, .45, up + (bars > 5.0 ? .25 * sin(along * 60.0) * step(0.0, up) : 0.0)));
+	vec3 c = mix(belly, back, smoothstep(-.35, .45, up + (bars > 5.0 ? .25 * sin(along * 60.0) * step(0.0, up) : 0.0)));
 	if (bars > 0.0 && bars < 5.0) c = mix(c, vec3(.88), smoothstep(.36, .44, abs(fract(along * bars + .1) - .5)) * step(along, .9));
 	float eye = smoothstep(.022, .014, length(vec2(along - .12, (UV.y - .62) * .30))); c = mix(c, vec3(.01), eye);
 	ALBEDO = c * (.75 + 1.4 * caustic(wp, TIME)); ROUGHNESS = .32; METALLIC = bars > 5.0 ? .45 : 0.0; SPECULAR = .6;

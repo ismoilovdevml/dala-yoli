@@ -23,7 +23,17 @@ static func keep(k: String, v: Variant) -> void:
 
 static func use(k: String) -> void: TranslationServer.set_locale(k); keep("lang", k)
 
-const TABLE := """Davom etish|Продолжить|Continue
+const TABLE := """Ko'prik|Мост|Bridge
+Shisha tunnel|Стеклянный туннель|Glass tunnel
+Dengiz ko'prigi|Морской мост|Sea bridge
+Oxirida: %s|В конце: %s|At the far end: %s
+Gavayi va Bali|Гавайи и Бали|Hawaii and Bali
+Amerika|Америка|America
+Drift rejimi|Режим дрифта|Drift mode
+Yordamchilar yoqildi|Помощники включены|Driver aids on
+Mashina sirpanmaydi|Машину не заносит|The car will not slide
+Orqasi erkin sirpanadi. Q: qaytarish|Зад свободно скользит. Q: вернуть|The rear slides freely. Q: switch back
+Davom etish|Продолжить|Continue
 Xarita|Карта|Map
 Mashinalar|Машины|Vehicles
 Ob-havo va vaqt|Погода и время|Weather and time

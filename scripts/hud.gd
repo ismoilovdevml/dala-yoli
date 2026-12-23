@@ -204,7 +204,9 @@ func _draw_mini() -> void:
 	var c: Vehicle = game.car; var o := Vector2(c.global_position.x, c.global_position.z); var f := Vector2(c.global_basis.z.x, c.global_basis.z.z); var rot := -PI / 2 - f.angle(); var k := .5; var mid := Vector2(110, 130)
 	mini_face.draw_set_transform_matrix(Transform2D(rot, Vector2(k, k), 0, mid) * Transform2D(0, -o)); mini_face.draw_texture_rect(map_tex, Rect2(-2048, -2048, 4096, 4096), false, Color(1.15, 1.15, 1.15))
 	var nv: Navigator = game.nav; var ln := PackedVector2Array(); for i in range(nv.at, clampi(nv.at + 90, 0, nv.route.size())): ln.append(nv.route[i])
-	for w: Passage in game.world.ways: var l := PackedVector2Array(); for i in range(0, w.pts.size(), 8): l.append(Vector2(w.pts[i].x, w.pts[i].z)); mini_face.draw_polyline(l, Color.WHITE if w.bridge() else Color(.40, .85, .95), 9)
+	for w: Passage in game.world.ways:
+		var l := PackedVector2Array(); for i in range(0, w.pts.size(), 8): l.append(Vector2(w.pts[i].x, w.pts[i].z))
+		mini_face.draw_polyline(l, Color.WHITE if w.bridge() else Color(.40, .85, .95), 9)
 	if ln.size() > 0: ln.insert(0, o); mini_face.draw_polyline(ln, Color(0, 0, 0, .6), 15); mini_face.draw_polyline(ln, Look.ROUTE, 9)
 	mini_face.draw_set_transform_matrix(Transform2D.IDENTITY); var at := func(p: Vector2) -> Vector2: var v := (p - o).rotated(rot) * k; var lim := (mid + v - Vector2(110, 110)); return Vector2(110, 110) + lim.limit_length(98)
 	for n: String in NAMES: var q := Vector2(game.world.info.poi[n][0], game.world.info.poi[n][2]); if q.distance_to(o) < 260: mini_face.draw_circle(at.call(q), 5, Look.GOLD if game.found.has(n) else Color(1, 1, 1, .8), true, -1, true)

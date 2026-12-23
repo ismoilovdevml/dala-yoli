@@ -97,7 +97,7 @@ func _mirrors(top: float, low: float) -> void:
 			box = _around(Q.filter(func(q: Vector3) -> bool: return q.x * sd > wide - .12)); if box.size.y > .05 and box.size.y < .34 and box.size.z < .30: break
 		seen.append([P.size(), box.position.snappedf(.01), box.size.snappedf(.01)]); if box.size.y < .05 or box.size.y > .34 or box.size.z > .30: continue
 		var near := box.grow(.012); var full := _around(P.filter(func(q: Vector3) -> bool: return q.x * sd > maxf(wide - .25, .83) and q.y > near.position.y and q.y < near.end.y and q.z > near.position.z - .05 and q.z < near.end.z))
-		plates += 1; _glass(Vector2(clampf(full.size.x * .84, .10, .22), clampf(box.size.y * .74, .07, .20)), Vector3(full.get_center().x - sd * .025, box.get_center().y, full.position.z), Vector3(0, .10 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .010)
+		plates += 1; _glass(Vector2(clampf(full.size.x * .84, .10, .22), clampf(box.size.y * .74, .07, .20)), Vector3(full.get_center().x - sd * .025, box.get_center().y, full.position.z), Vector3(0, .10 * sd, 0), Vector2(.60, .98) if sd > 0 else Vector2(.02, .40), .024)
 
 func _around(a: Array) -> AABB:
 	var b := AABB(a[0], Vector3.ZERO) if a.size() > 0 else AABB()
@@ -111,7 +111,7 @@ func _process(_dt: float) -> void:
 	if not visible: return
 	if plates > 0 and Engine.get_process_frames() % 2 == 0: # one small picture for all three mirrors, every other frame
 		var t := car.get_global_transform_interpolated(); var from := t * Vector3(0, eye.y + .05, -1.2); back.look_at_from_position(from, from - t.basis.z * 10.0 + t.basis.y * -.35, t.basis.y); rear.render_target_update_mode = SubViewport.UPDATE_ONCE
-		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
+		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sky_affect", "ambient_light_sky_contribution", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
 	fill.light_energy = .03 + .45 * clampf(car.weather.sun.light_energy, 0, 1)
 	if rim == null: return
 	rim.rotation.z = -(car.steer + car.kick) * 15.0; needles[0].rotation.z = deg_to_rad(-120 + 240 * clampf(car.engine * 9.549 / (float(car.motor.red) * 1.12), 0, 1)); needles[1].rotation.z = deg_to_rad(-120 + 240 * clampf(absf(car.speed) * 3.6 / (340.0 if car.sport else 200.0), 0, 1)); digits.text = "%d" % int(absf(car.speed) * 3.6)

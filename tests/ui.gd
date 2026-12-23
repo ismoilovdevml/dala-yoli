@@ -28,7 +28,7 @@ func _run() -> void:
 		TranslationServer.set_locale(l); h.menu.refresh(); for i in 4: await get_tree().process_frame
 		for o in h.find_children("*", "", true, false):
 			if not (o is Label or o is Button) or o.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED: continue
-			var s: String = Lang.t(o.text); if s == o.text and s.length() > 3 and not s.contains("Toyota") and not s.contains("Ford") and not s.contains("Jeep") and not s.contains("Land Rover") and not s.contains("PSI") and not s in ["Tornado", "Continue"] and s.to_upper() != s.to_lower() and not _known(s, l): bad[l + ": " + s] = 1
+			var s: String = Lang.t(o.text); if s == o.text and s.length() > 3 and not s.contains("Dodge") and not s.contains("Lamborghini") and not s.contains("Toyota") and not s.contains("Ford") and not s.contains("Jeep") and not s.contains("Land Rover") and not s.contains("PSI") and not s in ["Tornado", "Continue"] and s.to_upper() != s.to_lower() and not _known(s, l): bad[l + ": " + s] = 1
 		for k: String in Hud.ICELAND.values() + Hud.TROPICS.values(): if TranslationServer.translate(k) == k and k != "Laguna": bad[l + ": " + k] = 1
 	_ok("nothing left untranslated %s" % [bad.keys()], bad.is_empty()); TranslationServer.set_locale(was); get_tree().quit()
 func _known(s: String, l: String) -> bool: # already put together from translated words

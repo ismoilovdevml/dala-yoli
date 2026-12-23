@@ -69,8 +69,11 @@ func _exit_tree() -> void: get_tree().paused = false
 ## The far end of a bridge or a tunnel: the picture fades and the next map takes over, with the car on the same kind of crossing.
 var crossing := false
 var veil := ColorRect.new()
+var on_way: Passage
 func _cross(p: Vector3) -> void:
 	if crossing: return
+	var way := world.way_at(p); if way and way.where(p).x < 12.0: way = null
+	if way != on_way: on_way = way; if way and way.where(p).x < 80.0 and car.linear_velocity.dot(way.dir(20)) > 0: hud.toast("Dengiz ko'prigi" if way.bridge() else "Shisha tunnel", Lang.t("Oxirida: %s") % Lang.t(Hud.SHORT[way.to]))
 	for w in world.ways:
 		var q := w.where(p); if q == Vector3.INF or q.x < w.length - 74.0 or car.linear_velocity.dot(w.dir(q.x)) < .5: continue
 		crossing = true; var tw := create_tween(); _veil(w.kind, 0.0); tw.tween_property(veil, "color:a", 1.0, 1.1); await tw.finished; Passage.via = w.kind; move_to(w.to); return
@@ -121,6 +124,8 @@ func _load() -> void:
 	if d is Dictionary and d.get("car", "") in Vehicle.garage():
 		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
 		weather.hour = d.hour; weather.season = 1 if World.mild else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
+		var w := world.way_at(p) # left at the far end of a crossing: wait a little nearer the land and face it
+		if w and w.where(car.global_position).x > w.length - 120.0: var f := -w.dir(w.length - 120.0); car.place(w.at(w.length - 120.0), atan2(f.x, f.z))
 		saved = d; driven_m = d.get("metres", 0.0)
 	else: car.tunes = Vehicle.last_tunes; car.setup(Vehicle.last); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 	if Passage.via != "": _arrive()
@@ -274,6 +279,21 @@ func _showroom(dt: float) -> void: # garage: slowly round the car, which stands 
 	show_a += dt * .22; var fo := car.global_position + Vector3(0, .95, 0); var p := fo + Vector3(sin(show_a), .28, cos(show_a)) * 6.4; p = world.clear_view(p, car.global_position, .7, .7)
 	cam.fov = 48; cam.h_offset = 1.25; cam.look_at_from_position(p, fo); cam_pos = Vector3.ZERO
 
+## The head of the driver: seat, back and neck take up the quick knocks of the road, and the eyes hold the horizon. Slow leaning is felt in full.
+var head_q := Quaternion.IDENTITY
+var head_y := 0.0
+var head_v := 0.0
+var head_at := Vector3.INF
+func _head(t: Transform3D, eye: Vector3, dt: float) -> Transform3D:
+	var q := t.basis.get_rotation_quaternion()
+	if head_at.distance_to(eye) > 4.0: head_q = q; head_y = eye.y; head_v = 0.0
+	elif dt > 0.0:
+		head_v = lerpf(head_v, clampf((eye.y - head_at.y) / dt, -12, 12), 1.0 - exp(-dt * 2.5)); head_y += head_v * dt; head_y = clampf(lerpf(head_y, eye.y, 1.0 - exp(-dt * 6.0)), eye.y - .045, eye.y + .045)
+		# turning is followed at once, nodding and rolling with a delay
+		var rel := (head_q.inverse() * q).normalized(); if rel.w < 0: rel = -rel
+		var a := rel.get_euler(); var far := maxf(absf(a.x), absf(a.z)); var k := 1.0 - exp(-dt * lerpf(3.0, 16.0, smoothstep(.05, .18, far))); head_q = (head_q * Quaternion.from_euler(Vector3(a.x * k, a.y * (1.0 - exp(-dt * 26.0)), a.z * k))).normalized()
+	head_at = eye; return Transform3D(Basis(head_q), Vector3(eye.x, head_y, eye.z))
+
 func _camera(dt: float) -> void:
 	if hud.garage.visible: _showroom(dt); return
 	cam.h_offset = 0.0
@@ -288,7 +308,7 @@ func _camera(dt: float) -> void:
 			if cam_pos == Vector3.ZERO: cam_pos = want - fo
 			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
 			p = world.clear_view(p, t.origin, .55, .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
-		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); cam.look_at_from_position(b + sh * .6, b + t.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), t.basis.y)
+		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); var h := _head(t, b, dt); b = h.origin; cam.look_at_from_position(b + sh * .2, b + h.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), h.basis.y)
 		3: var b := t * Vector3(1.75, .72, -1.9); b = world.clear_view(b, t.origin, .3, -99); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
 		4:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
@@ -296,4 +316,4 @@ func _camera(dt: float) -> void:
 				var w := world.way_at(t.origin) # on a crossing the camera waits beside the road ahead
 				if w: var s := clampf(w.where(t.origin).x + 34.0 * signf(f.dot(w.dir(w.where(t.origin).x))), 10, w.length - 4); cine = w.frame(int(s / Passage.STEP)) * Vector3([-3.7, 3.7].pick_random(), randf_range(1.2, 3.0), 0)
 			cam.look_at_from_position(cine, t.origin + Vector3(0, 1.0, 0)); cam.fov = clampf(560.0 / maxf(cine.distance_to(t.origin), 8), 16, 58)
-		5: var b := t * car.cockpit.eye; cam.look_at_from_position(b + sh * .4, b + sh * .4 + t.basis * Vector3(sin(orbit.x), -.12 - orbit.y * .6, cos(orbit.x)), t.basis.y)
+		5: var b := t * car.cockpit.eye; var h := _head(t, b, dt); cam.look_at_from_position(h.origin, h.origin + h.basis * Vector3(sin(orbit.x), -.12 - orbit.y * .6, cos(orbit.x)), h.basis.y)

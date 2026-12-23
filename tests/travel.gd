@@ -10,5 +10,5 @@ func _ready() -> void:
 	var c: Vehicle = g.car; var out := OS.has_environment("OUT"); var under: float = c.global_position.y - g.world.height(c.global_position.x, c.global_position.z)
 	print("KM %d %s: %d places, %d stops planned, next %s, car %s %.1f m over the ground, actions %d, asphalt %s, dirt %s, memory %d MB" % [trip, World.place, Hud.NAMES.size(), g.nav.tour.size(), g.nav.next_stop(), c.kind, under, InputMap.get_actions().size(), g.world.paved.size(), Vehicle.SURF.dirt[4], OS.get_static_memory_usage() / 1048576])
 	if out: g.hud.toggle_menu(); await _shot("menu_" + World.place); g.hud.toggle_menu(); g.hud.toggle_map(); await _shot("map_" + World.place); g.hud.toggle_map()
-	trip += 1; if trip > 2: get_tree().quit(); return
-	g.move_to("tropics" if World.place == "world" else "world")
+	trip += 1; if trip > 4: get_tree().quit(); return
+	g.move_to(["world", "tropics", "america", "isles", "world"][trip])

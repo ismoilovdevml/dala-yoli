@@ -68,9 +68,9 @@ func _sky() -> void:
 	_grid(v, 2, a)
 
 func _worlds() -> void:
-	var v: Control = pages["Dunyolar"]; var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 24); v.add_child(row)
+	var v: Control = pages["Dunyolar"]; var row := GridContainer.new(); row.columns = 2; row.add_theme_constant_override("h_separation", 24); row.add_theme_constant_override("v_separation", 18); v.add_child(row)
 	for k: String in Hud.MAPS:
-		var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 10); row.add_child(c); var t := TextureRect.new(); t.texture = load(World.PLACES[k] + "map.jpg"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(438, 330); c.add_child(t)
+		var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 10); row.add_child(c); var t := TextureRect.new(); t.texture = load(World.PLACES[k] + "map.jpg"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(438, 216); c.add_child(t)
 		var l := Look.text(Label.new(), 20, Color.WHITE, "ui", 600, false); l.text = Hud.MAPS[k]; c.add_child(l); var here := World.place == k; c.add_child(_btn("Shu yerdasiz" if here else "Yo'lga chiqish", func() -> void: if not here: game.move_to(k), func() -> bool: return here))
 	var gap := Control.new(); gap.custom_minimum_size.y = 6; v.add_child(gap); v.add_child(hud._again())
 

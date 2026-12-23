@@ -27,6 +27,7 @@ var bank := 0.0             # low cloud: 0 none, 1 closed
 var bank_at := Vector2(84, 160)
 var low_cloud := MeshInstance3D.new()
 var low_mat := ShaderMaterial.new()
+var murk := 0.0
 var under := 0.0             # 0..1, the camera is in the glass tunnel below the sea
 var roof := false            # the listener is inside the ice cave: nothing falls there
 var steam_fx: GPUParticles3D
@@ -186,9 +187,12 @@ func _process(dt: float) -> void:
 	var day := Color(.58, .68, .80); var dusk := Color(.78, .52, .42); var fc := dusk.lerp(day, smoothstep(.02, .35, sd.y)).lerp(Color(.50, .54, .58), storm * .8).lerp(Color(.80, .84, .88), fog * smoothstep(.0, .3, sd.y) * .85); env.fog_aerial_perspective = .55 * (1.0 - fog); env.fog_light_color = fc; env.fog_light_energy = lerpf(.85, .012, night) * lerpf(1.0, 1.45, clampf(maxf(snowfall, rain) + fog * .5, 0, 1)) * lerpf(.55, 1.0, smoothstep(-.02, .3, sd.y)); var mist := smoothstep(4.6, 5.8, hour) * smoothstep(9.2, 7.2, hour) * lerpf(1.0, .15, clampf(wind - 1.0, 0, 1)); if gl: env.tonemap_exposure *= lerpf(.92, 1.0, night); env.ambient_light_color = Color(fc.r, fc.g, fc.b) * env.fog_light_energy; env.fog_density += haze_gl
 	env.fog_height = eye.y - 5.0; env.fog_height_density = mist * .0022 + fog * .01 # morning mist lies in the valleys
 	env.volumetric_fog_density = .0004 + deep * .014 + rain * .003 + (1.0 - warm) * (1.0 - night) * .0007; env.volumetric_fog_albedo = Color(.9, .93, 1)
+	if not gl: # no sky down there: soft green light from everywhere instead
+		env.ambient_light_sky_contribution = 1.0 - under; env.ambient_light_color = Color(.16, .62, .70); env.ambient_light_energy = lerpf(1.0, clampf(sun.light_energy * .22 + .05, .05, .75), under); env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if under > .5 else Environment.REFLECTION_SOURCE_SKY
+	if murk > 0.0: env.fog_density = lerpf(env.fog_density, .022, murk); env.fog_sky_affect = maxf(env.fog_sky_affect, murk) # the bank of sea fog at the end of a bridge
 	if under > 0.0: # in the glass tunnel: green depth all round, the sun reaches down weakly
-		var lit := clampf(sun.light_energy * .35 + .03, .03, 1.0); env.fog_density = lerpf(env.fog_density, .0165, under); env.fog_light_color = env.fog_light_color.lerp(Color(.035, .30, .36), under); env.fog_light_energy = lerpf(env.fog_light_energy, lit * .75, under); env.fog_sky_affect = maxf(env.fog_sky_affect, under); env.fog_aerial_perspective *= 1.0 - under; env.fog_height_density *= 1.0 - under
-		env.volumetric_fog_density = lerpf(env.volumetric_fog_density, .006, under); env.volumetric_fog_albedo = Color(.9, .93, 1).lerp(Color(.25, .75, .80), under); sun.light_color = sun.light_color.lerp(Color(.45, .95, .95), under * .8); sun.light_energy *= lerpf(1.0, .62, under)
+		var lit := clampf(sun.light_energy * .35 + .03, .03, 1.0); env.fog_density = lerpf(env.fog_density, .0130, under); env.fog_light_color = env.fog_light_color.lerp(Color(.040, .36, .47), under); env.fog_light_energy = lerpf(env.fog_light_energy, lit * 1.5, under); env.fog_sky_affect = maxf(env.fog_sky_affect, under); env.fog_aerial_perspective *= 1.0 - under; env.fog_height_density *= 1.0 - under
+		env.volumetric_fog_sky_affect = maxf(env.volumetric_fog_sky_affect, under); env.volumetric_fog_density = lerpf(env.volumetric_fog_density, .006, under); env.volumetric_fog_albedo = Color(.9, .93, 1).lerp(Color(.25, .75, .80), under); sun.light_color = sun.light_color.lerp(Color(.45, .95, .95), under * .7); sun.light_energy *= lerpf(1.0, .9, under); env.tonemap_exposure *= lerpf(1.0, 1.35, under)
 	snow_glare = lerpf(snow_glare, maxf(snow, 0.0 if World.mild else smoothstep(World.SNOW_LINE - 25.0, World.SNOW_LINE + 40.0, eye.y)), 1.0 - exp(-dt * 1.2)); flash = maxf(flash - dt * 5.0, 0)
 	if storm > .85 and kind != 7 and randf() < dt * .10: strike()
 	if bolt_t > 0: bolt_t -= dt; bolt.visible = bolt_t > 0 and (bolt_t > .24 or (bolt_t < .17 and bolt_t > .06)); if bolt_t < .17 and bolt_t + dt >= .17: flash = maxf(flash, .9)

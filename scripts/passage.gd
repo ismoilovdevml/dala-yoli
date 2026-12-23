@@ -125,6 +125,10 @@ func in_tube(q: Vector3) -> bool: return not bridge() and q != Vector3.INF and q
 
 # ------------------------------------------------------------------ building
 func _mat(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal; return m
+func _stains() -> Texture2D:
+	var a := FastNoiseLite.new(); a.frequency = .012; a.fractal_octaves = 5; var i := Image.create_empty(256, 256, false, Image.FORMAT_RGB8); var fine := FastNoiseLite.new(); fine.frequency = .22
+	for y in 256: for x in 256: var u := minf(minf(x, 255 - x), minf(y, 255 - y)) / 40.0; var v := .80 + clampf(u, 0, 1) * a.get_noise_2d(x, y * .45) * .42 + fine.get_noise_2d(x, y) * .10 - (.16 if y % 128 < 1 or x % 256 < 1 else 0.0); i.set_pixel(x, y, Color(v, v * .985, v * .96))
+	i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 func _new() -> SurfaceTool: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 
 func _put(st: SurfaceTool, m: Material, shadow := true, far := 0.0) -> MeshInstance3D:
@@ -144,9 +148,14 @@ func _sweep(st: SurfaceTool, p: PackedVector2Array, a: int, b: int) -> void:
 		for i in range(a, b + 1):
 			var t := frame(i); var now := [t * Vector3(p[e].x, p[e].y, 0), t * Vector3(p[e + 1].x, p[e + 1].y, 0), (t.basis * Vector3(nn.x, nn.y, 0)).normalized(), i * STEP]
 			if i > a:
-				for v: Array in [[prev, 0], [now, 0], [now, 1], [prev, 0], [now, 1], [prev, 1]]:
-					st.set_normal(v[0][2]); st.set_uv(Vector2(p[e + v[1]].x, v[0][3])); st.add_vertex(v[0][v[1]])
+				var c := []; for v: Array in [[prev, 0], [now, 0], [now, 1], [prev, 1]]: c.append([v[0][v[1]], v[0][2], Vector2(p[e + v[1]].x, v[0][3])])
+				_tri(st, c[0], c[1], c[2]); _tri(st, c[0], c[2], c[3])
 			prev = now
+
+## Adds a triangle whose front is the side its normals point to. Each corner: [place, normal, uv].
+func _tri(st: SurfaceTool, a: Array, b: Array, c: Array) -> void:
+	var turned: bool = ((c[0] - a[0]) as Vector3).cross(b[0] - a[0]).dot(a[1]) < 0
+	for v: Array in ([a, c, b] if turned else [a, b, c]): st.set_normal(v[1]); st.set_uv(v[2]); st.add_vertex(v[0])
 
 func _box(o: Transform3D, size: Vector3, body: StaticBody3D) -> void: var s := BoxShape3D.new(); s.size = size; var c := CollisionShape3D.new(); c.shape = s; c.transform = o; body.add_child(c)
 
@@ -159,7 +168,8 @@ func build() -> void:
 		for x in cols: var q := t * Vector3(x * lerpf(.66, 1.0, k), 0, 0); q.y = lerpf(world.height(q.x, q.z) + .06, q.y, k); now.append(q)
 		if i > 0:
 			for c in cols.size() - 1:
-				for v: Array in [[row, c, i - 1], [now, c, i], [now, c + 1, i], [row, c, i - 1], [now, c + 1, i], [row, c + 1, i - 1]]: st.set_normal(t.basis.y); st.set_uv(Vector2(cols[v[1]], v[2] * STEP)); st.add_vertex(v[0][v[1]])
+				var o := []; for v: Array in [[row, c, i - 1], [now, c, i], [now, c + 1, i], [row, c + 1, i - 1]]: o.append([v[0][v[1]], t.basis.y, Vector2(cols[v[1]], v[2] * STEP)])
+				_tri(st, o[0], o[1], o[2]); _tri(st, o[0], o[2], o[3])
 				if i > 6: faces.append_array([row[c], now[c], now[c + 1], row[c], now[c + 1], row[c + 1]])
 		row = now
 	var dm := world.mat("deck", {alb = world.alb, nra = world.nra, glass = not bridge()}); _put(st, dm).custom_aabb = AABB()
@@ -168,7 +178,7 @@ func build() -> void:
 	for i in range(first, n, 3): # walls keep the car on the road
 		var t := Transform3D(Basis.looking_at(-(pts[mini(i + 3, n)] - pts[i]).normalized()), (pts[i] + pts[mini(i + 3, n)]) * .5)
 		for e: float in [-1.0, 1.0]: _box(t * Transform3D(Basis(), Vector3(e * (w + .35), .55 if i < mouth else 1.6, 0)), Vector3(.5, 1.3 if i < mouth else 3.4, STEP * 3 + .4), body)
-	var stone := _mat(Color(.50, .49, .47), .85); var steel := _mat(Color(.80, .82, .84), .38, .35); var paint := _mat(Color(.62, .115, .055) if "america" in [World.place, to] else Color(.86, .87, .88), .42)
+	var stone := _mat(Color(.60, .59, .56), .85); stone.albedo_texture = _stains(); stone.uv1_triplanar = true; stone.uv1_world_triplanar = true; stone.uv1_scale = Vector3.ONE * .16; var steel := _mat(Color(.80, .82, .84), .38, .35); var paint := _mat(Color(.62, .115, .055) if "america" in [World.place, to] else Color(.86, .87, .88), .42)
 	# girder under the open road and the kerbs that carry the rails
 	st = _new(); _sweep(st, PackedVector2Array([Vector2(-5.2, .0), Vector2(-5.2, -.55), Vector2(-2.6, -1.9), Vector2(2.6, -1.9), Vector2(5.2, -.55), Vector2(5.2, .0)]), first, open)
 	for e: float in [-1.0, 1.0]: _sweep(st, PackedVector2Array([Vector2(e * w + .3, 0), Vector2(e * w + .3, .30), Vector2(e * w - .3, .30), Vector2(e * w - .3, 0)]), first, open)
@@ -208,7 +218,7 @@ func _stays(paint: Material, steel: Material) -> void:
 ## Sea fog over the far end, so that nobody sees where the road stops.
 func _bank() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 5; var t: Array[Transform3D] = []; var n := pts.size() - 1
-	for i in 46: var u := frame(n); var s := r.randf_range(26, 60); t.append(Transform3D(Basis.from_scale(Vector3.ONE * s), u * Vector3(r.randf_range(-75, 75), r.randf_range(-24, 22), r.randf_range(-34, 60))))
+	for i in 90: var u := frame(n); var s := r.randf_range(26, 60); t.append(Transform3D(Basis.from_scale(Vector3.ONE * s), u * Vector3(r.randf_range(-75, 75), r.randf_range(-24, 22), r.randf_range(-60, 60))))
 	var q := QuadMesh.new(); q.size = Vector2.ONE * 2; fog_mat = world.mat("fogbank"); var o := _many(q, t, fog_mat, 0, false); o.custom_aabb = AABB(pts[n] - Vector3(170, 110, 170), Vector3(340, 260, 340))
 
 func arc(k: int, n: int, r := R) -> Vector2: var a0 := -asin(CY / R); var a := lerpf(a0, PI - a0, float(k) / n); return Vector2(cos(a) * r, CY + sin(a) * r)
@@ -218,7 +228,7 @@ func _glass(stone: Material, steel: Material) -> void:
 	for i in range(mouth, n + 1):
 		var t := frame(i); var now := []
 		for k in 25: var p := arc(k, 24); now.append([t * Vector3(p.x, p.y, 0), (t.basis * Vector3(p.x, p.y - CY, 0)).normalized(), Vector2(k / 24.0, i * STEP)])
-		if i > mouth: for k in 24: for v: Array in [prev[k], now[k + 1], now[k], prev[k], prev[k + 1], now[k + 1]]: st.set_normal(v[1]); st.set_uv(v[2]); st.add_vertex(v[0])
+		if i > mouth: for k in 24: _tri(st, prev[k], now[k + 1], now[k]); _tri(st, prev[k], prev[k + 1], now[k + 1])
 		prev = now
 	var g := _put(st, world.mat("glass"), false); g.material_override.render_priority = 2
 	st = _new() # the trough the glass stands on, walkways beside the road
@@ -245,7 +255,7 @@ func _ring(r0: float, r1: float, wide: float) -> ArrayMesh:
 	var st := _new(); var m := 28
 	for k in m:
 		var a := [arc(k, m, r0), arc(k, m, r1), arc(k + 1, m, r1), arc(k + 1, m, r0)]; var z := wide * .5
-		var f := func(p: Array, nn: Vector3) -> void: for v: int in [0, 1, 2, 0, 2, 3]: st.set_normal(nn); st.add_vertex(p[v])
+		var f := func(p: Array, nn: Vector3) -> void: _tri(st, [p[0], nn, Vector2.ZERO], [p[1], nn, Vector2.ZERO], [p[2], nn, Vector2.ZERO]); _tri(st, [p[0], nn, Vector2.ZERO], [p[2], nn, Vector2.ZERO], [p[3], nn, Vector2.ZERO])
 		var v := func(q: Vector2, d: float) -> Vector3: return Vector3(q.x, q.y, d)
 		var u: Vector2 = ((a[0] + a[3]) * .5 - Vector2(0, CY)).normalized(); f.call([v.call(a[3], z), v.call(a[2], z), v.call(a[1], z), v.call(a[0], z)], Vector3(0, 0, 1)); f.call([v.call(a[0], -z), v.call(a[1], -z), v.call(a[2], -z), v.call(a[3], -z)], Vector3(0, 0, -1))
 		f.call([v.call(a[0], z), v.call(a[0], -z), v.call(a[3], -z), v.call(a[3], z)], Vector3(-u.x, -u.y, 0)); f.call([v.call(a[1], -z), v.call(a[1], z), v.call(a[2], z), v.call(a[2], -z)], Vector3(u.x, u.y, 0))
@@ -286,7 +296,7 @@ func _fish(long: float, tall: float, thick: float) -> ArrayMesh:
 		var a := []
 		for k in 9: var u := TAU * k / 8; a.append([Vector3(cos(u) * thick * .5 * h[i], sin(u) * tall * .5 * h[i], (.5 - z[i]) * long), Vector3(cos(u) * tall, sin(u) * thick, 0).normalized(), Vector2(z[i], sin(u) * .5 + .5)])
 		rows.append(a)
-	for i in z.size() - 1: for k in 8: for v: Array in [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]]: st.set_normal(v[1]); st.set_uv(v[2]); st.add_vertex(v[0])
+	for i in z.size() - 1: for k in 8: _tri(st, rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); _tri(st, rows[i][k], rows[i + 1][k + 1], rows[i][k + 1])
 	var fin := func(p: Array) -> void: for v: Vector2 in p: st.set_normal(Vector3.RIGHT); st.set_uv(Vector2(1.1, .5)); st.add_vertex(Vector3(0, v.x * tall, (.5 - v.y) * long))
 	fin.call([Vector2(0, .88), Vector2(.62, 1.14), Vector2(0, 1.0)]); fin.call([Vector2(0, .88), Vector2(0, 1.0), Vector2(-.62, 1.14)]); fin.call([Vector2(.42, .30), Vector2(.86, .52), Vector2(.36, .62)]); fin.call([Vector2(-.40, .52), Vector2(-.70, .66), Vector2(-.30, .70)])
 	return st.commit()
@@ -298,13 +308,13 @@ func _school(mesh: Mesh, n: int, c: Vector3, size: Vector3, m: Dictionary, r: Ra
 
 func _under() -> void:
 	add_child(sea_life); var r := RandomNumberGenerator.new(); r.seed = 11; var n := pts.size() - 1; var warm := World.tropic or to == "tropics"
-	var small := _fish(.24, .11, .045); var mid := _fish(.62, .22, .11); var shark := _fish(2.9, .56, .50)
+	var small := _fish(.46, .20, .08); var mid := _fish(1.05, .40, .20); var shark := _fish(2.9, .56, .50)
 	var looks := [{back = Color(.02, .10, .42), belly = Color(.95, .72, .04)}, {back = Color(.90, .30, .03), belly = Color(.95, .85, .75), bars = 3.0}, {back = Color(.95, .78, .05), belly = Color(.95, .90, .55), bars = 2.0}] if warm else [{back = Color(.05, .13, .17), belly = Color(.72, .78, .80), bars = 9.0}, {back = Color(.12, .14, .11), belly = Color(.65, .66, .58)}]
 	var from := mouth
 	while from < n and pts[from].y > -6.0: from += 1
-	for i in range(from, n, 11):
-		var side := 1.0 if (i / 11) % 2 else -1.0; var t := upright(i); var big := r.randf() < .35; var y := r.randf_range(.5, 7.0)
-		_school(mid if big else small, 34 if big else 90, t * Vector3(side * r.randf_range(13, 19), y, 0), Vector3(r.randf_range(3.5, 5.5), 1.6, r.randf_range(6, 14)), looks[r.randi() % looks.size()].merged({pace = r.randf_range(.10, .20) * side, turn = atan2(dirs[i].x, dirs[i].z)}), r)
+	for i in range(from, n, 7):
+		var side := 1.0 if (i / 7) % 2 else -1.0; var t := upright(i); var big := r.randf() < .35; var y := r.randf_range(.5, 7.0)
+		_school(mid if big else small, 34 if big else 90, t * Vector3(side * r.randf_range(10.5, 14), y, 0), Vector3(r.randf_range(2.0, 3.4), 1.6, r.randf_range(6, 12)), looks[r.randi() % looks.size()].merged({pace = r.randf_range(.10, .20) * side, turn = atan2(dirs[i].x, dirs[i].z)}), r)
 	for i in 2: var k := lerpf(from, n, .45 + .3 * i); _school(shark, 1, upright(int(k)) * Vector3(18.0 * (1 - 2 * i), 3.0, 0), Vector3(8, .4, 24), {back = Color(.13, .16, .18), belly = Color(.72, .75, .76), pace = .06, turn = atan2(dirs[int(k)].x, dirs[int(k)].z)}, r)
 	var weed: Array[Transform3D] = []; var rock: Array[Transform3D] = []; var coral := [[], [], []]
 	for i in 2600:
@@ -366,8 +376,8 @@ func flow(eye: Vector3, car: Vector3, dt: float) -> void:
 	else:
 		var near := range(lamps.size()); near.sort_custom(func(a: int, b: int) -> bool: return lamps[a].distance_squared_to(car) < lamps[b].distance_squared_to(car))
 		for i in pool.size(): var p := lamps[near[i]]; pool[i].global_position = p; pool[i].light_energy = (3.4 if bridge() else 1.3) * lit; pool[i].visible = lit > .03 and p.distance_to(car) < 90.0
-	if fog_mat: var c := weather.env.fog_light_color * weather.env.fog_light_energy; fog_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b)); fog_mat.set_shader_parameter("day", clampf(weather.sun.light_energy * .28, .0, 1.0))
-	if bridge(): return
+	if fog_mat: var c := weather.env.fog_light_color * weather.env.fog_light_energy; fog_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(1.55, 1.0, weather.night)); fog_mat.set_shader_parameter("day", clampf(weather.sun.light_energy * .28, .0, 1.0))
+	if bridge(): weather.murk = World.ss(length - 230.0, length - 80.0, q.x) if q != Vector3.INF else 0.0; return
 	var wet := World.ss(.4, -2.2, eye.y) if in_tube(q) else 0.0; weather.under = wet; sea_life.visible = wet > 0.0 or (in_tube(q) and eye.y < 3.0)
 	if not sea_life.visible: return
 	ceiling.global_position = Vector3(eye.x, -.04, eye.z); ceiling.visible = eye.y < 0.0; var m: ShaderMaterial = ceiling.material_override; m.set_shader_parameter("sun", weather.sun_dir(weather.hour)); m.set_shader_parameter("day", clampf(weather.sun.light_energy * .4 + .02, 0, 1.2))
