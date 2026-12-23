@@ -93,7 +93,7 @@ var car_name := Label.new()
 var picks := {}              # list name -> its buttons
 func _garage() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); var pad := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + m, 0)
-	pad.add_child(v); garage.add_child(pad); garage.theme = menu.theme; _at(garage, Control.PRESET_CENTER_RIGHT, Rect2(-600, -400, 560, 800)); garage.visible = false
+	pad.add_child(v); garage.add_child(pad); garage.theme = menu.theme; _at(garage, Control.PRESET_CENTER_RIGHT, Rect2(-600, -370, 560, 740)); garage.visible = false
 	var top := HBoxContainer.new(); v.add_child(top); top.add_child(_btn("◀", func() -> void: _step(-1))); top.add_child(Look.text(car_name, 22, Look.CREAM, "sign", 600, false)); car_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; car_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(_btn("▶", func() -> void: _step(1)))
 	for q: Array in [["color", "Rang", Vehicle.COLORS, 7], ["finish", "Qoplama", Vehicle.FINISH, 3], ["lift", "Ko'tarish: past joyga kamroq tegadi", Vehicle.LIFT, 3], ["ride", "Amortizator", Vehicle.RIDE, 3], ["tyre", "Shina: MT loy va qorda, Yo'l asfaltda yaxshi", Vehicle.TYRES, 3], ["power", "Dvigatel kuchi", Vehicle.POWER, 3]]:
 		var h := Label.new(); h.text = q[1]; v.add_child(Look.text(h, 17, Look.CREAM, "ui", 600, false)); var g := GridContainer.new(); g.columns = q[3]; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g); picks[q[0]] = []
@@ -163,9 +163,12 @@ func _draw_map() -> void:
 	var ln := PackedVector2Array(); for i in range(nv.at, nv.route.size()): ln.append(_mp(nv.route[i].x, nv.route[i].y))
 	line.call(ln, Look.ROUTE, 5.0)
 	if nv.goal != Vector2.INF: map.draw_circle(_mp(nv.goal.x, nv.goal.y), 17, Look.ROUTE, false, 3, true)
+	var taken: Array[Rect2] = []; for k: String in nv.tour: taken.append(Rect2(_mp(game.world.info.poi[k][0], game.world.info.poi[k][2]) - Vector2(12, 12), Vector2(24, 24)))
 	for i in nv.tour.size():
 		var k: String = nv.tour[i]; var p := _mp(game.world.info.poi[k][0], game.world.info.poi[k][2]); var done := nv.seen.has(k); map.draw_circle(p, 12, Color("3f7350") if done else Look.GOLD, true, -1, true); map.draw_circle(p, 12, Color(0, 0, 0, .7), false, 1.5, true); _mid(p, "✓" if done else str(i + 1), 13, Color.WHITE if done else Color(.1, .08, .05))
-		map.draw_string_outline(bold, p + Vector2(17, 5), Lang.t(NAMES[k]), 0, -1, 15, 6, Color(0, 0, 0, .75)); map.draw_string(bold, p + Vector2(17, 5), Lang.t(NAMES[k]), 0, -1, 15, Color(1, 1, 1, .7) if done else Color.WHITE)
+		var nm := Lang.t(NAMES[k]); var w := bold.get_string_size(nm, 0, -1, 15).x; var r := Rect2(p + Vector2(17, -9), Vector2(w, 18)); var hits := func(q: Rect2) -> bool: return taken.any(func(o: Rect2) -> bool: return o.intersects(q))
+		if hits.call(r) or r.end.x > map.size.x - 8: var l := Rect2(p + Vector2(-17 - w, -9), r.size); if not hits.call(l): r = l
+		taken.append(r); map.draw_string_outline(bold, r.position + Vector2(0, 14), nm, 0, -1, 15, 6, Color(0, 0, 0, .75)); map.draw_string(bold, r.position + Vector2(0, 14), nm, 0, -1, 15, Color(1, 1, 1, .7) if done else Color.WHITE)
 	var c: Vehicle = game.car; var q := _mp(c.global_position.x, c.global_position.z); var d := Vector2(c.global_basis.z.x, c.global_basis.z.z).normalized(); var n := Vector2(-d.y, d.x)
 	for g: Array in [[1.35, Color.WHITE], [1.0, Color(.95, .22, .10)]]: map.draw_colored_polygon(PackedVector2Array([q + d * 17 * g[0], q - d * 10 * g[0] + n * 10 * g[0], q - d * 5, q - d * 10 * g[0] - n * 10 * g[0]]), g[1])
 	# north and a scale bar

@@ -11,7 +11,7 @@ var tilt := 0.0
 var needle := 0.0
 
 func build() -> void:
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	for q: Array in [[gauge, PRESET_BOTTOM_RIGHT, Rect2(-300, -300, 264, 264), _gauge], [compass, PRESET_CENTER_TOP, Rect2(-180, 16, 360, 84), _bezel], [odo, PRESET_CENTER_TOP, Rect2(-400, 30, 200, 60), _odo]]:
 		var c: Control = q[0]; add_child(c); c.set_anchors_preset(q[1]); c.offset_left = q[2].position.x; c.offset_top = q[2].position.y; c.offset_right = q[2].end.x; c.offset_bottom = q[2].end.y; c.mouse_filter = MOUSE_FILTER_IGNORE; c.draw.connect(q[3])
 	window.position = Vector2(12, 10); window.size = Vector2(336, 64); window.clip_contents = true; window.mouse_filter = MOUSE_FILTER_IGNORE; compass.add_child(window); window.draw.connect(_card)

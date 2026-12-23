@@ -18,8 +18,8 @@ const HELP := [
 	["Xarita", [["M", "Katta xarita va sayohat rejasi. Bir bosish: yo'l chizadi. Topilgan joyga ikki bosish: ko'chiradi"], ["N", "Garaj: mashina, rang, tyuning"], ["Esc", "O'yin to'xtaydi, menyu ochiladi"]]]]
 
 func build() -> void:
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; theme = Look.theme(); visible = false
-	var gr := Gradient.new(); gr.set_color(0, Color(.02, .035, .025, .80)); gr.set_color(1, Color(.02, .035, .025, .10)); var gt := GradientTexture2D.new(); gt.gradient = gr; var bg := TextureRect.new(); bg.texture = gt; bg.set_anchors_preset(PRESET_FULL_RECT); bg.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bg)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; theme = Look.theme(); visible = false
+	var gr := Gradient.new(); gr.set_color(0, Color(.02, .035, .025, .80)); gr.set_color(1, Color(.02, .035, .025, .10)); var gt := GradientTexture2D.new(); gt.gradient = gr; var bg := TextureRect.new(); bg.texture = gt; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bg); bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var name := Look.text(Label.new(), 58, Look.CREAM, "sign", 700); name.text = "Dala Yo'li"; name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; name.position = Vector2(92, 52); add_child(name)
 	var post := Look.plank(Vector2(38, 1000), 3.0, 0.0, true); post.position = Vector2(172, 150); add_child(post)
 	for i in BOARDS.size():
@@ -90,6 +90,7 @@ func _help() -> void:
 	for half: Array in [[0, 1], [2, 3]]:
 		var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 8); col.size_flags_horizontal = SIZE_EXPAND_FILL; row.add_child(col)
 		for i: int in half:
+			if i != half[0]: var gap := Control.new(); gap.custom_minimum_size.y = 8; col.add_child(gap)
 			_head(col, HELP[i][0])
 			for k: Array in HELP[i][1]:
 				var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 14); col.add_child(r); var c := Look.text(Label.new(), 16, Color.WHITE, "ui", 600, false); r.add_child(c); c.text = k[0]; c.custom_minimum_size.x = 84; c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.size_flags_vertical = SIZE_SHRINK_BEGIN; c.add_theme_stylebox_override("normal", cap)
@@ -103,7 +104,8 @@ func _press(k: String) -> void:
 		_: show_page("" if page == k else k)
 func show_page(k: String) -> void:
 	page = k; for q: String in pages: pages[q].visible = q == k
-	panel.reset_size(); refresh(); _light()
+	refresh(); _light(); for i in 3: panel.reset_size(); await get_tree().process_frame # wrapped lines find their height a frame later
+	panel.reset_size()
 func _light() -> void:
 	for k: String in boards: # the board in hand comes forward
 		var b: Button = boards[k]; var on := b.has_focus() or (page == k and k != ""); (b.get_child(0).material as ShaderMaterial).set_shader_parameter("lit", 1.0 if on else 0.0)
