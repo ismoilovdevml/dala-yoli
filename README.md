@@ -62,7 +62,8 @@ All pictures are taken in the game.
   sills up and rivers wash it clean; currents and surf push it
 - Mud and rain land on the windscreen and the wipers clear the arcs they sweep; springs, dampers and axles
   visibly follow the wheels; trees break if they are hit hard enough for their thickness
-- A navigator: minimap, route along the trails and turn hints
+- A navigator: minimap, route along the trails and turn hints, a liquid compass that swings with the car, a drum
+  odometer, and wooden signs at every crossing that name the places down each road and how far they are
 - Four seasons, any time of day, and eight kinds of weather: clear, cloudy, rain, thunderstorm, fog, gale,
   tornado, blizzard; or let time, weather and seasons run by themselves (a new season about every ten minutes)
 - Northern lights, the Milky Way and shooting stars, rainbows after rain, fog in the valleys and low clouds
@@ -71,7 +72,7 @@ All pictures are taken in the game.
 - A brown bear with her cub, a fox that comes closer when you stand still, white-headed eagles, and a humpback whale that breaches in the fjord
 - Recorded sounds of wind, sea, rain, thunder, birds and night
 
-The menus are in Uzbek.
+The game speaks Uzbek, Russian and English (Esc, settings). Esc pauses it.
 
 ## Run it on a Mac
 
