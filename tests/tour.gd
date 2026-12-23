@@ -35,7 +35,7 @@ func _run() -> void:
 		for f in 44: await get_tree().physics_frame; if n.place != goal_ and f > 32: flips += int(goal_ != ""); goal_ = n.place
 	_ok("stops reached in the planned order", order == n.tour); _ok("the goal never flips between stops", flips == 0); _ok("journey ends", n.next_stop() == "" and n.goal == Vector2.INF)
 	# saves
-	g.saved = {}; n.tour = []; n.seen = {}; g.found = {start = true, gate = true, falls = true}; g._resume(); _ok("old save: %d stops, 3 done, next %s" % [n.tour.size(), n.next_stop()], n.tour.size() == all.size() and n.seen.size() == 3 and not g.found.has(n.next_stop()))
+	g.saved = {}; n.tour = []; n.seen = {}; g.found = {all[0]: true, all[3]: true, all[7]: true}; g._resume(); _ok("old save: %d stops, 3 done, next %s" % [n.tour.size(), n.next_stop()], n.tour.size() == all.size() and n.seen.size() == 3 and not g.found.has(n.next_stop()))
 	var tr := n.tour.duplicate(); var nx: String = n.next_stop(); n.mark(5); g.saved = JSON.parse_string(JSON.stringify({tour = n.tour, seen = n.seen.keys(), driven = n.driven.keys(), points = n.graph.get_point_count()})); n.tour = []; n.seen = {}; n.driven = {}; g._resume()
 	_ok("new save resumes the same journey", ",".join(n.tour) == ",".join(tr) and n.next_stop() == nx and n.driven.has(5))
 
