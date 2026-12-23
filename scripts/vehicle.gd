@@ -303,7 +303,7 @@ func _lamps() -> void:
 
 func place(at: Vector3, yaw: float) -> void:
 	var n := world.normal(at.x, at.z); var y := world.height(at.x, at.z); var way := world.way_at(at)
-	if way: var q := way.where(at); if q.x > 24.0 and absf(q.z) < 4.2: n = way.frame(int(q.x / Passage.STEP)).basis.y; y = way.at(q.x).y
+	if way: var q := way.where(at); if absf(q.z) < 4.2 and q.x > 2.0: n = way.frame(int(q.x / Passage.STEP)).basis.y; y = maxf(y, way.top(q.x))
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - n * f.dot(n)).normalized(); var b := Basis(n.cross(f), n, f)
 	global_transform = Transform3D(b, Vector3(at.x, y + .25, at.z)); linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO; prev_v = Vector3.ZERO
 	for w in wheels: w.dig = 0; w.w = 0; w.z = Vector2.ZERO; w.s = 0; w.ps = 0

@@ -22,6 +22,14 @@ func _run() -> void:
 			g.cam.look_at_from_position(h0 * e0, h0 * (e0 + Vector3(-.12, -.10, 1))); we.hour = 23.0; we.jump(); await _shot(k + "_night"); we.hour = 9.6; we.jump()
 		var a := 0.0; var b := 0.0 # the mirrors draw only now and then, so the largest of many frames counts
 		for j in 60: await get_tree().process_frame; a = maxf(a, RenderingServer.viewport_get_measured_render_time_gpu(rid)); b = maxf(b, RenderingServer.viewport_get_measured_render_time_gpu(c.rear.get_viewport_rid()))
+		if OS.has_environment("COST"): # whole frames without waiting for the display, mirrors on and off in turn
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var sum := {true: 0.0, false: 0.0}
+			for r in 6:
+				c.set_process(r % 2 == 0)
+				for j in 20: await get_tree().process_frame
+				var t0 := Time.get_ticks_usec(); for j in 100: await get_tree().process_frame
+				sum[r % 2 == 0] += (Time.get_ticks_usec() - t0) / 100000.0 / 3.0
+			c.set_process(true); print("KM %s frame %.2f ms with mirrors, %.2f ms without" % [k, sum[true], sum[false]])
 		print("KM GPU view %.1f ms, mirrors %.1f ms when drawn (largest of 60 frames)" % [a, b])
 		g.car.clear_glass(false)
 	get_tree().quit()

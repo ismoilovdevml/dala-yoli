@@ -116,6 +116,7 @@ func where(p: Vector3) -> Vector3:
 	return Vector3(i * STEP + u, p.y - pts[i].y - u * dirs[i].y, side)
 
 func at(s: float) -> Vector3: var k := clampf(s / STEP, 0, pts.size() - 1.001); return pts[int(k)].lerp(pts[int(k) + 1], k - int(k))
+func top(s: float) -> float: var p := at(s); return lerpf(world.height(p.x, p.z) + .06, p.y, World.ss(2, 24, s)) # height of the road surface: it rises off the ground over the first metres
 func dir(s: float) -> Vector3: return dirs[clampi(roundi(s / STEP), 0, dirs.size() - 1)]
 func frame(i: int) -> Transform3D: var f := dirs[clampi(i, 0, dirs.size() - 1)]; var x := Vector3.UP.cross(f).normalized(); return Transform3D(Basis(x, f.cross(x), f), pts[clampi(i, 0, pts.size() - 1)])
 func upright(i: int) -> Transform3D: var f := dirs[i]; f.y = 0; f = f.normalized(); return Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), pts[i])

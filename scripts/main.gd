@@ -120,7 +120,7 @@ func go(k: String) -> void:
 func _snap() -> void: cam_yaw = heading(); cam_pos = Vector3.ZERO; orbit = Vector2.ZERO
 
 func _load() -> void:
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and not OS.has_environment("OFFROAD_TEST") else null
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) and (not OS.has_environment("OFFROAD_TEST") or SAVE.contains("test_")) else null
 	if d is Dictionary and d.get("car", "") in Vehicle.garage():
 		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
 		weather.hour = d.hour; weather.season = 1 if World.mild else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
@@ -145,7 +145,7 @@ func to_trail() -> void:
 	world.collide(at); car.place(at, yaw); stuck = 0.0; _snap()
 
 func save() -> void:
-	if OS.has_environment("OFFROAD_TEST"): return
+	if OS.has_environment("OFFROAD_TEST") and not SAVE.contains("test_"): return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), metres = driven_m, tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()

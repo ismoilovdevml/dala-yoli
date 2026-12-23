@@ -102,8 +102,8 @@ func build(c: Vehicle) -> void:
 
 ## Finds the housings of the outer mirrors in the car model and hangs a third one under the roof.
 func _mirrors(top: float, low: float, shell: Mesh, m: Dictionary) -> void:
-	rear = SubViewport.new(); rear.size = Vector2i(768, 224); rear.render_target_update_mode = SubViewport.UPDATE_DISABLED; rear.positional_shadow_atlas_size = 0; rear.mesh_lod_threshold = 4.0; rear.scaling_3d_scale = 1.0; rear.use_occlusion_culling = false; add_child(rear); rear.add_child(back)
-	back.keep_aspect = Camera3D.KEEP_WIDTH; back.fov = 96; back.near = .3; back.far = 1600; back.cull_mask = 0xFFFFF ^ 2; back.current = true
+	rear = SubViewport.new(); rear.size = Vector2i(640, 188); rear.render_target_update_mode = SubViewport.UPDATE_DISABLED; rear.positional_shadow_atlas_size = 0; rear.mesh_lod_threshold = 10.0; rear.scaling_3d_scale = 1.0; rear.use_occlusion_culling = false; add_child(rear); rear.add_child(back)
+	back.keep_aspect = Camera3D.KEEP_WIDTH; back.fov = 96; back.near = .3; back.far = 700; back.cull_mask = 0xFFFFF ^ 2; back.current = true
 	var e: Environment = car.weather.env.duplicate() if "env" in car.weather and car.weather.env is Environment else null
 	if e: e.volumetric_fog_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; e.sdfgi_enabled = false; e.glow_enabled = false; back.environment = e
 	plates = 1; var turn := Vector3(.10, .20, 0); var hang: Vector3 = Vector3(0, minf(top - .085, eye.y + .15), eye.z + .52); _hang({m = shell}, "m", Transform3D(Basis.from_euler(turn), hang), m); _glass(Vector2(.226, .060), hang, turn, Vector2(.30, .70), .0075)
@@ -133,7 +133,7 @@ func _glass(size: Vector2, at: Vector3, rot: Vector3, part: Vector2, off: float)
 
 func _process(_dt: float) -> void:
 	if not visible: return
-	if plates > 0 and Engine.get_process_frames() % 2 == 0: # one small picture for all three mirrors, every other frame
+	if plates > 0 and Engine.get_process_frames() % 3 == 0: # one small picture for all three mirrors, every third frame
 		var t := car.get_global_transform_interpolated(); var from := t * Vector3(0, eye.y + .05, -1.2); back.look_at_from_position(from, from - t.basis.z * 10.0 + t.basis.y * -.35, t.basis.y); rear.render_target_update_mode = SubViewport.UPDATE_ONCE
 		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sky_affect", "ambient_light_sky_contribution", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
 	fill.light_energy = .03 + .45 * clampf(car.weather.sun.light_energy, 0, 1)
