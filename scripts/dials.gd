@@ -75,4 +75,4 @@ func _odo() -> void:
 		o.draw_rect(r, Look.CREAM if i == 0 else Color("0c0f0d")); var e := smoothstep(.0, 1.0, roll)
 		for q: Array in [[dg, 0.0], [(dg + 1) % 10, 1.0]]:
 			var y: float = 14.0 + (q[1] - e) * 24.0; var al := clampf(1.0 - absf(y - 14.0) / 15.0, 0, 1); if al > 0: _mid(o, Vector2(r.position.x + r.size.x * .5, 5 + y), str(q[0]), f, 23, Color(ink, al))
-	_mid(o, Vector2(200 - w * 2.5, 50), "%s, %s" % [Lang.t("Yurildi"), Lang.t("km")], Look.font("ui", 600), 13, Color(1, 1, 1, .8))
+	for q: Array in [[Vector2(0, 1), Color(0, 0, 0, .75)], [Vector2.ZERO, Color.WHITE]]: _mid(o, Vector2(200 - w * 2.5, 50) + q[0], "%s, %s" % [Lang.t("Yurildi"), Lang.t("km")], Look.font("ui", 600), 14, q[1])
