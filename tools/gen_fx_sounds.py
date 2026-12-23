@@ -66,3 +66,6 @@ save('eagle', x, .6)
 x = np.zeros(int(1.9 * SR))
 for c in (.05, .48, .90): y = voice(.20, lambda q: 760 - 1500 * np.abs(q - .05), lambda q: np.clip(q / .015, 0, 1) * np.exp(-q * 16), (1, .8, .6, .45, .3, .2, .1), .35); j = int(c * SR); x[j:j + len(y)] += y
 save('fox', x, .6)
+# washer: a small pump and the hiss of the jets
+n = np.arange(int(1.15 * SR)) / SR; e = np.clip(n / .05, 0, 1) * np.clip((1.15 - n) / .10, 0, 1)
+save('washer', (.55 * np.sin(2 * np.pi * (212 * n + 3 * np.sin(2 * np.pi * 3 * n) / 6)) + .3 * np.sin(2 * np.pi * 424 * n) + .18 * np.sin(2 * np.pi * 848 * n) + .5 * nz(1.15, 2500, 9000) * np.clip((n - .12) / .1, 0, 1)) * e, .5)

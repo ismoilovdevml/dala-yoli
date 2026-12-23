@@ -13,7 +13,7 @@ const BOARDS := ["Davom etish", "Xarita", "Mashinalar", "Ob-havo va vaqt", "Duny
 ## Every key, what it does and when it helps.
 const HELP := [
 	["Haydash", [["W  S", "Gaz  /  tormoz, orqaga yurish"], ["A  D", "Rul"], ["Bo'shliq", "Qo'l tormozi, bosib turganda"], ["X", "Ruchnoyni qotirish / tushirish"], ["Z", "Dvigatelni o'chirish / yoqish"], ["R", "Yo'lga qaytish: ag'darilsa yoki adashsangiz"]]],
-	["Qiyin joylarda", [["Q", "4L, sekin va kuchli: tik qiyalik, tosh, chuqur loy"], ["G", "2H / 4H: ikki yoki to'rt g'ildirak tortadi"], ["E", "Blokirovka: g'ildirak joyida aylansa"], ["P", "Shina bosimi: qum, qor, loy uchun (to'xtab)"], ["F", "Lebyodka: tiqilib qolsangiz tortib chiqaradi"], ["V", "Loy bosgan oynani yuvish"]]],
+	["Qiyin joylarda", [["Q", "4L, sekin va kuchli: tik qiyalik, tosh, chuqur loy"], ["G", "2H / 4H: ikki yoki to'rt g'ildirak tortadi"], ["E", "Blokirovka: g'ildirak joyida aylansa"], ["P", "Shina bosimi: qum, qor, loy uchun (to'xtab)"], ["F", "Lebyodka: tiqilib qolsangiz tortib chiqaradi"], ["V", "Oynaga suv sepib yuvish"]]],
 	["Ko'rinish", [["C", "Kamera: orqa, yaqin, kapot, g'ildirak, kino, salon"], ["Sichqon", "Atrofga qarash"], ["L", "Chiroqlar"], ["T", "Bosib turing: vaqt tez o'tadi"], ["H", "Ekrandagi yozuvlarni yashirish"], ["F12", "Suratga olish"], ["F3", "Kadr tezligi"]]],
 	["Xarita", [["M", "Katta xarita va sayohat rejasi. Bir bosish: yo'l chizadi. Topilgan joyga ikki bosish: ko'chiradi"], ["N", "Garaj: mashina, rang, tyuning"], ["Esc", "O'yin to'xtaydi, menyu ochiladi"]]]]
 

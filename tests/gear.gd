@@ -14,8 +14,10 @@ func _run() -> void:
 	for k: String in ["hilux", "lc300"]:
 		c.setup(k); c.place(at, y); for i in 20: c.drive(0, 1, 0, 1); await get_tree().physics_frame
 		c.screen.throw("dust", 160); c.screen.throw("mud", 150); g.fixed = false; g.mode = 5; c.clear_glass(true); await get_tree().create_timer(.3).timeout; await _shot("mud_" + k)
-		g._unhandled_input(InputEventKey.new()); c.screen.wash(); await get_tree().create_timer(.42).timeout; await _shot("wipe_" + k); await get_tree().create_timer(3.4).timeout; await _shot("clean_" + k)
+		g._unhandled_input(InputEventKey.new()); c.screen.wash(); await get_tree().create_timer(.40).timeout; await _shot("jet_" + k); await get_tree().create_timer(.55).timeout; await _shot("wipe_" + k); await get_tree().create_timer(3.4).timeout; await _shot("clean_" + k)
 		c.clear_glass(false); g.mode = 0; g.fixed = true; c.screen.throw("mud", 60); c.screen.washing = 0; c.screen.moving = true; c.screen.phase = .5; _look(Vector3(1.1, 2.1, 3.9), Vector3(0, 1.35, .8), 42); await get_tree().process_frame; await _shot("out_" + k)
+	c.setup("lc300"); c.place(at, y); for i in 20: c.drive(0, 1, 0, 1); await get_tree().physics_frame
+	c.screen.throw("mud", 90); _look(Vector3(1.5, 1.75, 2.3), Vector3(0, 1.5, .8), 42); c.screen.wash(); await get_tree().create_timer(.5).timeout; await _shot("jet_out")
 	g.weather.kind = 2; g.weather.jump(); g.fixed = false; g.mode = 5; c.setup("hilux"); c.clear_glass(true); c.place(at, y)
 	for i in 200: c.drive(.4 if c.speed < 7 else 0.0, 0, 0, 0); await get_tree().physics_frame
 	await _shot("rain"); get_tree().quit()

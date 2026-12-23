@@ -65,10 +65,13 @@ func build() -> void:
 	weather.thunder.connect(func(d: float) -> void: await get_tree().create_timer(d).timeout; once("thunder%d" % randi_range(1, 5), 1.0 / (1.0 + d * .35), 1.0 - d * .05))
 
 var wiping := false
+var spraying := false
 func _process(dt: float) -> void:
 	var wp: bool = car.screen != null and car.screen.moving and car.screen.phase < 1.0
 	if wp and not wiping: once("wiper", .16 if get_viewport().get_camera_3d() and car.cockpit and car.cockpit.visible else .05, 1.05)
-	wiping = wp
+	wiping = wp; var sp := car.screen != null and car.screen.squirt > 0
+	if sp and not spraying: once("washer", .20 if car.cockpit and car.cockpit.visible else .06)
+	spraying = sp
 	hit_t -= dt; clock += dt; var rpm := car.engine * 9.549; var pull := .35 + .65 * car.throttle; var R: Array = REVS[car.spec.engine]; var lo := 1.0 - World.ss(R[0] * 1.15, R[1] * .93, rpm); var hi := World.ss(R[1] * 1.12, R[2] * .92, rpm); var mid := (1.0 - lo) * (1.0 - hi)
 	if voice != car.spec.engine: _tune_in()
 	var run := World.ss(260, 620, rpm); _vol("idle", run * sqrt(1.0 - World.ss(1500, 2900, rpm)) * (0.0 if voice == "ev" else .08 if car.sport else .26) * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", run * sqrt(lo) * .42 * pull, rpm / float(R[0])); _vol("engine_mid", sqrt(mid) * .85 * pull, rpm / float(R[1])); _vol("engine_high", sqrt(hi) * .85 * pull, rpm / float(R[2]))

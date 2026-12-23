@@ -86,7 +86,7 @@ All pictures are taken in the game.
   2H / 4H / 4L, a differential lock, tyre pressure and a winch
 - Two road cars, a Dodge Challenger and a Lamborghini Huracán, with sport tyres, traction and stability control, and a
   drift mode that switches them off
-- A modelled cabin in every car: working dials, a map screen, seats and doors, and mirrors that show the road behind.
+- A modelled cabin in every car: working dials, a map screen, seats and doors, and mirrors that show the road behind on the glass of the car's own housings.
   The driver's head soaks up the knocks, so the view stays calm
 - A garage for paint, lift, dampers, tyres and engine power
 - Wheels press real ruts into soft ground and throw mud, sand, snow and water; the car gets dirty from the

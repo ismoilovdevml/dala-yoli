@@ -1,15 +1,17 @@
 """Puts what a car model has inside its cabin (seats, dashboard, trim) into nodes of their own, called Inside, so that the game can
-swap it for a finer cabin when the camera sits in the car: python -I split_inside.py <car.glb> [--dry] [--whole] lowx top far back low screen edge
+swap it for a finer cabin when the camera sits in the car: python -I split_inside.py <car.glb> [--dry] [--whole [--rim] [--cowl]] lowx top far back low screen edge
 
 Works on the GLB itself: only new index lists are added, nothing else in the file changes. An island of triangles counts as inside when it lies
 wholly within |x| < lowx, below top, between back and far, and is not glass. Dashboards are often welded to the doors, so in the space of the dashboard
 (below the foot of the windscreen: height low, distance screen) and right under the front of the roof (distance edge) single triangles are taken too.
 --whole: the model has a complete cabin of its own (build_full.py): its headliner, pillars and upper door frames stay, only seats and dashboard go.
+--rim: the black rim printed on the windscreen goes too, and the feet of the pillars that reach over the dashboard.
+--cowl: also cuts what of the black cowl in front of the windscreen would poke through the finer dashboard.
 """
 import sys, json, struct, numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-P = next(a for a in sys.argv[1:] if a.endswith(".glb")); dry = "--dry" in sys.argv; whole = "--whole" in sys.argv; X, TOP, FAR, BACK, LOW, SCREEN, EDGE = [float(v) for v in sys.argv[-7:]]; SEAT = min(.42, LOW - .55)
+P = next(a for a in sys.argv[1:] if a.endswith(".glb")); dry = "--dry" in sys.argv; whole = "--whole" in sys.argv; rim = "--rim" in sys.argv; cowl = "--cowl" in sys.argv; X, TOP, FAR, BACK, LOW, SCREEN, EDGE = [float(v) for v in sys.argv[-7:]]; SEAT = min(.42, LOW - .55)
 raw = open(P, "rb").read(); n = struct.unpack("<I", raw[12:16])[0]; J = json.loads(raw[20:20 + n]); BIN = bytearray(raw[28 + n:28 + n + struct.unpack("<I", raw[20 + n:24 + n])[0]])
 OUTER = ("Wiper", "Frit", "Seal", "Gap", "Steel", "Damper", "Caliper", "Spring", "Engine", "Exhaust", "Chassis", "Tube", "Rope", "Mirror_Case") # never part of a cabin, or wanted from the seat too
 CT = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -33,7 +35,8 @@ def walk(i, M):
     for p in J["meshes"][nd["mesh"]]["primitives"]:
         if p.get("mode", 4) != 4 or "indices" not in p: continue
         name = J["materials"][p["material"]].get("name", "") if "material" in p else ""; v = read(p["attributes"]["POSITION"]); ix = read(p["indices"]).ravel().astype(int); total += ix.size // 3
-        if not name.startswith("In_") and ("lass" in name or "ens" in name or name.startswith("Paint") or any(w in name for w in OUTER)): continue
+        skin = cowl and name.startswith("Paint")
+        if not skin and not name.startswith("In_") and ("lass" in name or "ens" in name or name.startswith("Paint") or any(w in name for w in OUTER)): continue
         w = v @ W[:3, :3].T + W[:3, 3]; _, key = np.unique(np.round(w, 4), axis=0, return_inverse=True); key = key.ravel(); t = key[ix].reshape(-1, 3); m = key.max() + 1
         _, lab = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (m, m)), False); tl = lab[t[:, 0]]; k = lab.max() + 1
         lo = np.full((k, 3), 1e9); hi = -lo; np.minimum.at(lo, lab[key], w); np.maximum.at(hi, lab[key], w)
@@ -48,8 +51,11 @@ def walk(i, M):
         if whole: # small pieces stay or go in one piece, only large ones are cut
             e = hi - lo; o = (hi + lo) / 2; one = e.max(1) < 1.0; stay = (o[:, 1] > LOW + .05) & ((o[:, 1] > TOP - .16) | (np.abs(o[:, 0]) > .55) | (o[:, 2] < EDGE - 1.25)) & ~((np.abs(o[:, 0]) < .25) & (e[:, 0] < .5) & (o[:, 2] > EDGE - .45))
             visor = one & ((np.abs(o[:, 0]) > .1) & (np.abs(o[:, 0]) < .55) & (e[:, 0] > .2) & (e[:, 0] < .6) & (e[:, 1] < .09) & (o[:, 2] > EDGE - .35) & (o[:, 1] < TOP - .03)); stay &= ~visor; f |= visor[tl] # folded sun visors: the finer cabin has its own
-            ledge = one & (e.max(1) < .8) & (np.abs(o[:, 0]) < .7) & (lo[:, 1] > LOW - .2) & (hi[:, 1] < LOW + .06) & (lo[:, 2] > SCREEN - .2) & (hi[:, 2] < SCREEN + .16); f |= ledge[tl] # strips under the windscreen
-            f = np.where(one[tl], f & ~stay[tl], f & ~((mid[:, 1] > LOW + .05) & ((mid[:, 1] > TOP - .13) | (np.abs(mid[:, 0]) > .58) | (mid[:, 2] < EDGE - 1.25))))
+            ledge = (e.max(1) < 1.4) & (np.abs(o[:, 0]) < .7) & (lo[:, 1] > LOW - .2) & (hi[:, 1] < LOW + .06) & (lo[:, 2] > SCREEN - .2) & (hi[:, 2] < SCREEN + .24); f |= ledge[tl] # strips under the windscreen
+            frit = rim & (e[:, 0] > 1.2) & (lo[:, 1] > LOW - .06) & (hi[:, 1] < TOP + .02) & (lo[:, 2] > EDGE - .12) & (hi[:, 2] < SCREEN + .08); stay &= ~frit; f |= frit[tl] # black rim on the glass: the game would line it like the roof
+            f = np.where(one[tl], f & ~stay[tl], f & ~(~frit[tl] & (mid[:, 1] > LOW + .05) & ((mid[:, 1] > TOP - .13) | (np.abs(mid[:, 0]) > np.where(rim & (mid[:, 1] < LOW + .25) & (mid[:, 2] > SCREEN - .4), .70, .58)) | (mid[:, 2] < EDGE - 1.25))))
+        if cowl: f |= (wide < .75) & (mid[:, 1] > LOW - .2) & (mid[:, 1] < LOW + .04) & (mid[:, 2] > SCREEN - .2) & (mid[:, 2] < SCREEN + .24)
+        if skin: f = (wide < .70) & (mid[:, 1] > LOW - .1) & (mid[:, 1] < LOW + .06) & (mid[:, 2] < SCREEN - .08) & (mid[:, 2] > SCREEN - .35) # scraps of the shell under the glass
         if not f.any(): continue
         moved += int(f.sum()); print("KM   ", nd.get("name"), name, int(f.sum()), "of", len(f)); tri = ix.reshape(-1, 3)
         if dry: continue

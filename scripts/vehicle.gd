@@ -294,7 +294,7 @@ func toggle_engine() -> void:
 	elif crank <= 0: crank = .95
 
 func _overlay(like: ShaderMaterial, nm: String) -> ShaderMaterial:
-	var o := like.duplicate() as ShaderMaterial; var pane: bool = nm == Cockpit.PANES.get(kind, ""); o.set_meta("wheel", like.get_meta("wheel")); o.set_meta("paint", nm.begins_with("Paint")); o.set_meta("shell", not like.get_meta("wheel") and not pane and not nm.begins_with("Lens")); overlays.append(o); return o
+	var o := like.duplicate() as ShaderMaterial; var pane: bool = nm == Cockpit.PANES.get(kind, "") or nm == Cockpit.RIM.get(kind, ""); o.set_meta("wheel", like.get_meta("wheel")); o.set_meta("paint", nm.begins_with("Paint")); o.set_meta("shell", not like.get_meta("wheel") and not pane and not nm.begins_with("Lens")); overlays.append(o); return o
 
 func _glow(at: Vector3, what: String) -> void:
 	var o := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); o.mesh = q; o.position = at; o.layers = 2; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.extra_cull_margin = 2
@@ -572,6 +572,7 @@ func _process(dt: float) -> void:
 		var camber := w.tilt if ("f" if w.front else "r") in spec.solid else y * (.25 if w.left else -.25); w.node.basis = (Basis(Vector3.UP, w.turn) * Basis(Vector3(0, 0, 1), camber) * Basis(Vector3(1, 0, 0), w.spin)).scaled(Vector3.ONE * spec.wheel)
 		if w.brake: w.brake.position = w.node.position; w.brake.basis = (Basis(Vector3.UP, w.turn) * Basis(Vector3(0, 0, 1), camber)).scaled(Vector3.ONE * spec.wheel)
 	steering_wheel.rotation.z = -(steer + kick) * 15.0; _rope()
-	var idle := sin(Time.get_ticks_msec() * .001 * engine * .5) * .0012 * clampf(1.6 - engine / 260.0, .15, 1); body.position.y = lerpf(body.position.y, .04 + spec.lift + idle, .5); body.rotation.z = idle * 1.2
+	# seen from outside the body trembles a little; from the seat it must not, the pillars would buzz against the dashboard
+	var idle := 0.0 if cockpit and cockpit.visible else sin(Time.get_ticks_msec() * .001 * engine * .5) * .0007 * clampf(1.6 - engine / 260.0, .15, 1); body.position.y = lerpf(body.position.y, .04 + spec.lift + idle, .5); body.rotation.z = idle * 1.2
 	for o in overlays: o.set_shader_parameter("bands", bands); o.set_shader_parameter("wet", wet); o.set_shader_parameter("color", dirt); o.set_shader_parameter("rim", rim if o.get_meta("wheel") else -1.0)
 	_lamps()

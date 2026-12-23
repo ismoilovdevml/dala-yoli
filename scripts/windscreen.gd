@@ -28,6 +28,10 @@ var rest := 0.0
 var row := 0
 var due := {"mud": 0.0, "water": 0.0, "dust": 0.0}
 var changed := false
+var jets: Array[CPUParticles3D] = []
+var aims: Array[Vector2] = []  # where on the glass each jet lands: across, and metres up
+const FLIGHT := .11            # seconds from the nozzle to the glass
+const BEND := 70.0             # the wind of the drive lays the jets on the glass, m/s2
 signal swept
 
 func material(to_car: Transform3D) -> ShaderMaterial:
@@ -64,7 +68,22 @@ func build(c: Vehicle, tris: PackedVector3Array) -> void:
 		var n := Node3D.new(); add_child(n); arms.append(n)
 		for p: Array in [[Vector3(reach * .62, .010, .014), Vector3(reach * .31, .022, 0)], [Vector3(reach * .80, .014, .007), Vector3(reach * .60, .007, 0)], [Vector3(reach * .80, .005, .018), Vector3(reach * .60, .016, 0)], [Vector3(.035, .03, .035), Vector3(0, .010, 0)]]:
 			var o := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = p[0]; o.mesh = b; o.position = p[1]; o.material_override = dark; o.layers = 2; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.add_child(o)
-	_pose(0.0)
+	_pose(0.0); _nozzles()
+
+## Two nozzles at the foot of the glass with two jets each. The pump builds up pressure: the jets climb to the upper half of the glass and burst there.
+func _nozzles() -> void:
+	var wet := StandardMaterial3D.new(); wet.albedo_color = Color(.90, .95, 1.0, .42); wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; wet.roughness = .05; wet.metallic_specular = .8; wet.emission_enabled = true; wet.emission = Color(.62, .72, .80); wet.emission_energy_multiplier = .22
+	var streak := SphereMesh.new(); streak.radius = .0042; streak.height = .085; streak.radial_segments = 6; streak.rings = 3; streak.material = wet
+	var bead := SphereMesh.new(); bead.radius = .0034; bead.height = .012; bead.radial_segments = 6; bead.rings = 3; bead.material = wet
+	for i in 4:
+		var sx := .36 if i < 2 else -.36; var hot := i % 2 == 0; var x := sx + (.05 if hot else -.05); var aim := Vector2(sx + (.18 if hot else -.18), lerpf(low, high, .76 if hot else .62)); aims.append(aim)
+		var from := _at(x, low) + out * .035 - along * .05; var to := _at(aim.x, aim.y); var v := (to - from) / FLIGHT + out * BEND * FLIGHT * .5
+		var j := _spray(streak, from, 150, FLIGHT); j.direction = v.normalized(); j.initial_velocity_min = v.length() * .95; j.initial_velocity_max = v.length() * 1.04; j.spread = 2.2; j.gravity = -out * BEND
+		var p := _spray(bead, to + out * .012, 90, .22); p.direction = (along * .45 + out).normalized(); p.initial_velocity_min = .4; p.initial_velocity_max = 1.8; p.spread = 62.0; p.gravity = -along * 5.0; # never through the glass
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .035
+
+func _spray(mesh: Mesh, at: Vector3, n: int, life: float) -> CPUParticles3D:
+	var j := CPUParticles3D.new(); j.mesh = mesh; j.position = at; j.local_coords = true; j.amount = n; j.lifetime = life; j.emitting = false; j.particle_flag_align_y = true; j.scale_amount_min = .5; j.scale_amount_max = 1.25; j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; j.extra_cull_margin = 1.0; add_child(j); jets.append(j); return j
 
 func _flat(p: Vector3) -> Vector3: var d := p - base; return Vector3(p.x, d.dot(along), d.dot(out))
 func _gx(x: float) -> float: return (x + .8) / 1.6 * GX - .5
@@ -99,7 +118,13 @@ func throw(kind: String, n: int) -> void:
 			"dust": blob(x, s, randf_range(.7, 1.1), 0, randf_range(.25, .6))
 			"water": blob(x, s, randf_range(.8, 2.1), 1, randf_range(.6, 1.0), randf_range(1.0, 1.4))
 
-func wash() -> void: washing = 3; if not moving: moving = true; phase = 0.0
+## One press: a long squirt, then the wipers go over the glass three times.
+const SQUIRT := 1.3
+var squirt := 0.0
+var runs: Array[Vector3] = []  # water running down: across, up the glass, speed
+func wash() -> void:
+	if arms.is_empty() or squirt > 0: return
+	squirt = SQUIRT; washing = 3
 
 ## Share of the driver's part of the glass that is covered.
 func dirt() -> float:
@@ -125,9 +150,19 @@ func _process(dt: float) -> void:
 	if arms.is_empty(): return
 	var wet: float = car.weather.rain + car.weather.snowfall * .7 if car.weather else 0.0; rest -= dt
 	if not moving and wet > .12 and rest <= 0: moving = true; phase = 0.0
+	for i in jets.size(): jets[i].emitting = squirt > 0 if i % 2 == 0 else squirt > 0 and squirt < SQUIRT - FLIGHT # jets and the bursts where they land
+	if squirt > 0:
+		squirt -= dt
+		if squirt < SQUIRT - FLIGHT: # where the jets land the water spreads out and runs down
+			for q in aims:
+				for k in 4: blob(q.x + randfn(0, .075), q.y + randfn(0, .05), randf_range(1.8, 4.2), 1, 1.0, randf_range(1.0, 1.5))
+				if randf() < dt * 14.0: runs.append(Vector3(q.x + randfn(0, .10), q.y, randf_range(.35, .9)))
+		if squirt < .75 and not moving: moving = true; phase = 0.0
+	for i in range(runs.size() - 1, -1, -1):
+		var q := runs[i]; q.y -= q.z * dt; q.x += randfn(0, .0012); runs[i] = q; blob(q.x, q.y, 1.3, 1, 1.0, 2.6)
+		if q.y < low: runs.remove_at(i)
 	if moving:
 		var a := _angle(phase); phase += dt / (.52 if washing > 0 or wet > .6 else .70)
-		if washing > 0 and phase < .9: throw("water", 5)
 		if phase >= 2.0:
 			swept.emit(); phase = 0.0; washing = maxi(washing - 1, 0)
 			if washing == 0: moving = false; rest = lerpf(3.2, .25, clampf(wet, 0, 1))

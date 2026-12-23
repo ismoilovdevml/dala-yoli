@@ -131,7 +131,7 @@ Yo'lga qaytish: ag'darilsa yoki adashsangiz|На дорогу: если пере
 Blokirovka: g'ildirak joyida aylansa|Блокировка: если колесо буксует|Differential lock: when a wheel spins
 Shina bosimi: qum, qor, loy uchun (to'xtab)|Давление шин: песок, снег, грязь (стоя)|Tyre pressure: sand, snow, mud (standing still)
 Lebyodka: tiqilib qolsangiz tortib chiqaradi|Лебёдка: вытащит, если застряли|Winch: pulls you out when stuck
-Loy bosgan oynani yuvish|Омыть грязное стекло|Wash a muddy windscreen
+Oynaga suv sepib yuvish|Омыть лобовое стекло|Spray and wipe the windscreen
 Kamera: orqa, yaqin, kapot, g'ildirak, kino, salon|Камера: сзади, ближе, капот, колесо, кино, салон|Camera: chase, near, bonnet, wheel, film, cabin
 Atrofga qarash|Осмотреться|Look around
 Chiroqlar|Фары|Lights

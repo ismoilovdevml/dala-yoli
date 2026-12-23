@@ -13,7 +13,7 @@ func _run() -> void:
 		for v: Array in [] if OS.has_environment("MIRROR") else [["front", 5.0, 3.2, 1.25, .1], ["back", -5.2, 3.0, 1.5, .1]]:
 			var e: Vector3 = p + f * float(v[1]) + side * float(v[2]) + Vector3.UP * float(v[3]); g.cam.fov = 46; g.cam.look_at_from_position(e, p + Vector3.UP * .6); we.eye = e; await _shot(k + "_" + v[0])
 		if OS.has_environment("MIRROR"):
-			g.car.clear_glass(true); var t0: Transform3D = g.car.global_transform; g.cam.fov = 60; g.cam.look_at_from_position(t0 * Vector3(1.5, 1.55, -.7), t0 * Vector3(1.03, 1.35, .35)); we.eye = g.cam.global_position; await _shot(k + "_side"); continue
+			g.car.clear_glass(true); var t0: Transform3D = g.car.global_transform; g.cam.fov = 60; g.cam.fov = 40; var e1: Vector3 = g.car.cockpit.eye; g.cam.look_at_from_position(t0 * e1, t0 * Vector3(1.0, e1.y - .22, e1.z + .55)); we.eye = g.cam.global_position; await _shot(k + "_side"); continue
 		var rid := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(rid, true); g.car.clear_glass(true); var c: Cockpit = g.car.cockpit; RenderingServer.viewport_set_measure_render_time(c.rear.get_viewport_rid(), true); var t: Transform3D = g.car.global_transform; g.cam.fov = 70; g.cam.look_at_from_position(t * c.eye, t * (c.eye + Vector3(0, -.12, 2))); await _shot(k + "_seat"); RenderingServer.viewport_set_measure_render_time(c.rear.get_viewport_rid(), true); for j in 20: await get_tree().process_frame
 		if OS.has_environment("ROUND"): # to the side, over the shoulder, down at the console, and at night
 			var h0: Transform3D = g.car.global_transform; var e0: Vector3 = c.eye
