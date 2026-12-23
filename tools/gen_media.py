@@ -68,7 +68,6 @@ q = np.arange(int(.5 * SR)) / SR; save('hit', np.sin(2 * np.pi * 62 * q) * np.ex
 q = np.arange(int(1.6 * SR)) / SR; save('discover', sum(np.sin(2 * np.pi * f * np.clip(q - d, 0, 9)) * np.exp(-np.clip(q - d, 0, 9) * 3.2) * (q > d) for f, d in ((523, 0), (784, .12), (1046, .24))), False)
 
 save('rain', band(noise(6), 900, 9000) + band(noise(6), 150, 900) * .5)
-save('skid', band(noise(3), 500, 1500) * (1 + .5 * np.sin(2 * np.pi * np.arange(3 * SR) / SR * 31)) + band(noise(3), 1500, 5000) * .5)
 save('snow', band(noise(4), 180, 1600) * (.7 + .5 * np.abs(band(noise(4), 5, 40)) / np.abs(band(noise(4), 5, 40)).max()))
 q = np.arange(int(1.4 * SR)) / SR; save('splash', band(noise(1.4), 220, 5200)[:len(q)] * (np.minimum(q * 40, 1) * np.exp(-q * 4.2)), False)
 q = np.arange(5 * SR) / SR; th = band(noise(5), 20, 260) * np.exp(-q * .9) * (1 + 1.6 * np.exp(-((q - .35) / .12) ** 2) + np.exp(-((q - 1.1) / .3) ** 2)); save('thunder', th * np.minimum(q * 25, 1), False)

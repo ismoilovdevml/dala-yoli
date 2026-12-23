@@ -48,7 +48,7 @@ func _from_afar(n: String, v: float, near: float, far: float) -> void:
 	var p := AudioStreamPlayer3D.new(); p.stream = _stream(n); p.volume_db = linear_to_db(v); p.unit_size = near; p.max_distance = 400; p.pitch_scale = randf_range(.94, 1.06); add_child(p); p.global_position = weather.eye + Vector3(randf_range(-1, 1), .25, randf_range(-1, 1)).normalized() * randf_range(near, far); p.finished.connect(p.queue_free); p.play()
 
 func build() -> void:
-	for n in ["engine_low", "engine_mid", "engine_high", "idle", "skid", "gravel", "mud", "snow", "breeze", "leaves", "gale", "howl", "rush", "surf", "lap", "gulls", "stream", "rain", "dawn", "birds", "nightingale", "crickets", "night", "frogs"]:
+	for n in ["engine_low", "engine_mid", "engine_high", "idle", "squeal", "scrub", "gravel", "mud", "snow", "breeze", "leaves", "gale", "howl", "rush", "surf", "lap", "gulls", "stream", "rain", "dawn", "birds", "nightingale", "crickets", "night", "frogs"]:
 		var p := AudioStreamPlayer.new(); p.stream = _looped(n if n != "rush" else "wind"); p.volume_db = -80; add_child(p); loops[n] = p
 	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; AudioServer.add_bus_effect(0, lim)
 	falls.stream = _looped("falls"); falls.unit_size = 26; falls.max_distance = 420; falls.volume_db = 4; add_child(falls); falls.global_position = world.fall_at; falls.play()
@@ -75,7 +75,7 @@ func _process(dt: float) -> void:
 	hit_t -= dt; clock += dt; var rpm := car.engine * 9.549; var pull := .35 + .65 * car.throttle; var R: Array = REVS[car.spec.engine]; var lo := 1.0 - World.ss(R[0] * 1.15, R[1] * .93, rpm); var hi := World.ss(R[1] * 1.12, R[2] * .92, rpm); var mid := (1.0 - lo) * (1.0 - hi)
 	if voice != car.spec.engine: _tune_in()
 	var run := World.ss(260, 620, rpm); _vol("idle", run * sqrt(1.0 - World.ss(1500, 2900, rpm)) * (0.0 if voice == "ev" else .08 if car.sport else .26) * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", run * sqrt(lo) * .42 * pull, rpm / float(R[0])); _vol("engine_mid", sqrt(mid) * .85 * pull, rpm / float(R[1])); _vol("engine_high", sqrt(hi) * .85 * pull, rpm / float(R[2]))
-	var av := absf(car.speed); var g := 0.0; var m := 0.0; var sn := 0.0; var sk := 0.0; var wt := 0.0
+	var av := absf(car.speed); var g := 0.0; var m := 0.0; var sn := 0.0; var sk := 0.0; var rub := 0.0; var wt := 0.0
 	for w in car.wheels:
 		wt += w.water * .25
 		if not w.contact: continue
@@ -86,8 +86,10 @@ func _process(dt: float) -> void:
 			"snow", "packed": sn += k
 			"asphalt": g += k * .16
 			_: g += k * .10; sn += k * .05
-		sk += maxf(w.slip - 1.5, 0) * .25 * (1.0 if w.surf in ["rock", "asphalt", "gravel", "dirt"] else .3)
-	_vol("gravel", clampf(g / 20.0, 0, 1) * .26, .75 + g * .018); _vol("mud", clampf(m / 9.0, 0, 1) * .36, .75 + m * .03); _vol("snow", clampf(sn / 14.0, 0, 1) * .30, .85 + sn * .02); _vol("skid", clampf(sk / 10.0, 0, 1) * .09, .7 + sk * .03)
+		if w.surf in ["asphalt", "rock"]: sk += World.ss(.5, 1.6, w.slip / (.6 + .10 * av)) * World.ss(.8, 3.0, maxf(av, w.slip)) * .25 * (1.0 if w.surf == "asphalt" else .5)
+		else: g += minf(w.slip, 8.0) * .3 * float(w.surf != "mud") # stones pushed along by a sliding wheel
+		rub += car.brake * .25
+	_vol("gravel", clampf(g / 20.0, 0, 1) * .26, .75 + g * .018); _vol("mud", clampf(m / 9.0, 0, 1) * .36, .75 + m * .03); _vol("snow", clampf(sn / 14.0, 0, 1) * .30, .85 + sn * .02); _vol("squeal", sk * .52 * (1.0 - weather.wetness * .8) * (1.0 if car.sport else .75), (1.04 if car.sport else .84) + sk * .10 + minf(av, 40.0) * .002); _vol("scrub", rub * World.ss(.5, 9.0, av) * .30, .75 + av * .012)
 	# where the listener is decides what nature sounds like
 	var p := weather.eye; var land := world.surface(p.x, p.z); var sh := world.shore_at(p.x, p.z); var h := p.y; var woods: float = land.b; var sea := (1.0 if World.mild else maxf(World.ss(350, 700, p.x), World.ss(-1150, -1400, p.z))) * sh.y; var hush := lerpf(1.0, .45, clampf(av / 22.0, 0, 1)) # tyres and engine mask quiet sounds
 	gust = lerpf(gust, .55 + .45 * sin(clock * .31) * sin(clock * .137 + 1.0) + .25 * sin(clock * .83), 1.0 - exp(-dt * 1.5)); var wind := weather.wind * gust; var high := World.ss(150, 330, h)

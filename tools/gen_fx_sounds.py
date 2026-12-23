@@ -69,3 +69,11 @@ save('fox', x, .6)
 # washer: a small pump and the hiss of the jets
 n = np.arange(int(1.15 * SR)) / SR; e = np.clip(n / .05, 0, 1) * np.clip((1.15 - n) / .10, 0, 1)
 save('washer', (.55 * np.sin(2 * np.pi * (212 * n + 3 * np.sin(2 * np.pi * 3 * n) / 6)) + .3 * np.sin(2 * np.pi * 424 * n) + .18 * np.sin(2 * np.pi * 848 * n) + .5 * nz(1.15, 2500, 9000) * np.clip((n - .12) / .1, 0, 1)) * e, .5)
+
+# tyres on asphalt: rubber that sticks and slips sings a few wandering notes over a rough scrape; and the dull rub of pads and tread under braking
+sec = 5.0; n = np.arange(int(sec * SR)) / SR; x = np.zeros(len(n))
+for f, a in ((640, 1.0), (715, .8), (860, .55)):
+    wander = np.convolve(np.repeat(g.normal(0, 1, 60), len(n) // 60 + 1)[:len(n)], np.ones(5000) / 5000, 'same'); ph = 2 * np.pi * np.cumsum(f * (1 + .045 * wander)) / SR + nz(sec, 5, 60) * .35
+    swell = .65 + .35 * np.convolve(np.repeat(g.uniform(-1, 1, 45), len(n) // 45 + 1)[:len(n)], np.ones(6000) / 6000, 'same'); x += a * swell * (np.sin(ph) + .45 * np.sin(2 * ph) + .22 * np.sin(3 * ph) + .08 * np.sin(4 * ph))
+seamless('squeal', x + nz(sec, 500, 2600) * .55 + nz(sec, 80, 300) * .35, .7)
+seamless('scrub', nz(sec, 70, 420) * (1 + .3 * np.sin(2 * np.pi * 23 * n)) + nz(sec, 500, 1800) * .22, .7)

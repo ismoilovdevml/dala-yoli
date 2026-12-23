@@ -432,6 +432,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if off: thr = 0.0
 	boost = move_toward(boost, thr * World.ss(700, motor.peak, engine * 9.549), dt * motor.lag) if motor.lag > 0 else 1.0
 	thr *= clampf((float(spec.get("cap", 999.0)) - speed) * .8, 0, 1)
+	if gear < 0: thr *= clampf((12.5 - av) * .5, 0, 1) # backwards no faster than about 45 km/h
 	if low_range: # crawling: the throttle eases off before the wheels dig in
 		var sl := 0.0; for w in wheels: if w.contact: sl = maxf(sl, absf(w.w * w.r) - av)
 		thr *= lerpf(1.0, .35, World.ss(1.2, 4.0, sl))
@@ -442,7 +443,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var te := tq * thr - (18.0 + engine * .13) * hold * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
 		var mean := 0.0; for w in wheels: mean += w.w * .5 * (fs if w.front else 1.0 - fs)
 		var inp := mean * ratio; var sr := clampf(inp / maxf(engine, 40), -1, 2); var tc := (lerpf(.0115, .05, World.ss(.55, .9, sr)) if sport else .0115) * engine * engine * (1.0 - sr) * (1.0 + .75 * maxf(1.0 - maxf(sr, 0), 0)); if sr > 1: tc *= .7
-		if thr < .02 and brake > .1 and av < 1.5: tc *= .15
+		if thr < .02 and (brake > .1 or handbrake > .5) and av < 1.5: tc *= .15 # no creeping against the brakes
 		tc = clampf(tc, -350, spec.torque * 2.1); engine = clampf(engine + (te - tc) / fly * h, 60, red / 9.549 * 1.06); var part := tc * ratio * .9
 		if off: part = 0.0; engine = maxf(e0 - (150.0 * h if crank <= 0 else 0.0), 0.0)
 		for i in 4:
