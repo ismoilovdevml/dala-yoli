@@ -283,6 +283,8 @@ Dvigatel o'chiq|Двигатель выключен|Engine is off
 Ruchnoy tortilgan|Ручник поднят|Handbrake is on
 Tiqilib qoldingizmi?|Застряли?|Stuck?
 F: lebyodka bilan tortish     R: yo'lga qaytish|F: вытянуть лебёдкой     R: на дорогу|F: pull with the winch     R: back to the road
+Mashina suvda suzyapti|Машина плывёт|The car is afloat
+R: yo'lga qaytish|R: на дорогу|R: back to the road
 Lava!|Лава!|Lava!
 Juda issiq, mashina yo'lga qaytarildi|Слишком горячо, машина возвращена на дорогу|Too hot, the car is back on the road
 Yetib keldingiz|Вы приехали|You have arrived

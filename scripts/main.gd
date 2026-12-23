@@ -30,6 +30,7 @@ var jolt := 0.0
 var fixed := false         # a test script owns the camera
 var cine := Vector3.ZERO
 var stuck := 0.0
+var afloat := 0.0   # s the car has been carried by the water
 var was_dark := false
 var probe_lit := -99.0
 var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
@@ -267,6 +268,9 @@ func _physics_process(dt: float) -> void:
 		else: car.keys(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"), dt)
 	if absf(car.speed) > .3: driven_m += absf(car.speed) * dt
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
+	afloat = afloat + dt if car.submerged > .1 and not car.wheels.any(func(w: Vehicle.Wheel) -> bool: return w.contact) else maxf(afloat - dt * 2.0, minf(afloat, 0.0))
+	if afloat > 3.0: afloat = -20.0; hud.toast("Mashina suvda suzyapti", "R: yo'lga qaytish")
+	if afloat < 0: afloat = minf(afloat + dt, 0.0)
 	if stuck > .7 and (car.parked or not car.ignition): stuck = -4.0; hud.toast("Dvigatel o'chiq" if not car.ignition else "Ruchnoy tortilgan", "Z: yoqish" if not car.ignition else "X: tushirish")
 	elif stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F: lebyodka bilan tortish     R: yo'lga qaytish")
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
@@ -332,14 +336,17 @@ func _camera(dt: float) -> void:
 			if cam_pos == Vector3.ZERO: cam_pos = want - fo
 			cam_pos = cam_pos.lerp(want - fo, 1.0 - exp(-dt * 11)); var p := fo + cam_pos; var q := PhysicsRayQueryParameters3D.create(fo + Vector3(0, .5, 0), p); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: p = hit.position + (fo - p).normalized() * .35
 			p = world.clear_view(p, t.origin, .55, .4); cam.look_at_from_position(p + sh, fo + Vector3(sin(cam_yaw), .10, cos(cam_yaw)) * 1.5 * cos(orbit.x) + sh * .5)
-		2: var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); var h := _head(t, b, dt); b = h.origin; cam.look_at_from_position(b + sh * .2, b + h.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), h.basis.y)
+		2:
+			var hd: Vector2 = Vehicle.HOOD[car.look]; var b := t * Vector3(0, hd.x + .26 + car.spec.lift, hd.y); var h := _head(t, b, dt); b = h.origin; if not world.dry(b): b.y = maxf(b.y, world.sea_top(b.x, b.z) + .25)
+			cam.look_at_from_position(b + sh * .2, b + h.basis * Vector3(sin(orbit.x), -.09 - orbit.y * .6, cos(orbit.x)), h.basis.y)
 		3:
 			var b := t * Vector3(1.75, .72, -1.9); var fo := t.origin + Vector3(0, 1.2, 0); var q := PhysicsRayQueryParameters3D.create(fo, b); q.exclude = [car.get_rid()]; var hit := get_world_3d().direct_space_state.intersect_ray(q); if hit: b = hit.position + (fo - b).normalized() * .3
-			b = world.clear_view(b, t.origin, .3, -99); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
+			b = world.clear_view(b, t.origin, .3, .35); cam.look_at_from_position(b + sh, t * Vector3(.62, .75, 2.4))
 		4:
 			if cine == Vector3.ZERO or cine.distance_to(t.origin) > 62:
 				var f := v.normalized() if sp > 2 else t.basis.z; cine = t.origin + f * 34 + f.cross(Vector3.UP).normalized() * randf_range(6, 11) * [-1, 1].pick_random(); cine.y = maxf(world.height(cine.x, cine.z), world.water(cine.x, cine.z)) + randf_range(1.0, 3.6)
 				var w := world.way_at(t.origin) # on a crossing the camera waits beside the road ahead
 				if w: var s := clampf(w.where(t.origin).x + 34.0 * signf(f.dot(w.dir(w.where(t.origin).x))), 10, w.length - 4); cine = w.frame(int(s / Passage.STEP)) * Vector3([-3.7, 3.7].pick_random(), randf_range(1.2, 3.0), 0)
+			if not world.dry(cine): cine.y = maxf(cine.y, world.sea_top(cine.x, cine.z) + .4)
 			cam.look_at_from_position(cine, t.origin + Vector3(0, 1.0, 0)); cam.fov = clampf(560.0 / maxf(cine.distance_to(t.origin), 8), 16, 58)
 		5: var b := t * car.cockpit.eye; var h := _head(t, b, dt); cam.look_at_from_position(h.origin, h.origin + h.basis * Vector3(sin(orbit.x), -.12 - orbit.y * .6, cos(orbit.x)), h.basis.y)

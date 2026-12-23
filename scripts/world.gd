@@ -102,6 +102,9 @@ func wave(x: float, z: float) -> Vector3: # height, push towards the land m/s, 1
 	var f0 := fposmod(t / 7.5 + n * 1.9, 1.0); var run := ss(0, .28, f0) * (1.0 - ss(.30, 1.0, f0)); var near := 1.0 - ss(2, 38, off)
 	return Vector3(open * o + amp * a * face * back + (.36 * minf(amp, 2.4) * run - .05 * ex) * near, minf(amp, 2.6) * (face * back * 4.2 - .9) * (1.0 - ss(70, 130, off)), 1.0)
 
+## Height of the water with its waves.
+func sea_top(x: float, z: float) -> float: var v := wave(x, z); return maxf(water(x, z), v.x) if v.z > 0 else water(x, z)
+
 ## What the water does around p: [plane (height at p, slope x, slope z), current, true at the sea].
 func water_plane(p: Vector3) -> Array:
 	var v := wave(p.x, p.z)
@@ -165,7 +168,7 @@ func clear_view(p: Vector3, car: Vector3, ground: float, sea: float) -> Vector3:
 		var q := w.where(car); if not w.in_tube(q): continue
 		var e := w.where(p); if e == Vector3.INF: return p
 		var f := w.frame(int(e.x / Passage.STEP)); var side := clampf(e.z, -4.1, 4.1); var y := clampf(e.y, .5, 4.6); return p + f.basis.x * (side - e.z) + Vector3.UP * (y - e.y)
-	p.y = maxf(p.y, maxf(height(p.x, p.z) + ground, water(p.x, p.z) + sea)); return p
+	p.y = maxf(p.y, maxf(height(p.x, p.z) + ground, sea_top(p.x, p.z) + sea)); return p
 var island := Island.new()
 var west := West.new()
 var isles := Isles.new()

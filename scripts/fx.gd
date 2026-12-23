@@ -57,9 +57,12 @@ func _lumps(p: GPUParticles3D) -> GPUParticles3D:
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = .7; var s := _clod(); s.surface_set_material(0, m); p.draw_pass_1 = s
 	(p.process_material as ParticleProcessMaterial).particle_flag_rotate_y = true; return p
 
+## Drops right in front of the lens would stand there as big blades: they fade out.
+func _near(m: StandardMaterial3D, from: float, to: float) -> void: m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = from; m.distance_fade_max_distance = to
+
 ## Drops of water drawn out along their flight.
 func _streaks(p: GPUParticles3D) -> GPUParticles3D:
-	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var q := p.draw_pass_1 as QuadMesh; q.size = Vector2(.030, .24); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .15; m.metallic_specular = .6
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var q := p.draw_pass_1 as QuadMesh; q.size = Vector2(.030, .24); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .15; m.metallic_specular = .6; _near(m, .9, 2.4)
 	var pm := p.process_material as ParticleProcessMaterial; pm.angle_min = 0; pm.angle_max = 0; return p
 
 func build() -> void:
