@@ -37,6 +37,15 @@ jobs:
           unzip -q -j "$tpl" templates/macos.zip templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe templates/version.txt -d "$to"; rm "$tpl" "$app"
       - name: Build
         run: tools/release.sh "$RUNNER_TEMP/out"
+      - name: Install, start, update, remove on this Mac # here and not in a job of its own: Mac runners are scarce
+        run: |
+          mkdir "$RUNNER_TEMP/try"; cp install.sh "$RUNNER_TEMP/try"; cd "$RUNNER_TEMP/try"
+          export DALA_BASE="file://$RUNNER_TEMP/out" DALA_DIR="$PWD/apps"; mkdir apps
+          sh install.sh
+          game="$(ls apps/Dala\ Yoli.app/Contents/MacOS/*)"
+          "$game" --headless --quit-after 300 > log.txt 2>&1 || { cat log.txt; exit 1; }
+          cat log.txt; if grep -qE "SCRIPT ERROR|Parse Error|Failed to load" log.txt; then exit 1; fi
+          sh install.sh; sh install.sh --uninstall; [ -z "$(ls -A apps)" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: downloads
@@ -47,32 +56,6 @@ jobs:
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
-
-  try-mac:
-    needs: build
-    runs-on: macos-15
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            install.sh
-          sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: downloads
-          path: dl
-      - name: Install, start, update, remove
-        run: |
-          export DALA_BASE="file://$PWD/dl" DALA_DIR="$PWD/apps"; mkdir apps
-          sh install.sh
-          game="$(ls apps/Dala\ Yoli.app/Contents/MacOS/*)"
-          "$game" --headless --quit-after 300 > log.txt 2>&1 || { cat log.txt; exit 1; }
-          cat log.txt; if grep -qE "SCRIPT ERROR|Parse Error|Failed to load" log.txt; then exit 1; fi
-          sh install.sh; sh install.sh --uninstall; [ -z "$(ls -A apps)" ]
 
   try-windows:
     needs: build
@@ -113,7 +96,7 @@ jobs:
           if ((Test-Path $dir) -or (Test-Path $desk)) { throw 'something was left behind' }
 
   publish:
-    needs: [build, try-mac, try-windows]
+    needs: [build, try-windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
