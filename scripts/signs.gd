@@ -15,10 +15,17 @@ func build() -> void:
 		for o in G.get_point_ids():
 			var q := G.get_point_position(o); var d := q.distance_to(c); if d < 60: near.append(q)
 			if d < 60 and G.get_point_connections(o).size() >= 3: used[o] = true
+		if _ways(c, near) < 3 or posts.any(func(q: Dictionary) -> bool: return Vector2(q.at.x, q.at.z).distance_to(c) < 140): continue
 		var arms := _arms(id, c); if arms.size() < 2: continue
 		var at := _spot(c, near); if at == Vector2.INF: continue
 		posts.append({at = Vector3(at.x, world.height(at.x, at.y), at.y), boards = arms, down = false, node = null})
 	_raise()
+
+## In how many directions roads leave: a bend or two roads side by side give two, a crossing three or more.
+func _ways(c: Vector2, near: Array[Vector2]) -> int:
+	var out: Array[Vector2] = []
+	for p in near: var d := p.distance_to(c); var u := (p - c) / maxf(d, .1); if d > 24 and d < 40 and out.all(func(o: Vector2) -> bool: return o.dot(u) < .70): out.append(u)
+	return out.size()
 
 ## The nearest place down every road from here.
 func _arms(id: int, c: Vector2) -> Array:
@@ -56,7 +63,6 @@ func _raise() -> void:
 			var m := MeshInstance3D.new(); m.mesh = _plank(w, .27, .045); m.position.x = w * .5 - .32; m.material_override = wood[(i + j + 1) % 4]; m.visibility_range_end = 400; h.add_child(m)
 			for e in 2:
 				var l := Label3D.new(); l.text = t; l.font = f; l.font_size = 64; l.pixel_size = .0021; l.modulate = Color(.86, .72, .44); l.outline_modulate = Color(.03, .018, .01); l.outline_size = 9; l.shaded = true; l.double_sided = false; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.visibility_range_end = 130; l.rotation.y = PI * e; l.position = Vector3(w * .5 - .32 - .05, 0, (.0225 + .056) * (1 - 2 * e)); h.add_child(l)
-			m.position.z = 0; for e: float in [-1, 1]: var bolt := MeshInstance3D.new(); bolt.mesh = _box(Vector3(.03, .03, .012)); bolt.position = Vector3(0, 0, e * .081); bolt.visibility_range_end = 60; h.add_child(bolt)
 
 func _box(s: Vector3) -> BoxMesh: var b := BoxMesh.new(); b.size = s; return b
 
