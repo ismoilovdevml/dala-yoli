@@ -1,5 +1,5 @@
 extends Node
-## Portraits of cars on an asphalt road: OFFROAD_TEST=lot PLACE=.. OUT=<dir> CARS=a,b [COLORS=5,2] [AIDS=1]. Front and back of each, and from the driver's seat.
+## Portraits of cars on an asphalt road: OFFROAD_TEST=lot PLACE=.. OUT=<dir> CARS=a,b [COLORS=5,2] [AIDS=1] [ROUND=1]. Front and back of each, and from the driver's seat.
 var g: Node
 func _ready() -> void: call_deferred("_run")
 func _run() -> void:
@@ -15,7 +15,15 @@ func _run() -> void:
 		if OS.has_environment("MIRROR"):
 			g.car.clear_glass(true); var t0: Transform3D = g.car.global_transform; g.cam.fov = 60; g.cam.look_at_from_position(t0 * Vector3(1.5, 1.55, -.7), t0 * Vector3(1.03, 1.35, .35)); we.eye = g.cam.global_position; await _shot(k + "_side"); continue
 		var rid := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(rid, true); g.car.clear_glass(true); var c: Cockpit = g.car.cockpit; RenderingServer.viewport_set_measure_render_time(c.rear.get_viewport_rid(), true); var t: Transform3D = g.car.global_transform; g.cam.fov = 70; g.cam.look_at_from_position(t * c.eye, t * (c.eye + Vector3(0, -.12, 2))); await _shot(k + "_seat"); RenderingServer.viewport_set_measure_render_time(c.rear.get_viewport_rid(), true); for j in 20: await get_tree().process_frame
-		print("KM GPU view %.1f ms, mirrors %.1f ms every other frame" % [RenderingServer.viewport_get_measured_render_time_gpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(c.rear.get_viewport_rid())]); g.car.clear_glass(false)
+		if OS.has_environment("ROUND"): # to the side, over the shoulder, down at the console, and at night
+			var h0: Transform3D = g.car.global_transform; var e0: Vector3 = c.eye
+			for q: Array in [["side", Vector3(-1, -.18, .25)], ["behind", Vector3(-.55, -.25, -1)], ["down", Vector3(-.35, -.85, .8)]]:
+				g.cam.look_at_from_position(h0 * e0, h0 * (e0 + (q[1] as Vector3))); await _shot(k + "_" + q[0])
+			g.cam.look_at_from_position(h0 * e0, h0 * (e0 + Vector3(-.12, -.10, 1))); we.hour = 23.0; we.jump(); await _shot(k + "_night"); we.hour = 9.6; we.jump()
+		var a := 0.0; var b := 0.0 # the mirrors draw only now and then, so the largest of many frames counts
+		for j in 60: await get_tree().process_frame; a = maxf(a, RenderingServer.viewport_get_measured_render_time_gpu(rid)); b = maxf(b, RenderingServer.viewport_get_measured_render_time_gpu(c.rear.get_viewport_rid()))
+		print("KM GPU view %.1f ms, mirrors %.1f ms when drawn (largest of 60 frames)" % [a, b])
+		g.car.clear_glass(false)
 	get_tree().quit()
 func _shot(n: String) -> void:
 	for j in 30: await get_tree().process_frame

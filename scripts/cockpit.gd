@@ -3,9 +3,7 @@ extends Node3D
 ## Dashboard, steering wheel, dials and door trim for the cabin camera. The car models are empty shells, so this is drawn only from inside.
 
 ## Per car: base of the windscreen (height, distance ahead), its top edge (height, distance ahead), in metres before the lift.
-const SCREEN := {"rubicon": [1.31, .44, 1.76, .10], "challenger": [.93, 1.16, 1.31, .40], "huracan": [.70, 1.33, 1.01, .56], "lc300": [1.35, 1.09, 1.82, .38], "lc200": [1.23, 1.19, 1.72, .52], "lc70": [1.33, .52, 1.84, .22], "tacoma": [1.15, 1.35, 1.63, .77], "hilux": [1.27, 1.39, 1.70, .66], "runner4": [1.15, 1.2, 1.64, .62], "raptor": [1.19, 1.45, 1.655, .75], "ranger": [1.27, 1.50, 1.72, .72], "bronco": [1.30, .95, 1.76, .50], "wrangler": [1.31, .44, 1.76, .10], "def110": [1.46, .87, 1.98, .42], "defender": [1.30, 1.14, 1.78, .66], "rock-crawler": [1.16, .65, 1.75, .30], "desert-prerunner": [1.18, .80, 1.86, .15]}
-## These models come with an interior of their own.
-const OWN := ["huracan", "lc300", "lc200", "tacoma", "raptor", "bronco", "desert-prerunner"]
+const SCREEN := {"rubicon": [1.31, .44, 1.76, .10], "challenger": [.93, 1.16, 1.31, .40], "huracan": [.70, 1.33, 1.01, .56], "lc300": [1.35, 1.09, 1.82, .38], "lc200": [1.23, 1.19, 1.72, .52], "lc70": [1.33, .52, 1.84, .22], "tacoma": [1.15, 1.35, 1.63, .77], "hilux": [1.27, 1.39, 1.70, .66], "runner4": [1.15, 1.2, 1.64, .62], "raptor": [1.19, 1.45, 1.655, .75], "ranger": [1.27, 1.50, 1.72, .72], "bronco": [1.36, .95, 1.76, .50], "wrangler": [1.31, .44, 1.76, .10], "def110": [1.46, .87, 1.98, .42], "defender": [1.30, 1.14, 1.78, .66], "rock-crawler": [1.16, .65, 1.75, .30], "desert-prerunner": [1.18, .80, 1.86, .15]}
 ## Windows of these models use a material that is not called glass.
 const PANES := {"lc70": "Trim_3", "ranger": "Trim_2"}
 ## Seats that do not follow from the windscreen.
@@ -17,7 +15,6 @@ var plates := 0
 var seen := []             # tests: size and place of what was taken for a mirror
 var fill := OmniLight3D.new()
 var rim: Node3D
-var needles: Array[Node3D] = []
 var digits: Label3D
 var car: Vehicle
 
@@ -42,47 +39,74 @@ func _sweep(p: PackedVector2Array, x0: float, x1: float, m: Material) -> void:
 			for q: Vector2 in [p[0], p[i], p[i + 1]]: s.set_normal(Vector3(signf(x - (x0 + x1) * .5), 0, 0)); s.add_vertex(Vector3(x, q.y, q.x))
 	_part(s.commit(), m, Vector3.ZERO)
 
+## Which of the modelled cabins (tools/build_cabin.py) a car has, and its colours: leather, lower parts, inlay, thread.
+const STYLE := {"lc70": "classic", "wrangler": "classic", "rubicon": "classic", "def110": "classic", "rock-crawler": "classic", "desert-prerunner": "classic", "challenger": "sport", "huracan": "sport", "porsche": "sport", "mustang": "sport", "ferrari": "sport", "m4": "sport"}
+const TONES := {
+	"": [Color(.030, .030, .032), Color(.060, .058, .056), Color(.10, .095, .09), Color(.55, .53, .50)], "lc200": [Color(.23, .165, .105), Color(.040, .036, .033), Color(.16, .075, .030), Color(.75, .66, .52)], "lc70": [Color(.050, .050, .050), Color(.10, .097, .088), Color(.33, .31, .26), Color(.45, .44, .40)],
+	"hilux": [Color(.030, .030, .032), Color(.055, .055, .056), Color(.16, .025, .02), Color(.62, .06, .04)], "ranger": [Color(.028, .029, .032), Color(.055, .056, .06), Color(.05, .06, .08), Color(.85, .28, .04)], "runner4": [Color(.05, .042, .036), Color(.03, .029, .028), Color(.12, .06, .03), Color(.70, .55, .38)], "tacoma": [Color(.033, .033, .035), Color(.07, .068, .064), Color(.10, .10, .10), Color(.75, .30, .06)],
+	"wrangler": [Color(.036, .036, .037), Color(.075, .073, .068), Color(.055, .06, .062), Color(.60, .58, .53)], "rubicon": [Color(.034, .033, .033), Color(.055, .054, .052), Color(.34, .035, .025), Color(.85, .10, .06)], "def110": [Color(.115, .070, .038), Color(.045, .042, .038), Color(.085, .105, .070), Color(.70, .60, .44)], "lc300": [Color(.028, .028, .030), Color(.052, .050, .048), Color(.13, .065, .025), Color(.58, .55, .50)], "raptor": [Color(.030, .030, .032), Color(.055, .056, .058), Color(.03, .07, .15), Color(.10, .35, .75)], "bronco": [Color(.034, .038, .045), Color(.055, .058, .062), Color(.15, .16, .165), Color(.70, .70, .68)], "defender": [Color(.17, .11, .065), Color(.032, .033, .034), Color(.12, .125, .12), Color(.72, .62, .48)],
+	"rock-crawler": [Color(.028, .028, .028), Color(.05, .05, .05), Color(.42, .16, .02), Color(.9, .45, .08)], "challenger": [Color(.028, .028, .029), Color(.05, .05, .05), Color(.09, .09, .095), Color(.75, .05, .03)], "huracan": [Color(.024, .024, .025), Color(.045, .045, .046), Color(.16, .30, .02), Color(.40, .75, .05)]}
+var dials: Array[ShaderMaterial] = []
+var navi: ShaderMaterial
+var gear_l: Label3D
+
+## Hangs one part of the modelled cabin in place, in the colours of this car.
+func _hang(kit: Dictionary, n: String, at: Transform3D, m: Dictionary, to: Node3D = self) -> void:
+	var o := MeshInstance3D.new(); o.mesh = kit[n]; o.transform = at; o.layers = 2; o.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; to.add_child(o)
+	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, m[o.mesh.surface_get_material(i).resource_name])
+
+func _cloth(tone: Array) -> Dictionary:
+	var grain: Texture2D = load("res://assets/cabin/leather_n.png"); var m := {}
+	for q: Array in [["soft", tone[0], .62, 0.0, .55], ["mid", tone[1], .72, 0.0, .35], ["accent", tone[2], .42, 0.0, 0.0], ["thread", tone[3], .7, 0.0, 0.0], ["trim", Color(.46, .47, .49), .34, .9, 0.0], ["metal", Color(.70, .70, .71), .2, 1.0, 0.0], ["gloss", Color(.008, .008, .009), .13, 0.0, 0.0], ["dark", Color(.013, .013, .014), .55, 0.0, 0.0], ["carpet", Color(.02, .02, .021), .95, 0.0, 0.0], ["mark", Color(.75, .78, .80), .5, 0.0, 0.0], ["red", Color(.55, .03, .02), .35, 0.0, 0.0], ["liner", Color(.30, .29, .27) if not car.sport else Color(.05, .05, .052), .95, 0.0, .25]]:
+		var s := StandardMaterial3D.new(); s.albedo_color = (q[1] as Color) * (1.9 if q[0] in ["soft", "mid", "accent", "carpet"] else 1.0); s.albedo_color.a = 1.0; s.roughness = q[2]; s.metallic = q[3]; s.vertex_color_use_as_albedo = true; s.metallic_specular = .4; m[q[0]] = s
+		if q[4] > 0: s.normal_enabled = true; s.normal_texture = grain; s.normal_scale = q[4]; s.uv1_scale = Vector3.ONE * 9.0
+		if q[0] == "liner": s.vertex_color_use_as_albedo = false
+		if q[0] == "mark": s.emission_enabled = true; s.emission = Color(.7, .85, 1); s.emission_energy_multiplier = .25
+	return m
+
+func _dial(face: String, r: float, at: Transform3D) -> void:
+	var q := QuadMesh.new(); q.size = Vector2.ONE * r * 2; var m := ShaderMaterial.new(); m.shader = load("res://shaders/dial.gdshader"); m.set_shader_parameter("face", load("res://assets/cabin/%s.png" % face)); dials.append(m); var o := _part(q, m, Vector3.ZERO); o.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+
+func _lcd(size: int, at: Transform3D, c: Color) -> Label3D:
+	var l := Label3D.new(); l.font = Look.font("dial", 600); l.font_size = size; l.pixel_size = .00030; l.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO); l.modulate = c; l.outline_size = 0; l.layers = 2; l.double_sided = false; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; add_child(l); return l
+
 func build(c: Vehicle) -> void:
 	car = c; var q: Array = SCREEN[c.look]; var up: float = c.spec.lift; var low: float = q[0] + up; var far: float = q[1]; var top: float = q[2] + up
-	eye = Vector3(.36, minf(low + .25, top - .13), float(q[3]) - .32); var w := Vector3(.36, eye.y - .315, eye.z + .47); var dz := w.z + .13; far = maxf(far, dz + .25); var h := minf(low - .015, eye.y - .16)
+	eye = EYE.get(c.look, Vector3(.36, minf(low + .25, top - .13), float(q[3]) - .32))
 	fill.position = eye + Vector3(-.36, .05, .15); fill.omni_range = 1.9; fill.light_cull_mask = 2; fill.light_specular = .1; fill.light_volumetric_fog_energy = 0; add_child(fill)
-	eye = EYE.get(c.look, eye); _mirrors(top, low)
-	if c.kind in OWN: return
-	var soft := _mat(Color(.035, .036, .038), .85); var mid := _mat(Color(.10, .098, .095), .8); var dark := _mat(Color(.012, .012, .013), .5); var trim := _mat(Color(.42, .43, .44), .35, .8)
-	_sweep(PackedVector2Array([Vector2(far + .05, h), Vector2(dz + .08, h + .012), Vector2(dz + .02, h - .003), Vector2(dz, h - .04), Vector2(dz + .02, h - .10)]), -.76, .76, soft)
-	_box(Vector3(1.6, .16, .02), soft, Vector3(0, low - .06, far + .06))
-	_sweep(PackedVector2Array([Vector2(dz + .02, h - .10), Vector2(dz - .015, h - .12), Vector2(dz + .01, h - .24), Vector2(dz + .12, h - .36), Vector2(dz + .20, h - .85)]), -.76, .76, mid)
-	_box(Vector3(1.5, .008, .012), trim, Vector3(0, h - .108, dz - .004))
-	_sweep(PackedVector2Array([Vector2(dz + .20, h + .010), Vector2(dz + .06, h + .058), Vector2(dz - .01, h + .055), Vector2(dz + .015, h - .10)]), w.x - .19, w.x + .19, soft) # hood over the dials
-	var tilt := Vector3(-.16, 0, 0); var fz := dz - .012; needles.clear()
-	_box(Vector3(.33, .125, .006), dark, Vector3(w.x, h - .025, fz + .004), tilt)
-	var white := _mat(Color(.85, .88, .9), .6, 0, .55); var red := _mat(Color(1, .16, .05), .6, 0, 1.3)
-	for sd in [1.0, -1.0]:
-		var face := Node3D.new(); face.position = Vector3(w.x + sd * .098, h - .025, fz); face.rotation = tilt; add_child(face)
-		for i in 11: var a := deg_to_rad(-120 + 24 * i); _box(Vector3(.0022, .010 if i % 2 == 0 else .006, .001), red if sd > 0 and i > 8 else white, Vector3(-sin(a) * .050, cos(a) * .050, 0), Vector3(0, 0, a), face)
-		var hand := Node3D.new(); face.add_child(hand); _box(Vector3(.0028, .046, .001), red, Vector3(0, .021, -.003), Vector3.ZERO, hand); needles.append(hand)
-	digits = Label3D.new(); digits.font_size = 64; digits.pixel_size = .00042; digits.position = Vector3(w.x, h - .025, fz - .004); digits.rotation = Vector3(.16, PI, 0); digits.modulate = Color(.9, .94, 1); digits.outline_size = 0; digits.layers = 2; digits.double_sided = false; add_child(digits)
-	_box(Vector3(.27, .15, .016), dark, Vector3(-.03, h - .035, dz - .02), tilt); _box(Vector3(.25, .13, .002), _mat(Color(.03, .07, .10), .15, 0, .6), Vector3(-.03, h - .035, dz - .030), tilt) # screen
-	for x: float in [.68, .13, -.20, -.68]: # air vents
-		_box(Vector3(.10, .05, .01), dark, Vector3(x, h - .165, dz - .012), tilt)
-		for i in 3: _box(Vector3(.096, .004, .008), mid, Vector3(x, h - .150 - i * .015, dz - .018), tilt)
-	for sd in [1.0, -1.0]: # doors, seats
-		_box(Vector3(.05, .75, far + 1.3 - eye.z), mid, Vector3(sd * .765, h - .41, (far + eye.z - 1.3) * .5)); _box(Vector3(.10, .04, .55), soft, Vector3(sd * .71, h - .20, eye.z + .12)); _box(Vector3(.012, .02, .12), trim, Vector3(sd * .732, h - .09, eye.z + .32))
-		_box(Vector3(.50, .16, .52), soft, Vector3(sd * .37, eye.y - .82, eye.z + .12)); _box(Vector3(.48, .62, .13), soft, Vector3(sd * .37, eye.y - .46, eye.z - .27), Vector3(-.2, 0, 0)); _box(Vector3(.26, .17, .09), soft, Vector3(sd * .37, eye.y - .02, eye.z - .36), Vector3(-.15, 0, 0))
-	_box(Vector3(1.5, .04, far - eye.z + 1.3), dark, Vector3(0, eye.y - .92, (far + eye.z - 1.3) * .5)); _box(Vector3(.22, .26, .85), mid, Vector3(0, eye.y - .76, eye.z + .22))
-	var column := Node3D.new(); column.position = w; column.rotation = Vector3(.38, 0, 0); add_child(column); rim = Node3D.new(); column.add_child(rim)
-	var ring := TorusMesh.new(); ring.inner_radius = .168; ring.outer_radius = .196; ring.rings = 48; ring.ring_segments = 12; _part(ring, soft, Vector3.ZERO, Vector3(PI / 2, 0, 0), rim)
-	var hub := CylinderMesh.new(); hub.top_radius = .048; hub.bottom_radius = .056; hub.height = .04; _part(hub, mid, Vector3.ZERO, Vector3(-PI / 2, 0, 0), rim)
-	for a: float in [0.0, PI, PI / 2]: _box(Vector3(.14, .034 if a != PI / 2 else .028, .012), mid if a != PI / 2 else trim, Vector3(-cos(a) * .108, -sin(a) * .108, .006), Vector3(0, 0, a), rim)
-	var tube := CylinderMesh.new(); tube.top_radius = .035; tube.bottom_radius = .035; tube.height = .22; _part(tube, dark, Vector3(0, 0, .12), Vector3(PI / 2, 0, 0), column)
+	var style: String = STYLE.get(c.look, "truck"); var kit := {}; var s: Node = load("res://assets/cabin/cabin_%s.glb" % style).instantiate()
+	for o: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false): kit[String(o.name)] = o.mesh
+	s.free(); var m := _cloth(TONES.get(c.look, TONES[""])); _mirrors(top, low, kit.Mirror, m)
+	var h := minf(low - .015, eye.y - .20); var dz := eye.z + .60; far = maxf(far, dz + .25); 
+	var zero := Vector3(0, h, dz); var slim := .93 if c.sport else 1.0
+	_hang(kit, "Dash", Transform3D(Basis.from_scale(Vector3(slim, 1, 1)), zero), m); _hang(kit, "Shelf", Transform3D(Basis.from_scale(Vector3(slim, 1, far - dz - .16)), zero + Vector3(0, -.003, .215)), m)
+	var column := Node3D.new(); column.position = zero + Vector3(.36 * slim, -.05, -.13); column.rotation = Vector3(.38, 0, 0); add_child(column); rim = Node3D.new(); column.add_child(rim); _hang(kit, "Wheel", Transform3D(), m, rim); _hang(kit, "Column", Transform3D(), m, column)
+	var floor_ := eye.y - .90; _hang(kit, "Console", Transform3D(Basis(), Vector3(0, floor_, dz - .20)), m)
+	for sd: float in [1.0, -1.0]:
+		_hang(kit, "Door", Transform3D(Basis.from_scale(Vector3(sd, 1, 1)), Vector3(sd * .735 * slim, h, dz)), m); _hang(kit, "Seat", Transform3D(Basis(), Vector3(sd * .37 * slim, eye.y - .90, eye.z + .08)), m); if style != "sport": _hang(kit, "Visor", Transform3D(Basis(Vector3.RIGHT, .10), Vector3(sd * .36, top + .005, float(q[3]) - .17)), m)
+	_box(Vector3(1.5, .03, far - eye.z + 1.5), m.carpet, Vector3(0, floor_ - .02, (far + eye.z - 1.3) * .5)); _box(Vector3(1.5, .50, .03), m.carpet, Vector3(0, floor_ + .22, dz + .24))
+	var ledge := .75 if c.look == "ranger" else .16 # this model has nothing between the glass and the bonnet
+	_sweep(PackedVector2Array([Vector2(far - .06, h - .012), Vector2(far + .03, low - .004), Vector2(far + ledge, low - .012), Vector2(far + ledge, h - .30)]), -.74 * slim, .74 * slim, m.dark) # closes the gap up to the windscreen
+	dials.clear(); var tilt := Basis(Vector3.RIGHT, -.16); var gz := zero + Vector3(.36 * slim, -.012, .003)
+	if style == "sport":
+		_dial("rev_sport", .0665, Transform3D(tilt, gz)); digits = _lcd(96, Transform3D(tilt, gz + Vector3(0, -.016, -.004)), Color(.92, .95, 1)); gear_l = _lcd(120, Transform3D(tilt, gz + Vector3(-.112, .004, .012)), Color(1, .75, .25))
+		var kmh := _lcd(34, Transform3D(tilt, gz + Vector3(0, -.050, -.0045)), Color(.6, .64, .68)); kmh.text = "km/h"
+	else:
+		var old := "_old" if style == "classic" else ""; _dial("rev" + old, .0585, Transform3D(tilt, gz + Vector3(.098, 0, 0))); _dial("speed" + old, .0585, Transform3D(tilt, gz - Vector3(.098, 0, 0))); digits = _lcd(70, Transform3D(tilt, gz + Vector3(0, .022, .010)), Color(.92, .95, 1)); gear_l = _lcd(64, Transform3D(tilt, gz + Vector3(0, -.022, .012)), Color(1, .75, .25))
+	var size: Vector2 = {truck = Vector2(.272, .156), classic = Vector2(.104, .022), sport = Vector2(.220, .112)}[style]
+	var at: Transform3D = {truck = Transform3D(Basis(Vector3.RIGHT, -.12), Vector3(-.03, -.030, -.0520)), classic = Transform3D(Basis(Vector3.RIGHT, -.05), Vector3(-.03, -.084, -.0005)), sport = Transform3D(Basis(Vector3.RIGHT, -.16), Vector3(0, -.196, -.0720))}[style]
+	at.origin += zero; at.origin.x *= slim
+	if style == "classic": var r := _lcd(56, at.translated_local(Vector3(0, 0, -.001)), Color(1, .55, .15)); r.text = "FM  101.5"
+	else:
+		var p := QuadMesh.new(); p.size = size; navi = ShaderMaterial.new(); navi.shader = load("res://shaders/navi.gdshader"); navi.set_shader_parameter("map", load(World.DIR + "map.jpg")); navi.set_shader_parameter("frame", load("res://assets/cabin/screen.png")); navi.set_shader_parameter("aspect", size.x / size.y); var o := _part(p, navi, Vector3.ZERO); o.transform = at * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 
 ## Finds the housings of the outer mirrors in the car model and hangs a third one under the roof.
-func _mirrors(top: float, low: float) -> void:
+func _mirrors(top: float, low: float, shell: Mesh, m: Dictionary) -> void:
 	rear = SubViewport.new(); rear.size = Vector2i(768, 224); rear.render_target_update_mode = SubViewport.UPDATE_DISABLED; rear.positional_shadow_atlas_size = 0; rear.mesh_lod_threshold = 4.0; rear.scaling_3d_scale = 1.0; rear.use_occlusion_culling = false; add_child(rear); rear.add_child(back)
 	back.keep_aspect = Camera3D.KEEP_WIDTH; back.fov = 96; back.near = .3; back.far = 1600; back.cull_mask = 0xFFFFF ^ 2; back.current = true
 	var e: Environment = car.weather.env.duplicate() if "env" in car.weather and car.weather.env is Environment else null
 	if e: e.volumetric_fog_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; e.sdfgi_enabled = false; e.glow_enabled = false; back.environment = e
-	var case := _mat(Color(.02, .02, .022), .6); plates = 1; _box(Vector3(.216, .062, .02), case, Vector3(0, top - .07, eye.z + .52), Vector3(.10, .20, 0)); _glass(Vector2(.202, .050), Vector3(0, top - .07, eye.z + .52), Vector3(.10, .20, 0), Vector2(.30, .70), .011)
+	plates = 1; var turn := Vector3(.10, .20, 0); var hang: Vector3 = Vector3(0, minf(top - .085, eye.y + .15), eye.z + .52); _hang({m = shell}, "m", Transform3D(Basis.from_euler(turn), hang), m); _glass(Vector2(.226, .060), hang, turn, Vector2(.30, .70), .0075)
 	for sd: float in [1.0, -1.0]:
 		var P: Array[Vector3] = []; var wide := 0.0
 		for mi: MeshInstance3D in car.body.find_children("*", "MeshInstance3D", true, false) + ([car.body] if car.body is MeshInstance3D else []):
@@ -114,4 +138,9 @@ func _process(_dt: float) -> void:
 		if back.environment: for k: String in ["fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sky_affect", "ambient_light_sky_contribution", "ambient_light_energy", "ambient_light_color", "background_energy_multiplier"]: back.environment.set(k, car.weather.env.get(k))
 	fill.light_energy = .03 + .45 * clampf(car.weather.sun.light_energy, 0, 1)
 	if rim == null: return
-	rim.rotation.z = -(car.steer + car.kick) * 15.0; needles[0].rotation.z = deg_to_rad(-120 + 240 * clampf(car.engine * 9.549 / (float(car.motor.red) * 1.12), 0, 1)); needles[1].rotation.z = deg_to_rad(-120 + 240 * clampf(absf(car.speed) * 3.6 / (340.0 if car.sport else 200.0), 0, 1)); digits.text = "%d" % int(absf(car.speed) * 3.6)
+	rim.rotation.z = -(car.steer + car.kick) * 15.0; var kmh := absf(car.speed) * 3.6; var day: float = clampf(car.weather.sun.light_energy * .5, 0, 1) * (1.0 - car.weather.under * .5); var rev: float = car.engine * 9.549 / (float(car.motor.red) * 1.12)
+	if dials.size() == 1: dials[0].set_shader_parameter("value", rev * 7.8 / 9.0 * 1.12)
+	else: dials[0].set_shader_parameter("value", rev * 5.6 / 7.0 * 1.12); dials[1].set_shader_parameter("value", kmh / 200.0)
+	for d in dials: d.set_shader_parameter("day", day)
+	digits.text = "%d" % int(kmh); gear_l.text = "R" if car.gear < 0 else "P" if car.parked else "N" if car.gear == 0 else str(car.gear)
+	if navi: var p := car.global_position; var z := car.global_basis.z; navi.set_shader_parameter("at", Vector2(p.x, p.z)); navi.set_shader_parameter("ahead", Vector2(z.x, z.z).normalized()); navi.set_shader_parameter("day", day)

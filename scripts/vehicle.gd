@@ -117,6 +117,7 @@ var cockpit: Cockpit
 var screen: Windscreen
 var gear_parts: RunningGear
 var panes: Array[BaseMaterial3D] = [] # windows that are opaque in the model
+var hazes: Array[StandardMaterial3D] = []
 var overlays: Array[ShaderMaterial] = []
 var bands := Vector4.ZERO   # dirt at four heights of the body
 var rim := 0.0              # dirt on the wheels
@@ -201,7 +202,7 @@ func setup(k: String) -> void:
 	for c in scene.find_children("Spare_Wheel*", "Node3D", true, false):
 		if c.get_parent() != body: c.reparent(body)
 	var tris := PackedVector3Array(); screen = Windscreen.new(); screen.name = "Windscreen"; var scr: Array = Cockpit.SCREEN[look]
-	overlays.clear(); glass.clear(); panes.clear(); var ds: Shader = load("res://shaders/dirt.gdshader")
+	overlays.clear(); glass.clear(); panes.clear(); hazes.clear(); var ds: Shader = load("res://shaders/dirt.gdshader")
 	for n in ["FL", "FR", "RL", "RR"]:
 		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
 		if sport and not own: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
@@ -225,7 +226,7 @@ func setup(k: String) -> void:
 					var p0: Vector3 = rel * vs[ids[j]]; var p1: Vector3 = rel * vs[ids[j + 1]]; var p2: Vector3 = rel * vs[ids[j + 2]]; var nn: Vector3 = (p1 - p0).cross(p2 - p0).normalized(); if absf(nn.z) > .18 and absf(nn.x) < .75 and maxf(p0.z, maxf(p1.z, p2.z)) > float(scr[3]) - .15: tris.append_array([p0, p1, p2])
 				film = screen.material(rel)
 			if nm == Cockpit.PANES.get(k, ""): panes.append(q)
-			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, .14); q.roughness = .02
+			if nm.begins_with("Lens_Clear"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.8, .85, .9, .14); q.roughness = .02; hazes.append(q)
 			if nm.begins_with("Chrome"): q.metallic = 1.0; q.roughness = .14
 			if nm.begins_with("Lens_Tail"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.55, .02, .015, .6); q.roughness = .05
 			for lamp: String in ["LED_Red", "Lens_Red", "Lens_Tail", "LED", "Projector"]: # exported names carry suffixes such as "LED.001"
@@ -504,11 +505,15 @@ func toggle_winch() -> String:
 ## Seen from the driver's seat: clear windows, dashboard on, and trim instead of body paint on the inside of the shell.
 func clear_glass(on: bool) -> void:
 	for q in glass: q.albedo_color.a = .06 if on else .55
+	for q in hazes: q.albedo_color.a = .03 if on else .14 # the Bronco has its windscreen in this material
 	if on and cockpit == null: cockpit = Cockpit.new(); add_child(cockpit); cockpit.build(self)
 	if cockpit: cockpit.visible = on
-	var own: bool = kind in Cockpit.OWN; steering_wheel.visible = not on or own
+	steering_wheel.visible = not on
+	for o: Node3D in body.find_children("Inside*", "MeshInstance3D", true, false): o.visible = not on # seats and dashboard of the model give way to the finer cabin
 	for q in panes: q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED; q.albedo_color.a = .06 if on else 1.0
-	for o in overlays: o.set_shader_parameter("inside", float(Cockpit.SCREEN[look][1]) + .02 if on and o.get_meta("shell") and (o.get_meta("paint") or not own) else -99.0)
+	for o in overlays:
+		o.set_shader_parameter("belt", float(Cockpit.SCREEN[look][0]) + spec.lift + .02); o.set_shader_parameter("lining", Vector3(.045, .045, .047) if sport else Vector3(.27, .26, .245))
+		o.set_shader_parameter("inside", float(Cockpit.SCREEN[look][1]) + .02 if on and o.get_meta("shell") else -99.0)
 
 func _rope() -> void:
 	if rope == null:

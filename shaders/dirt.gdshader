@@ -6,6 +6,8 @@ uniform float rim = -1.0;        // 0..1 on wheels, which are dirty all round
 uniform float wet = 0.0;
 uniform vec3 color : source_color = vec3(.215, .18, .145);
 uniform float inside = -99.0;    // from the driver's seat: everything behind this point is cabin trim
+uniform float belt = 1.2;        // where the dark lower trim ends and the lining of pillars and roof begins
+uniform vec3 lining : source_color = vec3(.30, .29, .27);
 uniform mat4 to_car;             // from this mesh to the car
 varying vec3 lp;
 float h13(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -17,5 +19,5 @@ void fragment() {
 	float low = rim >= 0.0 ? 1.0 : smoothstep(1.35, .35, y); if (rim >= 0.0) mud = rim;
 	float a = max(smoothstep(1.0 - mud * .75, 1.12 - mud * .6, low * .72 + n * .42), smoothstep(.52 - .2 * mud, .60 - .2 * mud, sp) * mix(.45, 1.0, low) * step(.05, mud)), dust = .20 * mud * smoothstep(.2, .9, n);
 	ALPHA = clamp(max(a * .96, dust), 0.0, 1.0) * smoothstep(.0, .06, mud); ALBEDO = color * (.65 + .6 * n); ROUGHNESS = mix(.95, .30, wet); SPECULAR = .3;
-	if (lp.z < inside && abs(lp.x) < (lp.y < 1.36 ? 1.05 : .93)) { ALPHA = 1.0; ALBEDO = lp.y > 1.55 ? vec3(.30, .29, .27) : vec3(.055, .055, .057); ROUGHNESS = .9; SPECULAR = .2; METALLIC = 0.0; }
+	if (lp.z < inside && abs(lp.x) < (lp.y < 1.36 ? 1.05 : .93)) { ALPHA = 1.0; float weave = .86 + .28 * n3(lp * 420.0); ALBEDO = mix(vec3(.032, .032, .034), lining * weave, smoothstep(belt - .004, belt + .004, lp.y)); ROUGHNESS = .95; SPECULAR = .15; METALLIC = 0.0; }
 }
