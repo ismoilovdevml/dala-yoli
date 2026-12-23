@@ -169,6 +169,34 @@ Land Rover Defender 110 klassik|Land Rover Defender 110 классика|Land Ro
 Qoya zabt etuvchi|Скалолаз|Rock crawler
 Cho'l poygachisi|Пустынный гонщик|Desert racer
 Vodiyni kashf eting|Откройте долину|Discover the valley
+Amerikani kashf eting|Откройте Америку|Discover America
+Irlandiya va Shotlandiyani kashf eting|Откройте Ирландию и Шотландию|Discover Ireland and Scotland
+Amerika: cho'l va sekvoyalar|Америка: пустыня и секвойи|America: desert and redwoods
+Cho'l yo'li|Дорога через пустыню|Desert highway
+Monumentlar vodiysi|Долина монументов|Monument Valley
+Qo'lqop qoyalar|Скалы-рукавицы|The Mittens
+Barmoq qoya|Скала-палец|The Thumb
+Qum tepalari|Песчаные дюны|Sand dunes
+Taqa burilishi|Изгиб Подкова|Horseshoe Bend
+Kanyon ko'li|Озеро в каньоне|Canyon lake
+Qizil kanyon|Красный каньон|Red canyon
+Tosh kamar|Каменная арка|Stone arch
+Kanyon labi|Край каньона|Canyon rim
+Baland yassi tog'|Высокое плато|High mesa
+G'arbiy yassi tog'|Западное плато|West mesa
+Sharqiy manzara|Восточный вид|East overlook
+Dovon etagi|Подножие перевала|Foot of the pass
+Sekvoya dovoni|Перевал секвой|Redwood pass
+O'rmon chekkasi|Опушка леса|Edge of the forest
+Gigantlar xiyoboni|Аллея гигантов|Avenue of the Giants
+Qadimiy sekvoyalar|Древние секвойи|Ancient redwoods
+Jimjit o'rmon|Тихий лес|Silent forest
+Shimoliy qirg'oq|Северный берег|North coast
+Okean ustidagi yo'l|Дорога над океаном|Road over the ocean
+Janubiy qirg'oq|Южный берег|South coast
+Oltin plyaj|Золотой пляж|Golden beach
+Quruq soy|Сухое русло|Dry wash
+Silliq qoyalar|Гладкие скалы|Slickrock
 Tropik orolni kashf eting|Откройте тропический остров|Discover the tropical island
 Dvigatel yondi|Двигатель заведён|Engine running
 Dvigatel o'chirildi|Двигатель заглушен|Engine off

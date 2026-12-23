@@ -98,17 +98,17 @@ def saguaro(seed, lod):
 
 
 def T(lod):
-    return [(redwood(62, 1.75, 5, lod, .36, 5.6, 190, 2.1), 'bpine', 'pine'), (redwood(46, .85, 9, lod, .30, 4.6, 150, 1.8), 'bpine', 'pine'), (redwood(21, .30, 14, lod, .10, 3.3, 120, 1.15), 'bpine', 'pine'),
+    return [(redwood(62, 1.75, 5, lod, .36, 5.6, 190, 2.1), 'bred', 'pine'), (redwood(46, .85, 9, lod, .30, 4.6, 150, 1.8), 'bred', 'pine'), (redwood(21, .30, 14, lod, .10, 3.3, 120, 1.15), 'bred', 'pine'),
             (juniper(3, lod), 'boak', 'pine'), (joshua(11, lod), 'boak', 'banana'), (saguaro(2, lod), 'bbam', 'banana')]
 
 
-reset(); mats = {k: leafmat(k, P + f) for k, f in dict(pine='leaf_pine.png', banana='leaf_banana.png', bpine='bark_pine.jpg', boak='bark_oak.jpg', bbam='bark_bamboo.jpg').items()}; objs = []
+reset(); mats = {k: leafmat(k, P + f) for k, f in dict(pine='leaf_pine.png', banana='leaf_banana.png', bred='bark_oak.jpg', boak='bark_oak.jpg', bbam='bark_bamboo.jpg').items()}; objs = []
 for lod in (0, 1):
     for i, (m, a, b) in enumerate(T(lod)): objs.append(m.obj(f'tree{i}_l{lod}', [mats[a], mats[b]]))
 extra = [bush(4, .75, 70, .42).obj('bush0', [bpy.data.materials.new('leaf')]), bush(2, 1.1, 80, .7).obj('bush1', [bpy.data.materials['leaf']])]
 export(P + 'west.glb')
 for o in extra: o.hide_render = True
-for k, c in dict(bpine=(1.45, .80, .62), bbam=(.62, .74, .52), boak=(1.0, .86, .70)).items():       # the same tints as in world.gd
+for k, c in dict(bred=(1.02, .40, .26), bbam=(.35, .50, .23), boak=(1.0, .72, .45)).items():       # the same tints as in world.gd
     nt = mats[k].node_tree; b = nt.nodes['Principled BSDF']; t = b.inputs['Base Color'].links[0].from_socket; x = nt.nodes.new('ShaderNodeVectorMath'); x.operation = 'MULTIPLY'; x.inputs[1].default_value = c; nt.links.new(t, x.inputs[0]); nt.links.new(x.outputs[0], b.inputs['Base Color'])
 s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 24; s.cycles.use_denoising = False; s.render.film_transparent = True; s.view_settings.view_transform = 'Standard'; s.cycles.transparent_max_bounces = 32; s.cycles.max_bounces = 6
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)

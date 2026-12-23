@@ -270,8 +270,8 @@ func _layer(file: String, n: String, ms: Array[Mesh], r0: float, r1: float, shad
 const FLORA := {
 	world = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)},
 	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
-	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["pine", "pine", "pine", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(1.55, 1.50, 1.75), Color(1.0, 1.1, .85)],
-		stem = [Color(1.45, .80, .62), Color(1.45, .80, .62), Color(1.35, .80, .62), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)}}
+	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["oak", "oak", "oak", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(.98, .90, 1.10), Color(1.0, 1.1, .85)],
+		stem = [Color(1.02, .68, .54), Color(1.02, .68, .54), Color(.95, .68, .56), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)}}
 
 func _plants() -> void:
 	var P := "res://assets/plants/"; var F: Dictionary = FLORA.get(place, FLORA.world); var t := meshes_of(P + F.file); girth = F.girth
@@ -283,8 +283,8 @@ func _plants() -> void:
 			m.surface_set_material(1, mat("foliage", {tex = load(P + "leaf_%s.png" % w), lod = rng, conifer = float(con), sway = F.sway[k], hue = .12 if tropic else .25, tint = Color(1.0, 1.15, .82) if tropic else Color(1.15, 1.15, 1.1) if con else Color(.80, .95, .85) if w == "banana" else Color(1, 1, .95), back = Color(.25, .32, .08) if con else Color(.42, .5, .10)}))
 			ms.append(m)
 		for f in ["trees", "lone"]: _layer(f, f + ":%d" % lod, ms, 0.0 if lod == 0 else 20.0, 62.0 if lod == 0 else 208.0)
-	var pl := meshes_of(P + "palms.glb"); var ptex := load(P + "leaf_palm.png")
-	for lod in 2:
+	var pl := meshes_of(P + "palms.glb") if info.kinds.has("palms") else {}; var ptex := load(P + "leaf_palm.png")
+	for lod in 2 if pl.size() > 0 else 0:
 		var ms: Array[Mesh] = []; var rng := Vector2(-20, 120) if lod == 0 else Vector2(108, 900)
 		for k in 3:
 			var m: Mesh = pl["palm%d_l%d" % [k, lod]].duplicate(); m.surface_set_material(0, mat("bark", {tex = load(P + "bark_oak.jpg"), nrm = load(P + "bark_oak_n.jpg"), lod = rng, tint = Color(1.15, 1.02, .85)}))

@@ -62,10 +62,10 @@ def main(out, preview):
         if g.random() > zone[i, j]: continue
         dx, dz = gx[i, j], gz[i, j]; l = max(np.hypot(dx, dz), 1e-3); dx, dz = dx / l, dz / l
         for t in range(int(g.integers(1, 5))):            # a row of pillars, the rest of a fin that ran out from the wall
-            px, pz = x - dx * t * 8.5 + g.uniform(-1, 1), z - dz * t * 8.5 + g.uniform(-1, 1); i, j = int(pz + HALF), int(px + HALF); s = g.uniform(3.4, 6.4)
+            px, pz = x - dx * t * 8.5 + g.uniform(-1, 1), z - dz * t * 8.5 + g.uniform(-1, 1); i, j = int(pz + HALF), int(px + HALF); s = g.uniform(2.6, 6.2)
             if rfree[i, j] < s + 7: continue
             H = g.uniform(9, 27) * (1 - .12 * t) * zone[i, j] ** .5; b = int(s + 3); v = np.s_[i - b:i + b + 1, j - b:j + b + 1]; d = np.hypot(X1[v] - px, Z1[v] - pz) / s
-            top = base[i, j] + H; h[v] = np.maximum(h[v], base[v] + (top - base[v]) * np.where(d < .55, 1 - .10 * d, ss(1.05, .50, d) * .945)); n += 1
+            top = base[i, j] + H; h[v] = np.maximum(h[v], base[v] + (top - base[v]) * np.where(d < .30, 1 - .25 * d, ss(1.08, .22, d) ** .7 * .925)); n += 1
     log('pillars', n)
     # ---- the dunes
     d_ = np.hypot((X1 - 1640) / 300, (Z1 - 610) / 190) + .3 * fbm(X1, Z1, 160, 3, 440, False); dune = ss(1.0, .55, d_); s_ = (X1 * .92 + Z1 * .38 + 26 * fbm(X1, Z1, 150, 2, 441, False)) / 58; f = s_ - np.floor(s_); h += (dune * (6 + 13 * (.5 + .5 * fbm(X1, Z1, 210, 2, 442, False))) * np.where(f < .72, ss(0, .72, f), ss(1.0, .72, f))).astype(np.float32)
@@ -105,7 +105,7 @@ def main(out, preview):
     gx_, gz_ = np.concatenate(gx_), np.concatenate(gz_); ok = sample(td, gx_, gz_) > 6.2; gx_, gz_ = gx_[ok], gz_[ok]; from scipy.spatial import cKDTree; keep = cKDTree(np.c_[gx_, gz_]).query(np.c_[x, z])[0] > 6.0
     x, z, y, s, kind = np.r_[x[keep], gx_], np.r_[z[keep], gz_], np.r_[y[keep], sample(h, gx_, gz_)], np.r_[s[keep], g2.uniform(.9, 1.22, len(gx_))], np.r_[kind[keep], (g2.random(len(gx_)) > .72).astype(int)]; O.save('trees', x, y - .3, z, s, turn(g, len(x)), kind, 6)
     desert = a * clear * ss(.42, .22, slope) * ss(7, 11, td) * (1 - dune) * (rd > 24) * ss(1.6, 2.0, lake); high = ss(190, 260, h); m1 = ss(.0, .3, fbm(X1, Z1, 300, 3, 460, False)); x2, z2, y2, g = O.place(17, desert * (.10 + .42 * m1 + .4 * high) + .10 * (1 - a) * (1 - forest) * ss(12, 20, h) * ss(60, 110, sd) * clear * ss(7, 9, td) * ss(.6, .4, slope), 2)
-    i, j = ij(x2, z2); u = g.random(len(x2)); k2 = np.where(a[i, j] < .5, 2, np.where(h[i, j] > 215, 3, np.where(u < .30, 3, np.where((Z1[i, j] > 700) & (u < .62), 5, 4)))); s2 = g.uniform(.7, 1.25, len(x2)); O.save('lone', x2, y2 - .1, z2, s2, turn(g, len(x2)), k2, 6); O.boards((x, y, z, s, kind), (x2, y2, z2, s2, k2)); O.save('palms', *[np.zeros(0)] * 5, np.zeros(0, int), 3)
+    i, j = ij(x2, z2); u = g.random(len(x2)); k2 = np.where(a[i, j] < .5, 2, np.where(h[i, j] > 215, 3, np.where(u < .30, 3, np.where((Z1[i, j] > 700) & (u < .62), 5, 4)))); s2 = g.uniform(.7, 1.25, len(x2)); O.save('lone', x2, y2 - .1, z2, s2, turn(g, len(x2)), k2, 6); O.boards((x, y, z, s, kind), (x2, y2, z2, s2, k2))
     pb = forest * .16 * ss(3.8, 6, td) + a * clear * (.34 + .35 * ss(-.2, .3, fbm(X1, Z1, 70, 3, 461, False))) * ss(.55, .3, slope) * ss(4.2, 6.5, td) * (1 - dune) * (rd > 20) * ss(1.3, 1.6, lake); x, z, y, g = O.place(5.4, pb, 3); O.save('bushes', x, y - .05, z, np.where(a[ij(x, z)] > .5, g.uniform(.45, 1.05, len(x)), g.uniform(.7, 1.5, len(x))), turn(g, len(x)), (a[ij(x, z)] < .5).astype(int), 2)
     x, z, y, g = O.place(2.1, forest * .72 * ss(3.4, 5.0, td), 4); O.save('ferns', x, y, z, g.uniform(.9, 2.3, len(x)), turn(g, len(x)), g.integers(0, 4, len(x)), 4)
     rk = (.012 + .16 * a * ss(.42, .60, slope) * ss(1.3, .8, slope) + .10 * a * ss(.2, .5, fbm(X1, Z1, 90, 3, 137, False)) + .22 * ss(1.0, 1.4, q) * ss(2.6, 1.7, q) + .10 * (1 - a) * ss(3, 1, h)) * np.where(T['is_']('rocky'), ss(6.5, 9, td), ss(5.0, 7.0, td)) * (1 - dune); x, z, y, g = O.place(8, rk, 5); s = np.clip(g.lognormal(-.35, .6, len(x)), .25, 3.4)
