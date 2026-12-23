@@ -1,7 +1,7 @@
 # Dala Yo'li
 
-**A calm off-road trip through wild nature.** No races, no timers: pick a truck, pick the weather and drive
-through mountains, fjords, black-sand beaches and flower meadows. Built with [Godot 4.8](https://godotengine.org).
+**A calm off-road trip through wild nature.** No races, no timers: pick a car, pick the weather and drive
+through four worlds joined by a sea bridge and a glass tunnel under the sea. Built with [Godot 4.8](https://godotengine.org).
 
 ![A red Hilux on a forest trail among lupines](docs/lupines.jpg)
 
@@ -33,6 +33,26 @@ through mountains, fjords, black-sand beaches and flower meadows. Built with [Go
 |:--:|:--:|
 | A tornado bends the trees around it | A foggy day |
 
+| ![A sandstone arch over the road](docs/arch.jpg) | ![The coast road at evening](docs/bigsur.jpg) |
+|:--:|:--:|
+| America: a sandstone arch over the road | America: the coast road at evening |
+
+| ![A desert butte](docs/butte.jpg) | ![Among the redwoods](docs/redwoods.jpg) |
+|:--:|:--:|
+| America: a desert butte | America: among the redwoods |
+
+| ![A lighthouse](docs/lighthouse.jpg) | ![A village below the hills](docs/village.jpg) |
+|:--:|:--:|
+| Ireland and Scotland: a lighthouse | Ireland and Scotland: a village below the hills |
+
+| ![The bridge between two maps](docs/bridge.jpg) | ![The glass tunnel under the sea](docs/tunnel.jpg) |
+|:--:|:--:|
+| The bridge between two maps | The glass tunnel under the sea |
+
+| ![The cabin](docs/cabin.jpg) | ![A road car in the desert](docs/huracan.jpg) |
+|:--:|:--:|
+| From the driver's seat | A road car in the desert |
+
 All pictures are taken in the game.
 
 | ![The ring road and the ice cap](docs/iceroad.jpg) | ![Granite towers over the glacier lake](docs/towers.jpg) |
@@ -54,10 +74,21 @@ All pictures are taken in the game.
 - A second 4 x 4 km map, a tropical island after Hawaii and Bali: a palm avenue, a hairpin road over a 277 m pass in
   the clouds, a shelf road in a sea cliff, a stream to drive up, jungle, rice terraces, a lake temple, a lava field
   and a volcano (Esc, then the map section)
+- A third map after the American West: desert buttes, a red canyon with an arch over the road, a high plateau, giant
+  redwoods and a coast road
+- A fourth map after Ireland and Scotland: sea cliffs, three lighthouses, a castle by a loch, a glen, stone walls,
+  cottages, sheep and Highland cattle
+- The maps form a ring. You drive from one to the next over a cable-stayed sea bridge or through a glass tunnel with
+  fish, sharks and a whale around it; the menu can also take you straight there
 - An asphalt road to the ice cap, a serpentine up to a 520 m pass, a passage through a glacier, a volcano with a
   lava lake, hot springs with an erupting geyser, lavender and tulip fields, a golden birch grove
-- 14 off-road vehicles, each with its own engine and gearbox character, simulated suspension and tyres,
+- 15 off-road vehicles, one of them a tuned Rubicon, each with its own engine and gearbox character, simulated suspension and tyres,
   2H / 4H / 4L, a differential lock, tyre pressure and a winch
+- Two road cars, a Dodge Challenger and a Lamborghini Huracán, with sport tyres, traction and stability control, and a
+  drift mode that switches them off
+- A modelled cabin in every car: working dials, a map screen, seats and doors, and mirrors that show the road behind.
+  The driver's head soaks up the knocks, so the view stays calm
+- A garage for paint, lift, dampers, tyres and engine power
 - Wheels press real ruts into soft ground and throw mud, sand, snow and water; the car gets dirty from the
   sills up and rivers wash it clean; currents and surf push it
 - Mud and rain land on the windscreen and the wipers clear the arcs they sweep; springs, dampers and axles
@@ -77,7 +108,7 @@ The game speaks Uzbek, Russian and English (Esc, settings). Esc pauses it.
 ## Run it on a Mac
 
 Developed on an Apple Silicon Mac (M4 Pro, macOS), the only machine it has been tested on. Other
-systems that run Godot 4.8 with Forward+ may work. The download is about 500 MB.
+systems that run Godot 4.8 with Forward+ may work. The download is large: the files take about 1.3 GB on disk.
 
 1. Install Godot 4.8 with [Homebrew](https://brew.sh), or get it from [godotengine.org](https://godotengine.org/download/macos/):
 
@@ -123,7 +154,7 @@ Serve `build/web` over HTTPS. The download is about 480 MB compressed, and it ru
 | Handbrake | Space | A |
 | Look around | Mouse | Right stick |
 | Camera (far, near, bonnet, wheel, cinematic, cabin) | C | Y |
-| Low range (below 30 km/h) | Q | LB |
+| Low range (below 30 km/h); drift mode in the road cars | Q | LB |
 | Differential lock | E | RB |
 | Two or four driven wheels (2H / 4H) | G | |
 | Tyre pressure, 35 or 15 psi (when stopped) | P | |
@@ -140,17 +171,21 @@ Progress is saved to `user://save.json`.
 
 ## Layout
 
-- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `cockpit`, `windscreen`, `running_gear`, `navigator`, `world` (terrain,
+- `scripts/` - `main` (input, cameras, saving), `vehicle` (suspension, tyres, drivetrain), `cockpit`, `passage` (bridge and tunnel), `windscreen`, `running_gear`, `navigator`, `world` (terrain,
   streaming, collision, tyre tracks), `weather`, `fx`, `sound`, `wildlife`, `hud`
 - `shaders/` - terrain, sea, rivers, sky with ray-marched clouds, grass, foliage, rock, ice, tornado
 - `tools/` - generators for the files in `assets/`. The world and the vehicles can be built on a Linux server:
   `tools/gen_world_remote.sh root@<server>` and `tools/build_cars_remote.sh`. The island comes from
-  `tools/gen_tropics.py`, its plants from `tools/gen_leaves.py` and `tools/gen_jungle.py`
+  `tools/gen_tropics.py`, its plants from `tools/gen_leaves.py` and `tools/gen_jungle.py`; America from
+  `tools/gen_america.py` and `tools/gen_west.py`, the isles from `tools/gen_isles.py`. Cabins: `tools/build_cabin.py`
+  and `tools/gen_dials.py`; `tools/split_inside.py` sets the interior of a car model apart, so the cabin can replace it
 - `tests/` - each file starts with a line that explains it. Run one with `OFFROAD_TEST=<name> godot --path .`, for example:
 
 ```bash
 OFFROAD_TEST=keys godot --headless --path .                                             # every key does its job
 OFFROAD_TEST=drive CASE=trail TRAIL=4 CAR=hilux godot --headless --path . --fixed-fps 120   # drive a trail
+OFFROAD_TEST=cross godot --headless --path . --fixed-fps 120                            # over every bridge and tunnel
+OFFROAD_TEST=arrive PLACE=isles godot --headless --path . --fixed-fps 120               # stand at every place of a map
 OUT=/tmp OFFROAD_TEST=gallery godot --path .                                            # the pictures above
 ```
 
@@ -166,7 +201,7 @@ The code is under the [MIT licence](LICENSE). **Assets keep their own licences:*
 | Leaf and bark textures | [ez-tree](https://github.com/dgreenheck/ez-tree) | [MIT](licenses/ez-tree-MIT.txt) |
 | Recorded sounds | Joseph Sardin, [BigSoundBank](https://bigsoundbank.com) | CC0 |
 | Deer ("Old Deer Male") | [OpenGameArt](https://opengameart.org) | CC0 |
-| Bear, fox, eagle, whale and their calls | made for this game by `tools/build_animals.py` and `tools/gen_fx_sounds.py` | as the code |
+| Bear, fox, eagle, whale, sheep, cattle and their calls | made for this game by `tools/build_animals.py`, `tools/gen_fx_sounds.py` and `tools/gen_farm_sounds.py` | as the code |
 | Wheels, rock crawler, desert prerunner | Vinish.Dev, off-road 4x4 set | CC BY 4.0 |
 | [Hilux](https://sketchfab.com/3d-models/toyota-hilux-srx-2019-62355d6e59954b18b2670719bf09f9bf) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Land Cruiser 200](https://sketchfab.com/3d-models/toyota-land-cruiser-j200-2017-374e85a6e18743429f6d9c0e7bbffb3c) | David_Holiday, Sketchfab | CC BY 4.0 |
@@ -177,13 +212,15 @@ The code is under the [MIT licence](LICENSE). **Assets keep their own licences:*
 | [F-150 Raptor](https://sketchfab.com/3d-models/ford-f150-raptor-c640e4e7c68545e09a9348494c2c13a1) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Ranger Raptor](https://sketchfab.com/3d-models/ford-ranger-raptor-fffd6f07668a467095718c5e062348e2) | haraldina, Sketchfab | CC BY 4.0 |
 | [Bronco](https://sketchfab.com/3d-models/2021-ford-bronco-wildtrak-0876db48ce354f3a81f6cbd307b0324e) | David_Holiday, Sketchfab | CC BY 4.0 |
-| [Wrangler](https://sketchfab.com/3d-models/jeep-wrangler-3d-model-531f120594d946be8cd9d87b5095f856) | Suyog modak, Sketchfab | CC BY 4.0 |
+| [Wrangler, also the base of the tuned Rubicon](https://sketchfab.com/3d-models/jeep-wrangler-3d-model-531f120594d946be8cd9d87b5095f856) | Suyog modak, Sketchfab | CC BY 4.0 |
 | [Defender 2021](https://sketchfab.com/3d-models/2021-land-rover-defender-110-26f042fcf1594890a529bfb41f0fae0d) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Defender 110 classic](https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f) | meeww, Sketchfab | CC BY 4.0 |
+| [Dodge Challenger ("( FREE ) Dodge Challenger SRT")](https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa) | [SDC PERFORMANCE](https://sketchfab.com/3Duae), Sketchfab | CC BY 4.0 |
+| [Lamborghini Huracán ("Huracan Black-Panther")](https://sketchfab.com/3d-models/huracan-black-panthertm-f61f211f21c442e68fb4a1fc0cc0d6ea) | [SDC PERFORMANCE](https://sketchfab.com/3Duae), Sketchfab | CC BY 4.0 |
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) models were changed: rescaled, repainted and fitted
 with wheels and gear. Terrain, plants, engine, wiper and tree-fall sounds and music were generated for this project.
 
-This is a non-commercial fan project. It is not affiliated with or endorsed by Toyota, Ford, Jeep, Land Rover
-or any other manufacturer; names and designs belong to their owners. The licence labels of the models are their
+This is a non-commercial fan project. It is not affiliated with or endorsed by Toyota, Ford, Jeep, Land Rover,
+Dodge, Lamborghini or any other manufacturer; names and designs belong to their owners. The licence labels of the models are their
 uploaders' own claims, so clear the rights yourself before any commercial use.
