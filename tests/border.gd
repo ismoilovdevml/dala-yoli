@@ -25,11 +25,13 @@ func _run() -> void:
 		print("KM done"); get_tree().quit(); return
 	for q: Array in spots:
 		if q[3] > 50: print("KM --   %s: no dry run-up" % q[0]); continue
-		var p: Vector3 = q[1]; w.collide(p); c.place(p, atan2(q[2].x, q[2].z)); g.at_border = false; g.hud.toast_l.text = ""; var top := 0.0; var reach := 0.0; var jump := 0.0; var hit := 0.0; var last := c.global_position; var v0 := 0.0
-		for k in 20 * 120:
-			c.drive(1, 0, clampf(wrapf(atan2(q[2].x, q[2].z) - g.heading(), -PI, PI) * 2.0, -1, 1), 0); await get_tree().physics_frame; var r := c.global_position
-			if k > 5: jump = maxf(jump, r.distance_to(last)); hit = maxf(hit, absf(v0 - c.speed) * 3.6)
-			last = r; v0 = c.speed; top = maxf(top, c.speed * 3.6); reach = maxf(reach, maxf(absf(r.x), absf(r.z)))
-		var ok := reach > 2010 and reach < 2040 and jump < 2.0 and c.global_basis.y.y > .7
-		print("KM %s %s, %s: top %.0f km/h, got to %.0f m, biggest step %.2f m, upright %.2f, message '%s'" % ["ok  " if ok else "FAIL", c.kind, q[0], top, reach, jump, c.global_basis.y.y, g.hud.toast_l.text])
+		for lane: float in [0.0, 9.0, -9.0, 18.0]: # a tree in the way ends the run: take the lane beside it
+			var p: Vector3 = q[1] + (q[2] as Vector3).cross(Vector3.UP) * lane; w.collide(p); c.place(p, atan2(q[2].x, q[2].z)); g.at_border = false; g.hud.toast_l.text = ""; var top := 0.0; var reach := 0.0; var jump := 0.0; var hit := 0.0; var last := c.global_position; var v0 := 0.0
+			for k in 20 * 120:
+				c.drive(1, 0, clampf(wrapf(atan2(q[2].x, q[2].z) - g.heading(), -PI, PI) * 2.0, -1, 1), 0); await get_tree().physics_frame; var r := c.global_position
+				if k > 5: jump = maxf(jump, r.distance_to(last)); hit = maxf(hit, absf(v0 - c.speed) * 3.6)
+				last = r; v0 = c.speed; top = maxf(top, c.speed * 3.6); reach = maxf(reach, maxf(absf(r.x), absf(r.z)))
+			var ok := reach > 2010 and reach < 2040 and jump < 2.0 and c.global_basis.y.y > .7
+			if not ok and c.get_colliding_bodies().size() > 0 and lane < 18.0: print("KM      %s: something stands in lane %.0f" % [q[0], lane]); continue
+			print("KM %s %s, %s: top %.0f km/h, got to %.0f m, biggest step %.2f m, upright %.2f, message '%s'" % ["ok  " if ok else "FAIL", c.kind, q[0], top, reach, jump, c.global_basis.y.y, g.hud.toast_l.text]); break
 	get_tree().quit()

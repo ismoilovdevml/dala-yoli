@@ -18,13 +18,13 @@ var legs: Array[PackedVector2Array] = [] # the rest of the journey, for the map
 const AGAIN := 2.5           # how much longer a trail may be before driving the same one again is better
 
 func build() -> void:
-	var cells := {}; var id := 0; const C := 12.0
-	for t: Array in world.info.trails:
+	var cells := {}; var id := 0; const C := 16.0
+	for t: Array in world.info.trails: # points of different roads are joined where they come close; the end of a road reaches a little further
 		for i in t.size():
 			var p := Vector2(t[i][0], t[i][1]); graph.add_point(id, p)
 			if i > 0: graph.connect_points(id - 1, id)
 			var k := Vector2i(floori(p.x / C), floori(p.y / C))
-			for dx in [-1, 0, 1]: for dy in [-1, 0, 1]: for o: int in cells.get(k + Vector2i(dx, dy), []): if absi(o - id) > 1 and graph.get_point_position(o).distance_to(p) < C: graph.connect_points(o, id)
+			for dx in [-1, 0, 1]: for dy in [-1, 0, 1]: for o: int in cells.get(k + Vector2i(dx, dy), []): if (o != id - 1 or i == 0) and graph.get_point_position(o).distance_to(p) < (C if i == 0 or i == t.size() - 1 else 12.0): graph.connect_points(o, id)
 			cells.get_or_add(k, []).append(id); id += 1
 
 func set_goal(p: Vector2, id: String, by_player: bool, from: Vector2) -> void: goal = p; place = id; chosen = by_player; plan(from)
