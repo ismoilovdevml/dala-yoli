@@ -98,7 +98,7 @@ class Wheel:
 
 ## Garage. Every car keeps its own choice of each list; the numbers are the defaults.
 const STOCK := {color = 0, finish = 0, lift = 0, ride = 1, tyre = 1, power = 0}
-const COLORS := [["Zavod rangi", null], ["Oq", Color(.80, .80, .78)], ["Kumush", Color(.42, .44, .46)], ["To'q kulrang", Color(.08, .09, .10)], ["Qora", Color(.008, .008, .01)], ["Qizil", Color(.42, .015, .012)], ["To'q sariq", Color(.62, .13, .01)], ["Sariq", Color(.72, .42, .02)], ["Qum", Color(.45, .34, .20)], ["Harbiy yashil", Color(.10, .13, .055)], ["O'rmon yashili", Color(.012, .085, .035)], ["Moviy", Color(.03, .22, .42)], ["Ko'k", Color(.008, .05, .30)], ["Jigarrang", Color(.13, .05, .02)]]
+const COLORS := [["Zavod rangi", null], ["Oq", Color(.80, .80, .78)], ["Kumush", Color(.42, .44, .46)], ["To'q kulrang", Color(.08, .09, .10)], ["Qora", Color(.008, .008, .01)], ["Qizil", Color(.42, .015, .012)], ["To'q sariq", Color(.62, .13, .01)], ["Sariq", Color(.72, .42, .02)], ["Qum", Color(.45, .34, .20)], ["Harbiy yashil", Color(.10, .13, .055)], ["O'rmon yashili", Color(.02, .17, .065)], ["Moviy", Color(.03, .22, .42)], ["Ko'k", Color(.008, .05, .30)], ["Jigarrang", Color(.25, .10, .04)]]
 const FINISH := [["Yaltiroq", .28, .34, 1.0], ["Metallik", .75, .30, 1.0], ["Mat", .05, .72, 0.0]] # metallic, roughness, clearcoat
 const LIFT := [["Zavod", 0.0], ["+4 sm", .04], ["+8 sm", .08]]
 const RIDE := [["Yumshoq", .88], ["Zavod", 1.0], ["Qattiq", 1.14]]

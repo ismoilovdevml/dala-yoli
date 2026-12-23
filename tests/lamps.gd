@@ -5,7 +5,7 @@ func _ready() -> void: call_deferred("_run")
 func _run() -> void:
 	var s: Vector3 = g.world.poi("start"); g.hud.root.visible = false; g.fixed = true; g.car.auto_input = true; var lit := OS.has_environment("LIT"); g.weather.hour = 20.5 if lit else 12.5; g.weather.kind = 1; g.weather.jump()
 	g.cam.projection = Camera3D.PROJECTION_ORTHOGONAL; g.cam.size = 1.95; g.cam.near = .05; var only := OS.get_environment("SHOTS").split(",", false)
-	for k: String in Vehicle.SPECS:
+	for k: String in Vehicle.garage():
 		if only.size() > 0 and not only.has(k): continue
 		g.car.setup(k); g.car.place(s, .7); g.car.set_lights(lit)
 		for i in 40: g.car.drive(0, 0, 0, 1); await get_tree().process_frame
