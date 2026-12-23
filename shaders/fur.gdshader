@@ -24,4 +24,7 @@ void fragment() {
 	} else if (h == 0.) shade = mix(1., .42, smoothstep(.002, .02, len));
 	else shade = .86 + .28 * vn(rest * 38.);
 	ALBEDO = col * shade * (.80 + .40 * vn(rest * 7.)); ROUGHNESS = .82; SPECULAR = .22;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO *= 2.1; // the sky lights shaded sides only weakly in the browser
+#endif
 }

@@ -116,6 +116,19 @@ func _next() -> void:
 ## Plans one journey through every place, from here to the last one, each visited once.
 func new_tour(places: Array = Hud.NAMES.keys()) -> void: nav.make_tour(_here(), places); nav.clear(); _next()
 
+## The whole journey again from nothing: 0 places found, the car on the road just before the first one. Car, tuning and weather stay.
+func restart() -> void:
+	for id: int in nav.driven: nav.graph.set_point_weight_scale(id, 1.0)
+	nav.driven.clear(); found.clear(); saved = {}; var s := world.poi("start"); var a := Vector2(s.x, s.z); nav.make_tour(a, Hud.NAMES.keys())
+	var b := Vector2(world.info.poi[nav.tour[1]][0], world.info.poi[nav.tour[1]][2]); var best := -1.0; var at := a
+	for id in nav.graph.get_point_ids(): # come from the side away from the second stop, so that nobody has to turn round
+		var q := nav.graph.get_point_position(id); var d := q.distance_to(a)
+		if d < 55 or d > 80 or world.water(q.x, q.y) > world.height(q.x, q.y): continue
+		var l := nav._length(nav._way(q, b)); if l > best: best = l; at = q
+	var way := nav.graph.get_point_path(nav.graph.get_closest_point(at), nav.graph.get_closest_point(a), true); var f := (way[mini(3, way.size() - 1)] - at) if way.size() > 1 else a - at
+	var p := Vector3(at.x, 0, at.y); world.stream(p, 1 << 30); world.collide(p); car.place(p, atan2(f.x, f.y)); stuck = 0.0; _snap(); nav.clear(); _next(); save()
+	hud.toast("Yangi sayohat", "0 / %d — birinchi manzil: %s" % [nav.tour.size(), Hud.NAMES[nav.tour[0]]])
+
 func guide(k: String, by_player := true) -> void: var p: Array = world.info.poi[k]; nav.set_goal(Vector2(p[0], p[2]), k, by_player, Vector2(car.global_position.x, car.global_position.z))
 
 func _rumble(a: float, t: float) -> void: for j in Input.get_connected_joypads(): Input.start_joy_vibration(j, a * .6, a, t)

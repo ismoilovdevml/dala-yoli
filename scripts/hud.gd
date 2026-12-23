@@ -51,10 +51,21 @@ func build() -> void:
 	_at(_text(hint, 17, Color(1, 1, 1, .85)), Control.PRESET_CENTER_BOTTOM, Rect2(-800, -34, 1600, 24)); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.text = "W A S D — haydash    Bo'shliq — tormoz    X — ruchnoy    Z — dvigatel    C — kamera    R — yo'lga qaytish    M — xarita    N — garaj    Esc — menyu va barcha tugmalar"
 	_menu(); _help(); _map(); _garage()
 
+const AGAIN := "Sayohatni boshidan boshlash"
 func _btn(t: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.pressed.connect(f); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36); return b
 
 const AUTO := ["O'zi yursin: yo'q", "O'zi yursin: ha"] # day, night, weather and seasons change by themselves
+## Starts the journey over. It clears every found place, so it asks once more.
+func _again() -> Button:
+	var b := Button.new(); b.text = AGAIN; b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, 36)
+	b.pressed.connect(func() -> void:
+		if b.text == AGAIN: b.text = "Hammasi 0 bo'ladi. Yana bosing"; return
+		b.text = AGAIN; if menu.visible: toggle_menu()
+		if map.visible: toggle_map()
+		game.restart())
+	b.mouse_exited.connect(func() -> void: b.text = AGAIN); b.visibility_changed.connect(func() -> void: b.text = AGAIN); return b
+
 func _menu() -> void:
 	var th := Theme.new(); th.default_font = bold; th.default_font_size = 15; var mk := func(c: Color, r := 8, b := Color.TRANSPARENT) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6; s.border_color = b; s.set_border_width_all(1 if b.a > 0 else 0); return s
 	th.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, .07))); th.set_stylebox("hover", "Button", mk.call(Color(1, .72, .35, .28))); th.set_stylebox("pressed", "Button", mk.call(Color(1, .72, .35, .5))); th.set_stylebox("focus", "Button", mk.call(Color(1, 1, 1, .0), 8, Color(1, .78, .42, .9))); th.set_stylebox("panel", "PanelContainer", mk.call(Color(.05, .065, .075, .92), 16)); menu.theme = th
@@ -70,7 +81,7 @@ func _menu() -> void:
 	var fl := _btn("", func() -> void: game.weather.flow = not game.weather.flow; game.weather.next_t = 45.0); a.append(fl); menu.visibility_changed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)]); fl.pressed.connect(func() -> void: fl.text = AUTO[int(game.weather.flow)])
 	sec.call("Vaqt", 6, a); a = []; for i in 3: a.append(_btn(["Tez", "Muvozanat", "Eng chiroyli"][i], func() -> void: quality.emit(i)))
 	a.append(_btn("Musiqa: yoq/o'chir", func() -> void: music.emit(true))); sec.call("Grafika va ovoz", 4, a)
-	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("Garaj: rang va tyuning", func() -> void: toggle_garage()), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 3, a)
+	a = [_btn("Davom etish", func() -> void: toggle_menu()), _btn("Garaj: rang va tyuning", func() -> void: toggle_garage()), _again(), _btn("O'yindan chiqish", func() -> void: game.quit_game())]; sec.call("", 4, a)
 
 ## Every key, what it does and when it helps. Shown beside the menu.
 const HELP := [
@@ -125,7 +136,7 @@ func toggle_garage() -> void:
 
 func _map() -> void:
 	_at(map, Control.PRESET_FULL_RECT, Rect2()); map.visible = false; map.clip_contents = true; map.draw.connect(_draw_map); map.gui_input.connect(_map_input)
-	var b := _btn("Sayohatni shu yerdan qayta boshlash", func() -> void: game.new_tour()); map.add_child(b); b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); b.offset_left = 24; b.offset_right = SIDE - 24; b.offset_top = -118; b.offset_bottom = -78; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", bold)
+	var b := _again(); map.add_child(b); b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); b.offset_left = 24; b.offset_right = SIDE - 24; b.offset_top = -118; b.offset_bottom = -78; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", bold)
 
 func _zoom(k: float, at: Vector2) -> void: var w := _pm(at); zoom = clampf(zoom * k, 1.0, 8.0); mid += w - _pm(at); _keep()
 func _keep() -> void: var m := 2048.0 * (1.0 - 1.0 / zoom); mid = mid.clamp(Vector2(-m, -m), Vector2(m, m))

@@ -40,8 +40,16 @@ func _portraits(c: Vehicle, w: World, f: Fauna) -> void:
 		var b: Fauna.Beast = q[0]; for o: Fauna.Beast in [f.bears[0], f.fox]: o.node.visible = false
 		f._show(b, spot, q[1]); b.yaw = .6; b.goal = .6; b.want = {walk = .94, run = 7.8}.get(q[1], 0.0); b.speed = b.want; g.fixed = true; var k := 1.0 if b.kind == "bear" else .42
 		for i in 40: f._walk(b, .0 if i > 20 else .001, {walk = .84, run = 5.51}); g.cam.global_position = b.pos + Vector3(3.6, 1.3, 3.2) * k; await tick()
+		if q[1] in ["look", "sit"]: # what the coat costs up close
+			var rid := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(rid, true); var ms: Array[float] = []
+			for on: bool in [true, false]:
+				b.node.visible = on; var a: Array[float] = []
+				for i in 40: await tick(); a.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+				a = a.slice(10); a.sort(); ms.append(a[15])
+			b.node.visible = true; print("KM %s gpu %.2f ms with, %.2f ms without" % [b.kind, ms[0], ms[1]])
 		await snap("%s_%s" % [b.kind, q[1]], _eye(w, b.pos + Vector3(4.2, 0, 3.6) * k, 1.1 * k), b.pos + Vector3(0, .85 * k, 0))
 		b.node.visible = false
+	if OS.has_environment("LAND"): return
 	f.set_process(true); for i in 200: f._eagles(.05)
 	f.set_process(false); for e in f.eagles: await snap("eagle%d" % f.eagles.find(e), e.pos + e.fwd() * 3.2 + Vector3(1.4, -1.6, 0), e.pos, 45); e.node.visible = false
 	g.go("fjordmouth"); for i in 20: await tick()

@@ -37,4 +37,15 @@ func _run() -> void:
 	# saves
 	g.saved = {}; n.tour = []; n.seen = {}; g.found = {start = true, gate = true, falls = true}; g._resume(); _ok("old save: %d stops, 3 done, next %s" % [n.tour.size(), n.next_stop()], n.tour.size() == all.size() and n.seen.size() == 3 and not g.found.has(n.next_stop()))
 	var tr := n.tour.duplicate(); var nx: String = n.next_stop(); n.mark(5); g.saved = JSON.parse_string(JSON.stringify({tour = n.tour, seen = n.seen.keys(), driven = n.driven.keys(), points = n.graph.get_point_count()})); n.tour = []; n.seen = {}; n.driven = {}; g._resume()
-	_ok("new save resumes the same journey", ",".join(n.tour) == ",".join(tr) and n.next_stop() == nx and n.driven.has(5)); get_tree().quit()
+	_ok("new save resumes the same journey", ",".join(n.tour) == ",".join(tr) and n.next_stop() == nx and n.driven.has(5))
+
+	# starting over, through the button of the menu
+	for k: String in all: g.found[k] = true
+	g.hud.toggle_menu(); var bt: Button = null
+	for x: Button in g.hud.menu.find_children("*", "Button", true, false): if x.text == Hud.AGAIN: bt = x
+	var was: Vector3 = g.car.global_position; bt.pressed.emit(); _ok("the first press only asks (%s)" % bt.text, g.found.size() == all.size() and g.car.global_position.distance_to(was) < 1)
+	bt.pressed.emit(); for f in 40: await get_tree().physics_frame
+	var st := _pos("start"); _ok("starting over: %d found, %d / %d, next %s, %.0f m before it, menu closed" % [g.found.size(), n.seen.size(), n.tour.size(), n.next_stop(), g._here().distance_to(st)], g.found.is_empty() and n.seen.is_empty() and n.tour.size() == all.size() and n.next_stop() == "start" and n.place == "start" and n.driven.size() < 40 and not g.hud.menu.visible)
+	var c: Vehicle = g.car; c.auto_input = true; var dir: Vector2 = (n.route[mini(n.at + 2, n.route.size() - 1)] - g._here()).normalized(); _ok("the car faces the road ahead", dir.dot(Vector2(sin(g.heading()), cos(g.heading()))) > .7)
+	for k: String in n.tour.slice(0, 3): var w: Vector3 = g.world.poi(k); g.world.collide(w); c.place(w, 0); for f in 40: await get_tree().physics_frame
+	_ok("then %d / %d, next %s = 4th on the list" % [n.seen.size(), n.tour.size(), n.next_stop()], n.seen.size() == 3 and n.next_stop() == n.tour[3]); get_tree().quit()
