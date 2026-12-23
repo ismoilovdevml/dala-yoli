@@ -16,6 +16,7 @@ for p in "${pids[@]}"; do wait "$p" || { grep -hE "ERROR|error" "$OUT"/*.log | s
 
 # Mac: a name without an apostrophe for the file; signed again after that, without a paid certificate
 ditto -x -k "$OUT/mac/game.zip" "$OUT/mac/x"; mv "$OUT"/mac/x/*.app "$OUT/mac/Dala Yoli.app"
+cp -R LICENSE README.md licenses "$OUT/mac/Dala Yoli.app/Contents/Resources/" # credits of the models go with the game
 codesign --force --deep --sign - --preserve-metadata=entitlements "$OUT/mac/Dala Yoli.app"; codesign --verify --deep --strict "$OUT/mac/Dala Yoli.app"
 ditto -c -k --norsrc --keepParent "$OUT/mac/Dala Yoli.app" "$OUT/dala-yoli-macos.zip"
 
@@ -28,8 +29,11 @@ at = 6 + 16 * len(parts); head = struct.pack("<HHH", 0, 1, len(parts)); body = b
 for n, b in parts: head += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(b), at + len(body)); body += b
 open(sys.argv[2], "wb").write(head + body)
 P
-for f in LICENSE README.md; do cp "$f" "$OUT/win/$f"; done
+cp -R LICENSE README.md licenses "$OUT/win/"
 (cd "$OUT/win" && zip -q -r "$OUT/dala-yoli-windows.zip" .)
 cd "$OUT"
-if strings -a win/DalaYoli.pck | grep -qE 'assets/cars/(m4|porsche|mustang|cobra|lc250|lc300vx|jeep41|hummer)\.glb'; then echo "a car that may not be passed on is in the package" >&2; exit 1; fi
+for pck in win/DalaYoli.pck "mac/Dala Yoli.app/Contents/Resources/"*.pck; do
+	found="$(LC_ALL=C grep -aoE 'assets/cars/(m4|porsche|mustang|cobra|lc250|lc300vx|jeep41|hummer)\.glb' "$pck" | sort -u || true)"
+	if [ -n "$found" ]; then echo "cars that may not be passed on are in $pck: $found" >&2; exit 1; fi
+done
 shasum -a 256 dala-yoli-macos.zip dala-yoli-windows.zip > SHA256SUMS; ls -la ./*.zip; cat SHA256SUMS

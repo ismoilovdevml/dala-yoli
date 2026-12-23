@@ -105,7 +105,30 @@ All pictures are taken in the game.
 
 The game speaks Uzbek, Russian and English (Esc, settings). Esc pauses it.
 
-## Run it on a Mac
+## Install
+
+A ready game, no Godot needed: a download of about 600 MB, 0.8 GB on disk. The same command updates it later; saved games stay.
+
+**Mac** (macOS 13 or newer), in Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ismoilovdevml/dala-yoli/main/install.sh | sh
+```
+
+Remove it with `curl -fsSL https://raw.githubusercontent.com/ismoilovdevml/dala-yoli/main/install.sh | sh -s -- --uninstall`.
+
+**Windows** 10 or 11 (64-bit), in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/ismoilovdevml/dala-yoli/main/install.ps1 | iex
+```
+
+Remove it under Settings > Apps. The Windows version has not been tried on a real PC yet: please open an issue if something is wrong.
+
+Both scripts check the download against its SHA-256 sum. The game is not signed with a paid Apple or Microsoft certificate, so
+the system may warn about it if you download the zip files from the [releases page](https://github.com/ismoilovdevml/dala-yoli/releases) by hand.
+
+## Run it from the source on a Mac
 
 Developed on an Apple Silicon Mac (M4 Pro, macOS), the only machine it has been tested on. Other
 systems that run Godot 4.8 with Forward+ may work. The download is large: the files take about 1.3 GB on disk.
