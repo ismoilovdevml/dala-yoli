@@ -9,21 +9,25 @@ func _put(st: SurfaceTool, m: Material, seen := 0.0) -> MeshInstance3D:
 
 ## Wooden poles with two cross arms and sagging wires, 45 m apart on the south side of the straight road.
 func _poles(a: Array) -> void:
-	var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES); var wire := SurfaceTool.new(); wire.begin(Mesh.PRIMITIVE_TRIANGLES); var tips := []
+	var woods: Array[SurfaceTool] = []; var wires: Array[SurfaceTool] = []; var tips := [] # a mesh for every few poles: the distance at which it vanishes counts from its middle
+	for i in ceili(a.size() / 5.0): for l: Array in [woods, wires]: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); l.append(st)
 	for i in a.size():
-		var p := Vector2(a[i][0], a[i][1]); var q := Vector2(a[mini(i + 1, a.size() - 1)][0], a[mini(i + 1, a.size() - 1)][1]); var o := Vector2(a[maxi(i - 1, 0)][0], a[maxi(i - 1, 0)][1]); var d := (q - o).normalized(); var s := Vector2(-d.y, d.x); var at := p + s * 15.0
+		var wood := woods[i / 5]; var wire := wires[i / 5]; var p := Vector2(a[i][0], a[i][1]); var q := Vector2(a[mini(i + 1, a.size() - 1)][0], a[mini(i + 1, a.size() - 1)][1]); var o := Vector2(a[maxi(i - 1, 0)][0], a[maxi(i - 1, 0)][1]); var d := (q - o).normalized(); var s := Vector2(-d.y, d.x); var at := p + s * 15.0
 		var foot := Vector3(at.x, world.height(at.x, at.y) - .6, at.y); var b := Transform3D(Basis(Vector3(s.x, 0, s.y), Vector3.UP, Vector3(-d.x, 0, -d.y)) * Basis(Vector3(0, 0, 1), .012 * sin(i * 2.7)), foot); Island.block(wood, b, 0, 9.6, Vector2(.15, .15), Vector2(.10, .10)); var row: Array[Vector3] = []
 		for y: float in [8.9, 7.9]:
 			Island.block(wood, b.translated_local(Vector3(0, 0, .12)), y, y + .13, Vector2(1.25, .06), Vector2(1.25, .06))
 			for x: float in [-1.1, -.55, .55, 1.1]: row.append(b * Vector3(x, y + .26, .12)); Island.block(wire, b.translated_local(Vector3(x, 0, .12)), y + .13, y + .28, Vector2(.035, .035), Vector2(.025, .025))
 		tips.append(row); var body := StaticBody3D.new(); var c := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = .16; cy.height = 9; c.shape = cy; body.add_child(c); body.position = foot + Vector3.UP * 4.5; add_child(body)
 	for i in tips.size() - 1:
+		var wire := wires[i / 5]
 		for k in 8:
 			var p: Vector3 = tips[i][k]; var q: Vector3 = tips[i + 1][k]
 			for j in 8:
 				var u := j / 8.0; var v := (j + 1) / 8.0; var g := p.lerp(q, u) - Vector3.UP * 3.2 * u * (1 - u); var h := p.lerp(q, v) - Vector3.UP * 3.2 * v * (1 - v)
 				for w: Vector3 in [Vector3(0, .014, 0), (q - p).cross(Vector3.UP).normalized() * .014]: for e: Vector3 in [g - w, g + w, h + w, g - w, h + w, h - w]: wire.set_normal(Vector3.UP); wire.add_vertex(e)
-	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(.20, .15, .11); wm.roughness = .95; var lm := StandardMaterial3D.new(); lm.albedo_color = Color(.05, .05, .055); lm.roughness = .6; lm.cull_mode = BaseMaterial3D.CULL_DISABLED; _put(wood, wm, 1500); _put(wire, lm, 420).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(.20, .15, .11); wm.roughness = .95; var lm := StandardMaterial3D.new(); lm.albedo_color = Color(.05, .05, .055); lm.roughness = .6; lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for st in woods: _put(st, wm, 1500)
+	for st in wires: _put(st, lm, 540).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## A rib of sandstone that the weather has eaten through; the road runs under it.
 func _arch(a: Array) -> void:

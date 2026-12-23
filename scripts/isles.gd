@@ -26,8 +26,10 @@ func _drum(st: SurfaceTool, b: Transform3D, y0: float, y1: float, r0: float, r1:
 
 ## Long low houses: thick white walls, a slate or thatched roof, small deep windows, a chimney on each gable and a coloured door.
 func _homes(a: Array) -> void:
-	var wall := _new(); var slate := _new(); var straw := _new(); var glass := _new(); var trim := _new(); var stone := _new(); var doors := [_new(), _new(), _new(), _new()]
+	var white := _paint(Color(.80, .79, .74)); var tiles := _stone(Vector3(.52, .56, .64), .25); var reed := _paint(Color(.42, .33, .18), 1.0); var pane := _paint(Color(.05, .065, .08), .08); var frame := _paint(Color(.88, .87, .83)); var base := _stone(Vector3(.8, .78, .74), .35)
+	var paints := [Color(.55, .06, .05), Color(.05, .22, .42), Color(.06, .30, .16), Color(.70, .42, .04)].map(func(c: Color) -> Material: return _paint(c, .5))
 	for h: Array in a:
+		var wall := _new(); var slate := _new(); var straw := _new(); var glass := _new(); var trim := _new(); var stone := _new(); var doors := [_new(), _new(), _new(), _new()] # every house is a model of its own: the distance at which it vanishes counts from its middle
 		var b := Transform3D(Basis(Vector3.UP, float(h[2]) + PI / 2), Vector3(h[0], h[3], h[1])); var kind := int(h[4]); var L := 5.2 + .5 * (kind % 3); var D := 2.7; var H := 2.75 if kind < 3 else 4.6; var R := 2.1; Island.block(stone, b, -2.4, .22, Vector2(L + .08, D + .08), Vector2(L + .06, D + .06)); Island.block(wall, b, .2, H, Vector2(L, D), Vector2(L, D))
 		for e: float in [-1.0, 1.0]: # the gables, then the two roof slopes with their thickness
 			var g := [b * Vector3(e * L, H, -D), b * Vector3(e * L, H, D), b * Vector3(e * L, H + R, 0)]; var n := b.basis * Vector3(e, 0, 0); for k: int in ([0, 1, 2] if (g[2] - g[0]).cross(g[1] - g[0]).dot(n) > 0 else [0, 2, 1]): wall.set_normal(n); wall.add_vertex(g[k])
@@ -39,8 +41,7 @@ func _homes(a: Array) -> void:
 					if wx > 50: continue
 					var w := b.translated_local(Vector3(wx, .95 + fl * 2.0, e * (D + .012))); Island.block(trim, w.translated_local(Vector3(0, -.10, 0)), 0, .08, Vector2(.48, .07), Vector2(.48, .07)); Island.block(glass, w, 0, 1.0, Vector2(.36, .012), Vector2(.36, .012)); Island.block(trim, w, .47, .52, Vector2(.36, .03), Vector2(.36, .03)); Island.block(trim, w, 0, 1.0, Vector2(.022, .03), Vector2(.022, .03))
 		Island.block(doors[kind], b.translated_local(Vector3(0, 0, D + .02)), .2, 2.15, Vector2(.46, .03), Vector2(.46, .03)); Island.block(stone, b.translated_local(Vector3(0, 0, D + .4)), -1.5, .2, Vector2(.7, .4), Vector2(.7, .4)); _solid(b, Vector3(L * 2, H + 1.4, D * 2))
-	_put(wall, _paint(Color(.80, .79, .74)), 1500); _put(slate, _stone(Vector3(.52, .56, .64), .25), 1500); _put(straw, _paint(Color(.42, .33, .18), 1.0), 1500); _put(glass, _paint(Color(.05, .065, .08), .08), 700); lamps.append(_put(trim, _paint(Color(.88, .87, .83)), 700)); _put(stone, _stone(Vector3(.8, .78, .74), .35), 1500)
-	for i in 4: _put(doors[i], _paint([Color(.55, .06, .05), Color(.05, .22, .42), Color(.06, .30, .16), Color(.70, .42, .04)][i], .5), 700)
+		_put(wall, white, 1500); _put(straw if kind == 1 else slate, reed if kind == 1 else tiles, 1500); _put(glass, pane, 700); lamps.append(_put(trim, frame, 700)); _put(stone, base, 1500); _put(doors[kind], paints[kind], 700)
 
 ## A white tower with red bands on a rock over the sea; after dark two beams turn around it.
 func _light(at: Array, i: int) -> void:
