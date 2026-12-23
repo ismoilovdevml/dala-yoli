@@ -12,6 +12,8 @@ var worst := 0.0
 var surf := {}
 var wet := 0.0
 var top := 0.0
+var air := 0.0     # longest time without a wheel on the road, s
+var fly := 0.0
 func _ready() -> void:
 	if leg == 0 and OS.has_environment("LEG"): leg = int(OS.get_environment("LEG"))
 	g.car.auto_input = true; var first := g.world.way_at(g.car.global_position) == null
@@ -23,6 +25,8 @@ func _go() -> void:
 func _physics_process(dt: float) -> void:
 	if w == null or g.crossing: return
 	t += dt; var c: Vehicle = g.car; var q := w.where(c.global_position); var s := q.x if q != Vector3.INF else -1.0; var ahead := 9.0 + c.speed * .5
+	fly = 0.0 if c.wheels.any(func(x: Vehicle.Wheel) -> bool: return x.contact) or t < 2.0 else fly + dt; air = maxf(air, fly)
+	if air > .3 or t > 2.0 and c.global_basis.y.y < .8: bad += 1; print("KM bad: thrown off the road of the %s of %s at s %.0f, in the air %.1f s, upright %.2f" % [w.kind, World.place, s, air, c.global_basis.y.y]); get_tree().quit(); set_physics_process(false); return
 	if not out and (s < 8.0 and t > 3.0): print("KM   ashore after %.0f s, y %.1f, ground %.1f, upright %.2f" % [t, c.global_position.y, g.world.height(c.global_position.x, c.global_position.z), c.global_basis.y.y]); _go(); return
 	if s < 0 and t > 3.0: bad += 1; print("KM bad: left the %s of %s at %s, y %.1f, t %.0f" % [w.kind, World.place, c.global_position, c.global_position.y, t]); get_tree().quit(); return
 	var to := w.at(s + ahead) if out else w.at(maxf(s - ahead, 0)); if not out and s < ahead: to = w.at(0) - w.dir(0) * (ahead - s)

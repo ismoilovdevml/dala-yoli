@@ -89,8 +89,8 @@ func plan() -> void:
 			var m := 0.0
 			for k in range(-6, 7): m += o[clampi(i + k, 0, n - 1)]
 			y[i] = maxf(m / 13.0, g[i])
-	for i in n:
-		var s := i * STEP; pts.append(Vector3(l[i].x, lerpf(world.height(l[i].x, l[i].y) + .05, y[i], World.ss(2, 26, s)), l[i].y))
+	var step := y[0] - y0 - .05 # starts level with the road; where the coast falls away at once it carries on at its own height instead of following the ground down
+	for i in n: pts.append(Vector3(l[i].x, maxf(y[i] - step * (1.0 - World.ss(2, 26, i * STEP)), world.height(l[i].x, l[i].y) + .05), l[i].y))
 	for i in n:
 		dirs.append((pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()); var c := Vector2i(floori(pts[i].x / 8), floori(pts[i].z / 8))
 		for dx in [-1, 0, 1]: for dz in [-1, 0, 1]: var key := c + Vector2i(dx, dz); if not cells.has(key): cells[key] = i
@@ -116,7 +116,7 @@ func where(p: Vector3) -> Vector3:
 	return Vector3(i * STEP + u, p.y - pts[i].y - u * dirs[i].y, side)
 
 func at(s: float) -> Vector3: var k := clampf(s / STEP, 0, pts.size() - 1.001); return pts[int(k)].lerp(pts[int(k) + 1], k - int(k))
-func top(s: float) -> float: var p := at(s); return lerpf(world.height(p.x, p.z) + .06, p.y, World.ss(2, 24, s)) # height of the road surface: it rises off the ground over the first metres
+func top(s: float) -> float: return at(s).y # height of the road surface
 func dir(s: float) -> Vector3: return dirs[clampi(roundi(s / STEP), 0, dirs.size() - 1)]
 func frame(i: int) -> Transform3D: var f := dirs[clampi(i, 0, dirs.size() - 1)]; var x := Vector3.UP.cross(f).normalized(); return Transform3D(Basis(x, f.cross(x), f), pts[clampi(i, 0, pts.size() - 1)])
 func upright(i: int) -> Transform3D: var f := dirs[i]; f.y = 0; f = f.normalized(); return Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), pts[i])
