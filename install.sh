@@ -48,8 +48,9 @@ main() {
 		mv "$DALA_FROM/SHA256SUMS" "$TMP/sums"
 	else
 		say "Downloading Dala Yo'li (about 900 MB)..."
-		curl -fL --retry 3 --progress-bar -o "$TMP/$FILE" "$BASE/$FILE" || fail "the download did not work. Check the connection and try again."
-		curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS" || fail "the checksums could not be downloaded."
+		caffeinate -i -w $$ & # an idle Mac would fall asleep and drop the connection
+		get "$BASE/$FILE" "$TMP/$FILE" --progress-bar || fail "the download did not work. Check the connection and try again."
+		get "$BASE/SHA256SUMS" "$TMP/sums" -sS || fail "the checksums could not be downloaded."
 	fi
 	if [ ! -s "$TMP/$FILE" ] || [ ! -s "$TMP/sums" ]; then fail "the download is empty. Try again."; fi
 	want=$(awk -v f="$FILE" '$2 == f { print $1 }' "$TMP/sums")
@@ -68,6 +69,17 @@ main() {
 	say "Start it from Launchpad, or with: open \"$DIR/$APP\""
 }
 
+# get URL FILE OPTION: goes on where a broken download stopped, and gives up after 8 tries in a row that brought nothing.
+# Not curl --retry: with it the curl of macOS answers "ok" when the connection broke in the middle.
+get() {
+	tries=0; had=0
+	until curl -fL -C - --connect-timeout 20 --speed-limit 1000 --speed-time 30 "$3" -o "$2" "$1"; do
+		now=$(wc -c 2>/dev/null < "$2" || echo 0)
+		if [ "$now" -gt "$had" ]; then tries=0; had=$now; else tries=$((tries + 1)); fi
+		[ "$tries" -lt 8 ] || return 1
+		say "The connection broke, going on..."; sleep 3
+	done
+}
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 

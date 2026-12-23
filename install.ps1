@@ -13,6 +13,20 @@
     $exe = Join-Path $dir $exeName
     $regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DalaYoli'
 
+    # Goes on where a broken download stopped, and gives up after 8 tries in a row that brought nothing.
+    # Not curl --retry: some versions then answer "ok" when the connection broke in the middle.
+    function Get-Download($url, $out, $show) {
+        $tries = 0; $had = 0
+        while ($true) {
+            & curl.exe -fL -C - --connect-timeout 20 --speed-limit 1000 --speed-time 30 $show -o $out $url | Out-Host
+            if ($LASTEXITCODE -eq 0) { return $true }
+            $now = if (Test-Path -LiteralPath $out) { (Get-Item -LiteralPath $out).Length } else { 0 }
+            if ($now -gt $had) { $tries = 0; $had = $now } else { $tries++ }
+            if ($tries -ge 8) { return $false }
+            Write-Host 'The connection broke, going on...'; Start-Sleep -Seconds 3
+        }
+    }
+
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'Dala Yoli needs 64-bit Windows.' }
     try {
     if ($env:DALA_WAIT) { Wait-Process -Id ([int]$env:DALA_WAIT) -Timeout 60 -ErrorAction SilentlyContinue }
@@ -33,10 +47,8 @@
             Move-Item -LiteralPath (Join-Path $env:DALA_FROM $file) -Destination $zip
             Move-Item -LiteralPath (Join-Path $env:DALA_FROM 'SHA256SUMS') -Destination $sums
         } elseif (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-            & curl.exe -fL --retry 3 --progress-bar -o $zip "$base/$file"
-            if ($LASTEXITCODE -ne 0) { throw 'The download did not work. Check the connection and try again.' }
-            & curl.exe -fsSL --retry 3 -o $sums "$base/SHA256SUMS"
-            if ($LASTEXITCODE -ne 0) { throw 'The checksums could not be downloaded.' }
+            if (-not (Get-Download "$base/$file" $zip '--progress-bar')) { throw 'The download did not work. Check the connection and try again.' }
+            if (-not (Get-Download "$base/SHA256SUMS" $sums '-sS')) { throw 'The checksums could not be downloaded.' }
         } else {
             $ProgressPreference = 'SilentlyContinue'
             Invoke-WebRequest -UseBasicParsing -Uri "$base/$file" -OutFile $zip
