@@ -47,6 +47,8 @@ def walk(i, M):
         if name.startswith("In_"): f[:] = True # the builder knows that this is cabin
         if whole: # small pieces stay or go in one piece, only large ones are cut
             e = hi - lo; o = (hi + lo) / 2; one = e.max(1) < 1.0; stay = (o[:, 1] > LOW + .05) & ((o[:, 1] > TOP - .16) | (np.abs(o[:, 0]) > .55) | (o[:, 2] < EDGE - 1.25)) & ~((np.abs(o[:, 0]) < .25) & (e[:, 0] < .5) & (o[:, 2] > EDGE - .45))
+            visor = one & ((np.abs(o[:, 0]) > .1) & (np.abs(o[:, 0]) < .55) & (e[:, 0] > .2) & (e[:, 0] < .6) & (e[:, 1] < .09) & (o[:, 2] > EDGE - .35) & (o[:, 1] < TOP - .03)); stay &= ~visor; f |= visor[tl] # folded sun visors: the finer cabin has its own
+            ledge = one & (e.max(1) < .8) & (np.abs(o[:, 0]) < .7) & (lo[:, 1] > LOW - .2) & (hi[:, 1] < LOW + .06) & (lo[:, 2] > SCREEN - .2) & (hi[:, 2] < SCREEN + .16); f |= ledge[tl] # strips under the windscreen
             f = np.where(one[tl], f & ~stay[tl], f & ~((mid[:, 1] > LOW + .05) & ((mid[:, 1] > TOP - .13) | (np.abs(mid[:, 0]) > .58) | (mid[:, 2] < EDGE - 1.25))))
         if not f.any(): continue
         moved += int(f.sum()); print("KM   ", nd.get("name"), name, int(f.sum()), "of", len(f)); tri = ix.reshape(-1, 3)
