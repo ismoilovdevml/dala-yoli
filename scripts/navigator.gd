@@ -89,18 +89,19 @@ func plan_tour(from: Vector2) -> void:
 func mark(id: int) -> void: driven[id] = true; graph.set_point_weight_scale(id, AGAIN)
 
 ## Follows the car; plans again when it has left the route.
-func update(p: Vector2, dt: float) -> void:
+func update(p: Vector2, dt: float, out := 0.0) -> void: # out: metres still to go to p, for a car on a bridge
 	clock -= dt
 	if clock > 0: return
 	clock = .2; var on := graph.get_closest_point(p); if not driven.has(on) and graph.get_point_position(on).distance_to(p) < 9.0: mark(on)
 	if goal == Vector2.INF: return
 	var b := 1e9; var n := at
 	for i in range(maxi(at - 4, 0), mini(at + 60, route.size())): var d := route[i].distance_to(p); if d < b: b = d; n = i
-	if b > 45.0 and route.size() > 1 and route[0].distance_to(p) > 45.0: plan(p); return
+	if b > 45.0 and route.size() > 1 and route[0].distance_to(p) > 45.0: plan(p); n = 0 # off the roads, on a bridge for instance: straight to the nearest one
 	at = mini(n + 1, route.size() - 1) if b < 25.0 else n
 	left = p.distance_to(route[at]); for i in range(at, route.size() - 1): left += route[i].distance_to(route[i + 1])
+	left += out
 	# the next real bend within 250 m: heading over 16 m before against 16 m after
-	turn = 0; var run := p.distance_to(route[at])
+	turn = 0; var run := out + p.distance_to(route[at])
 	for i in range(at, route.size() - 3):
 		if run > 250.0: break
 		var a := route[i] - (route[i - 2] if i >= 2 else p); var c := route[i + 2] - route[i]; var w := a.angle_to(c)

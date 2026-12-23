@@ -167,6 +167,14 @@ var submerged := 0.0
 var shake := 0.0
 ## Foot of the windscreen (height, forward), measured with tests/hood.gd: the bonnet camera sits there.
 const HOOD := {"m4": Vector2(1.04, 1.01), "porsche": Vector2(.92, .97), "mustang": Vector2(.96, .89), "cobra": Vector2(.94, .30), "hummer": Vector2(1.37, 1.20), "jeep41": Vector2(1.34, .63), "lc250": Vector2(1.33, 1.11), "lc300vx": Vector2(1.38, 1.19), "runner06": Vector2(1.35, 1.10), "rubicon": Vector2(1.31, 0.5), "challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
+const OUTLINE := { # what the car hits things with, seen from above: half width, front end, rear end, half width at both ends, how far back the corners reach (tools/outline.py)
+	"bronco": [0.99, 2.52, -2.40, 0.50, 0.43, 0.31, 0.53], "challenger": [0.96, 2.51, -2.51, 0.66, 0.84, 0.36, 0.39], "cobra": [0.87, 1.96, -1.97, 0.68, 0.64, 0.33, 0.52], "def110": [1.03, 2.37, -2.36, 0.95, 0.95, 0.08, 0.57],
+	"defender": [1.00, 2.53, -2.52, 0.49, 0.35, 0.36, 0.64], "desert-prerunner": [1.00, 2.40, -3.32, 0.90, 0.90, 0.15, 0.17], "hilux": [1.02, 2.77, -2.66, 0.49, 0.94, 0.57, 0.15], "hummer": [1.06, 2.50, -2.46, 0.69, 0.37, 0.34, 0.52],
+	"huracan": [1.06, 2.19, -2.23, 0.54, 0.73, 0.60, 0.70], "jeep41": [0.94, 2.16, -2.10, 0.64, 0.40, 0.28, 0.44], "lc200": [0.96, 2.58, -2.48, 0.49, 0.88, 0.41, 0.12], "lc250": [1.00, 2.46, -2.46, 0.60, 0.77, 0.42, 0.54],
+	"lc300": [0.98, 2.64, -2.49, 0.49, 0.72, 0.43, 0.42], "lc300vx": [1.00, 2.49, -2.49, 0.64, 0.71, 0.30, 0.42], "lc70": [0.94, 2.04, -2.04, 0.84, 0.65, 0.13, 0.25], "m4": [0.93, 2.32, -2.35, 0.51, 0.67, 0.36, 0.50],
+	"mustang": [0.96, 2.33, -2.41, 0.56, 0.57, 0.44, 0.61], "porsche": [0.93, 2.28, -2.29, 0.51, 0.61, 0.42, 0.54], "ranger": [1.06, 2.70, -2.70, 0.47, 0.95, 0.48, 0.63], "raptor": [1.10, 2.76, -2.71, 0.76, 1.02, 0.42, 0.41],
+	"rubicon": [1.03, 2.36, -2.11, 0.72, 0.20, 0.54, 0.30], "runner06": [0.98, 2.40, -2.40, 0.61, 0.88, 0.44, 0.25], "runner4": [0.94, 2.53, -2.42, 0.50, 0.74, 0.56, 0.40], "tacoma": [0.98, 2.71, -2.70, 0.60, 0.90, 0.36, 0.50],
+	"wrangler": [1.03, 2.12, -2.11, 0.77, 0.20, 0.30, 0.30]}
 ## Skin of the car in front of its lamps: [head and fog lamps, tail lamps], left side, measured with tests/lampz.gd.
 const LAMPS := {
 	"m4": [[Vector3(.72, .66, 2.08), Vector3(.55, .66, 2.15)], [Vector3(.62, .86, -2.17)]],
@@ -261,6 +269,11 @@ func setup(k: String) -> void:
 	var L: float = wheels[0].rest.z - wheels[2].rest.z; var crawler := k == "rock-crawler"
 	for b in ([[Vector3(1.15, .5, L + 1.0), Vector3(0, .95, 0)], [Vector3(1.2, .8, 1.7), Vector3(0, 1.5, -.1)]] if crawler else [[Vector3(1.78, .50, L + 1.65), Vector3(0, .52, -.05)], [Vector3(1.25, .42, 1.9), Vector3(0, .98, -.25)]] if sport else [[Vector3(1.74, .55, L + 1.65), Vector3(0, .92 + spec.lift, -.12)], [Vector3(1.45, .75, 2.5), Vector3(0, 1.55 + spec.lift, -.35)]]):
 		var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = b[0]; x.margin = .04; c.shape = x; c.position = b[1]; add_child(c)
+	if OUTLINE.has(look): # bumpers, wings and doors as wide and as long as the model
+		var o: Array = OUTLINE[look]; var y0: float = .42 if sport else .76 + spec.lift; var pts := PackedVector3Array()
+		for y: float in [y0, y0 + .32]:
+			for sd: float in [-1.0, 1.0]: pts.append_array([Vector3(sd * o[3], y, o[1]), Vector3(sd * o[0], y, o[1] - o[5]), Vector3(sd * o[0], y, o[2] + o[6]), Vector3(sd * o[4], y, o[2])])
+		var hull := ConvexPolygonShape3D.new(); hull.points = pts; hull.margin = .02; var hc := CollisionShape3D.new(); hc.shape = hull; add_child(hc)
 	for sd in [-.62, .62]:
 		var l := SpotLight3D.new(); l.position = Vector3(sd, .62 if sport else .98 + spec.lift, wheels[0].rest.z + .75); l.rotation = Vector3(deg_to_rad(4), PI, 0); l.spot_range = 85; l.spot_angle = 34; l.spot_attenuation = .7; l.light_energy = 0; l.light_color = Color(1, .93, .82); l.shadow_enabled = sd > 0; l.light_volumetric_fog_energy = .22; add_child(l); head.append(l)
 	for side in 2:

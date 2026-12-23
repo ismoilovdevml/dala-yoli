@@ -258,7 +258,9 @@ func _physics_process(dt: float) -> void:
 	_border(p)
 	_cross(p)
 	if maxf(absf(p.x), absf(p.z)) > 2047 or (p.y < -9 and not world.dry(p)): go("start" if found.is_empty() else found.keys()[-1])
-	var here := Vector2(p.x, p.z); nav.update(here, dt)
+	var here := Vector2(p.x, p.z); var foot := here; var out := 0.0; var way: Passage = world.way_at(p)
+	if way != null and way.on_deck(way.where(p)): out = way.where(p).x; foot = Vector2(way.at(0).x, way.at(0).z) # over the sea the way ashore comes first
+	nav.update(foot, dt, out)
 	if nav.chosen and nav.goal.distance_to(here) < 18: hud.toast("Yetib keldingiz", Hud.NAMES.get(nav.place, "")); nav.clear(); _next()
 	if Engine.get_physics_frames() % 30 == 0:
 		for k: String in Hud.NAMES:

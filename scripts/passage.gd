@@ -176,9 +176,9 @@ func build() -> void:
 	var dm := world.mat("deck", {alb = world.alb, nra = world.nra, glass = not bridge()}); _put(st, dm).custom_aabb = AABB()
 	var shape := ConcavePolygonShape3D.new(); shape.backface_collision = true; shape.set_faces(faces); var cs := CollisionShape3D.new(); cs.shape = shape; body.add_child(cs)
 	var first := 13; var open := mini(mouth, n)
-	for i in range(first, n, 3): # walls keep the car on the road
+	for i in range(first, n, 3): # walls along the kerbs keep the car on the road and its nose out of the rails; higher than the rails, so that a tall car does not roll over them
 		var t := Transform3D(Basis.looking_at(-(pts[mini(i + 3, n)] - pts[i]).normalized()), (pts[i] + pts[mini(i + 3, n)]) * .5)
-		for e: float in [-1.0, 1.0]: _box(t * Transform3D(Basis(), Vector3(e * (w + .35), .55 if i < mouth else 1.6, 0)), Vector3(.5, 1.3 if i < mouth else 3.4, STEP * 3 + .4), body)
+		for e: float in [-1.0, 1.0]: _box(t * Transform3D(Basis(), Vector3(e * (w - .15), 1.6, 0)), Vector3(.5, 3.4, STEP * 3 + .4), body)
 	var stone := _mat(Color(.60, .59, .56), .85); stone.albedo_texture = _stains(); stone.uv1_triplanar = true; stone.uv1_world_triplanar = true; stone.uv1_scale = Vector3.ONE * .16; var steel := _mat(Color(.80, .82, .84), .38, .35); var paint := _mat(Color(.62, .115, .055) if "america" in [World.place, to] else Color(.86, .87, .88), .42)
 	# girder under the open road and the kerbs that carry the rails
 	st = _new(); _sweep(st, PackedVector2Array([Vector2(-5.2, .0), Vector2(-5.2, -.55), Vector2(-2.6, -1.9), Vector2(2.6, -1.9), Vector2(5.2, -.55), Vector2(5.2, .0)]), first, open)
