@@ -197,6 +197,29 @@ Janubiy qirg'oq|Южный берег|South coast
 Oltin plyaj|Золотой пляж|Golden beach
 Quruq soy|Сухое русло|Dry wash
 Silliq qoyalar|Гладкие скалы|Slickrock
+Irlandiya va Shotlandiya|Ирландия и Шотландия|Ireland and Scotland
+Moher qoyalari|Утёсы Мохер|Cliffs of Moher
+G'arbiy mayoq|Западный маяк|West lighthouse
+Shimoliy mayoq|Северный маяк|North lighthouse
+Janubiy mayoq|Южный маяк|South lighthouse
+Okean yo'li|Дорога у океана|Ocean road
+Shamol burni|Мыс ветров|Windy head
+Dovon shimoli|Север перевала|North of the pass
+Dovon janubi|Юг перевала|South of the pass
+Bulutli dovon|Облачный перевал|Cloudy pass
+Vodiy og'zi|Устье долины|Mouth of the glen
+Ko'l boshi|Начало озера|Head of the loch
+Ko'ldagi qasr|Замок на озере|Castle in the loch
+Ko'l etagi|Конец озера|Foot of the loch
+Tog' vodiysi|Горная долина|Mountain glen
+G'arbiy plyaj|Западный пляж|West beach
+Daryo quyilishi|Устье реки|River mouth
+Sharqiy plyaj|Восточный пляж|East beach
+Qadimiy toshlar|Древние камни|Ancient stones
+Qishloq|Деревня|Village
+Ferma|Ферма|Farm
+Torf botqog'i|Торфяное болото|Peat bog
+Yashil tepalar|Зелёные холмы|Green hills
 Tropik orolni kashf eting|Откройте тропический остров|Discover the tropical island
 Dvigatel yondi|Двигатель заведён|Engine running
 Dvigatel o'chirildi|Двигатель заглушен|Engine off

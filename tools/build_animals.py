@@ -1,4 +1,4 @@
-"""Models, rigs and animates the bear, the fox, the eagle and the whale from scratch (no downloaded parts).
+"""Models, rigs and animates the bear, the fox, the eagle, the whale, sheep and cattle from scratch (no downloaded parts).
   blender -b --factory-startup --python build_animals.py -- <outdir> [name ...]
 Bodies are smooth unions of round cones turned into quads. Feet are solved with two-bone IK, so they do not slide at the clip's own speed.
 Game axes in this file: x left, y up, z forward. UV and UV2.x carry the rest position for the fur shader; colour alpha is the length of the fur."""
@@ -290,6 +290,62 @@ def whale():
     s.clip('breach', 3.0, lambda p: {'head': (.10, 0, 0), 'b1': (-.10, 0, 0), 'b2': (-.12, 0, 0), 'b3': (-.12 + .1 * W(p), 0, 0), 'fluke': (.2 * W(p), 0, 0), 'PL1': (0, 0, -.75 - .15 * W(p)), 'PR1': (0, 0, .75 + .15 * W(p)), 'PL2': (0, 0, -.25), 'PR2': (0, 0, .25)}); s.save()
 
 
-for f in (bear, fox, eagle, whale):
+def farm(name, k, vox, faces, belly, wool, horns, colour, coat):
+    """sheep and cattle share one build: a barrel on straight legs. k: height at the shoulder, m; lengths below are in shares of it"""
+    s = Quad(name, vox, faces); q = lambda *a: tuple(c * k for c in a); p = lambda b, a, c, ra, rb, m=.08, sq=(1, 1, 1), both=False: s.part(b, q(*a), q(*c), ra * k, rb * k, m * k, sq, both)
+    s.bone('root', q(0, .80, -.50)); s.bone('chest', q(0, .80, .05), 'root'); s.bone('neck', q(0, .86, .42), 'chest'); s.bone('head', q(0, 1.02, .72), 'neck'); s.bone('tail1', q(0, .90, -.72), 'root'); s.bone('tail2', q(0, .66, -.77), 'tail1')
+    p('root', (0, .74, -.50), (0, .70, -.12), belly * .92, belly, .16, (.86, 1, 1)); p('chest', (0, .69, 0), (0, .72, .36), belly, belly * .86, .16, (.84, 1, 1)); p('root', (0, .90, -.62), (0, .92, -.3), .10, .10, .2); p('chest', (0, .92, .22), (0, .93, .36), .10, .10, .2)
+    p('neck', (0, .82, .42), (0, 1.00, .70), belly * .62, .135, .14, (.72, 1, 1)); p('head', (0, 1.04, .74), (0, 1.00, .82), .125, .118, .06, (.9, 1, 1)); p('head', (0, .98, .84), (0, .87, 1.03), .098, .072, .06, (.95, 1, 1)); p('head', (0, .87, 1.03), (0, .85, 1.06), .074, .068, .03, (1.12, .9, 1))
+    for x in (1, -1): p('head', (x * .10, 1.06, .72), (x * .25, 1.02, .69), .040, .022, .03, (1, .8, .55))
+    p('tail1', (0, .89, -.73), (0, .66, -.78), .035, .022, .04); p('tail2', (0, .66, -.78), (0, .40 if not wool else .55, -.78), .020, .040, .03)
+    p('FL1', (.12, .72, .30), (.135, .42, .27), .115, .062, .09, both=True); p('FL2', (.135, .42, .27), (.135, .10, .29), .050, .034, .03, both=True); p('FL3', (.135, .055, .30), (.135, .030, .325), .042, .040, .02, both=True)
+    p('HL1', (.12, .74, -.54), (.145, .48, -.46), .165, .085, .10, both=True); p('HL2', (.145, .48, -.46), (.14, .32, -.60), .070, .046, .05, both=True); p('HL2', (.14, .32, -.60), (.14, .10, -.56), .042, .034, .03, both=True); p('HL3', (.14, .055, -.55), (.14, .030, -.525), .042, .040, .02, both=True)
+    if not wool: p('root', (0, .47, -.42), (0, .45, -.36), .085, .075, .07)   # udder
+    for x, n in ((1, 'L'), (-1, 'R')): s.leg(n, True, 'chest', q(x * .12, .74, .30), q(x * .135, .42, .27), q(x * .135, .08, .295), q(x * .135, .03, .325)); s.leg(n, False, 'root', q(x * .12, .74, -.54), q(x * .145, .48, -.46), q(x * .14, .08, -.555), q(x * .14, .03, -.525))
+    o = s.skin(); s.paint(o, lambda P, N: np.column_stack([colour(P / k), coat(P / k, N) * 10])); o.data.materials.append(material('fur')); objs = [(o, None)]
+    for x in (1, -1):
+        objs.append((ball('eye', seat(s, q(x * .06, 1.02, .87), (x * .85, .15, .35), .017 * k), .017 * k), 'head')); path = [q(x * a, b, c) for a, b, c in horns]
+        for i in range(len(path) - 1):
+            a, b = V(*path[i]), V(*path[i + 1]); bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=(.034 - .026 * i / (len(path) - 1)) * k, radius2=(.034 - .026 * (i + 1) / (len(path) - 1)) * k, depth=1); h = bpy.context.object; z = (b - a); L = np.linalg.norm(z); z = z / L; u = np.cross(z, V(0, 0, 1)); u = u / np.linalg.norm(u); w = np.cross(z, u)
+            for v in h.data.vertices: v.co = B((a + b) / 2 + u * v.co.x + w * v.co.y + z * v.co.z * L * 1.06)
+            h.data.materials.append(material('horn')); objs.append((h, 'head'))
+    objs.append((ball('nose', q(0, .875, 1.085), .040 * k, (1.25, .75, .6), 'nose'), 'head')); s.rig(objs, .03 * k)
+    tail = lambda p, a=.12: {'tail1': (0, a * W(p, 2), 0), 'tail2': (0, a * 1.6 * W(p, 2, -.1), 0)}; st = .46 * k
+    w = s.gait(st, .66, .07 * k, LS, lambda p: (0, .02 * W(p), .02 * W(p, 1, .1), (0, -.02 * k + .006 * k * W(p, 2, .2), 0))); s.clip('walk', 1.0 if k < 1 else 1.35, lambda p: {**w(p), 'neck': (-.10 + .05 * W(p, 2, .1), 0, 0), 'head': (.02, 0, 0), **tail(p)})
+    r = s.gait(.62 * k, .42, .13 * k, dict(HL=0., FR=.0, HR=.5, FL=.5), lambda p: (.03 * W(p, 2), 0, 0, (0, -.03 * k + .03 * k * W(p, 2, .1), 0))); s.clip('run', .46 if k < 1 else .62, lambda p: {**r(p), 'neck': (.05 + .06 * W(p, 2), 0, 0), 'head': (.05, 0, 0), **tail(p, .3)})
+    br = lambda p: (0, 0, 0, (0, -.018 * k + .004 * k * W(p, 2), 0))
+    s.clip('idle', 5.0, lambda p: s.stand(br(p), 0., neck=(-.06, .10 * W(p), 0), head=(-.05 + .03 * W(p, 7), .10 * W(p, 1, .1), .05 * W(p, 2)), **tail(p)))
+    s.clip('look', 5.0, lambda p: s.stand(br(p), .02, neck=(.10, .40 * W(p), 0), head=(.03, .35 * W(p, 1, -.03), .05 * W(p, 2)), **tail(p)))
+    s.clip('eat', 4.0, lambda p: s.stand((-.03, 0, 0, (0, -.03 * k, 0)), -.10, neck=(-1.12 + .04 * W(p, 2), .10 * W(p), 0), head=(-.10 + .10 * W(p, 5), .08 * W(p, 1, .1), 0), **tail(p))); s.save(); print('KM speed', name, 'walk %.2f run %.2f' % (st / (.66 * (1.0 if k < 1 else 1.35)), .62 * k / (.42 * (.46 if k < 1 else .62))))
+
+
+def patches(P, seed, size):
+    g = np.random.default_rng(seed); f = np.zeros(len(P))
+    for _ in range(9): d = g.normal(size=3); d /= np.linalg.norm(d); f += np.sin(P @ d * g.uniform(.7, 1.5) * size + g.uniform(0, 6))
+    return f / 3
+
+
+def mixw(c, k, w): return c * (1 - w[:, None]) + k * w[:, None]
+
+
+def sheep():
+    bare = lambda P: np.maximum(sstep(.70, .77, P[:, 2]), np.maximum(1 - sstep(.36, .44, P[:, 1]), sstep(.14, .17, abs(P[:, 0])) * (P[:, 2] > .6))) * (P[:, 2] > -.70)
+    col = lambda P: mixw(np.tile(V(.62, .57, .47), (len(P), 1)) * (.80 + .2 * sstep(.45, .8, P[:, 1]))[:, None], V(.028, .025, .024), bare(P))
+    farm('sheep', .70, .0125, 5200, .33, True, [(.06, 1.14, .72), (.15, 1.18, .66), (.22, 1.08, .60), (.23, .96, .68), (.24, .94, .78)], col, lambda P, N: .055 * (1 - bare(P)) + .004)
+
+
+def cow():
+    def col(P):
+        w = sstep(-.05, .05, patches(P * V(1, 1, 1), 3, 5.0) - .18); w = np.maximum(w, 1 - sstep(.36, .42, P[:, 1])); w = np.maximum(w, (abs(P[:, 0]) < .045) * (P[:, 2] > .80) * 1.); c = mixw(np.tile(V(.020, .018, .018), (len(P), 1)), V(.66, .63, .57), w)
+        pink = np.maximum(sstep(1.02, 1.06, P[:, 2]), (P[:, 1] < .47) * (abs(P[:, 0]) < .08) * (P[:, 2] < -.28) * (P[:, 2] > -.52) * (P[:, 1] > .33)); return mixw(c, V(.50, .27, .22), pink * .8)
+    farm('cow', 1.38, .023, 5600, .31, False, [(.07, 1.14, .70), (.13, 1.20, .70), (.15, 1.26, .74)], col, lambda P, N: np.full(len(P), .012))
+
+
+def highland():
+    col = lambda P: mixw(np.tile(V(.34, .125, .036), (len(P), 1)) * (.72 + .45 * sstep(.35, .95, P[:, 1]))[:, None], V(.46, .23, .10), sstep(.95, 1.03, P[:, 2]))
+    farm('highland', 1.18, .020, 5600, .34, False, [(.07, 1.12, .70), (.22, 1.10, .71), (.36, 1.13, .75), (.45, 1.24, .78), (.49, 1.36, .75)], col, lambda P, N: .10 * (1 - .75 * sstep(.90, 1.02, P[:, 2])) * sstep(.05, .30, P[:, 1]) + .006)
+
+
+for f in (bear, fox, eagle, whale, sheep, cow, highland):
     if ONLY and f.__name__ not in ONLY: continue
     bpy.ops.wm.read_factory_settings(use_empty=True); f()

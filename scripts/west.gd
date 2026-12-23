@@ -45,8 +45,8 @@ func _tunnel_tree() -> void:
 		for i in range(60, a.size() / 3 - 60): var d := Vector2(a[i * 3] - near.x, a[i * 3 + 1] - near.z).length(); if d < bd: bd = d; best = a; k = i
 	k += 70; var at := Vector3(best[k * 3], best[k * 3 + 2], best[k * 3 + 1]); var f := Vector3(best[k * 3 + 6] - best[k * 3 - 6], 0, best[k * 3 + 7] - best[k * 3 - 5]).normalized(); var basis := Basis(f.cross(Vector3.UP).normalized(), Vector3.UP, -f); at.y = world.height(at.x, at.z) - .1; world.info.tunnel_tree = [at.x, at.z, f.x, f.z]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var W := 2.55; var H := 4.6; var n := 96; var body := StaticBody3D.new(); body.transform = Transform3D(basis, at)
-	var rad := func(y: float, a: float) -> float: return (5.2 - 1.9 * World.ss(0, 17, y) + 1.3 * exp(-maxf(y, 0) / 1.4)) * (1.0 + (.05 + .07 * exp(-maxf(y, 0) / 3.0)) * (sin(a * 9.0 + 1.0) * .6 + sin(a * 17.0) * .4))
-	var ys := [-1.5, 0.0, .5, 1.1, 2.0, 3.2, H, 5.6, 7.5, 10.0, 13.0, 17.0, 22.0]
+	var rad := func(y: float, a: float) -> float: return (5.2 - 1.9 * World.ss(0, 17, y) - 1.9 * World.ss(14, 31, y) + 1.3 * exp(-maxf(y, 0) / 1.4)) * (1.0 + (.05 + .07 * exp(-maxf(y, 0) / 3.0)) * (sin(a * 9.0 + 1.0) * .6 + sin(a * 17.0) * .4))
+	var ys := [-1.5, 0.0, .5, 1.1, 2.0, 3.2, H, 5.6, 7.5, 10.0, 13.0, 17.0, 21.0, 26.0, 31.0]
 	var pt := func(y: float, a: float) -> Vector3: var q: float = rad.call(y, a); return Vector3(cos(a) * q, y, sin(a) * q)
 	var tri := func(v: Array, uv: Array, c: float) -> void: for z: int in [0, 1, 2, 0, 2, 3]: st.set_uv(uv[z]); st.set_color(Color(0, c, 0)); st.add_vertex(v[z])
 	for i in ys.size() - 1:

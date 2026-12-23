@@ -140,10 +140,11 @@ func build() -> void:
 	_terrain(); _backdrop(); _water(); _plants(); _grass(); _roads(); if info.has("fall"): _waterfall()
 	if tropic: island.world = self; add_child(island); island.build()
 	elif place == "america": west.world = self; add_child(west); west.build()
-	elif place == "isles": pass
+	elif place == "isles": isles.world = self; add_child(isles); isles.build()
 	else: _landmarks(); _columns(); _icebergs()
 var island := Island.new()
 var west := West.new()
+var isles := Isles.new()
 
 func _mips(i: Image) -> ImageTexture: i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 
@@ -271,7 +272,8 @@ const FLORA := {
 	world = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)},
 	tropics = {file = "jungle.glb", leaf = ["oak", "ash", "ash", "bamboo", "banana", "palm"], bark = ["oak", "oak", "oak", "bamboo", "bamboo", "oak"], sway = [.7, .8, .8, 1.6, 2.2, 1.6], girth = [1.0, .50, .40, .75, .16, .14], bush = ["leaf_taro.png", "leaf_ash.png"], atlas = "billboards_tropic.png", size_a = Vector3(20.82, 28.724, 26.232), size_b = Vector3(14.036, 5.512, 6.07)},
 	america = {file = "west.glb", leaf = ["pine", "pine", "pine", "pine", "banana", "banana"], bark = ["oak", "oak", "oak", "oak", "oak", "bamboo"], sway = [.6, .6, .8, .5, .15, .05], girth = [2.05, 1.02, .34, .24, .20, .25], bush = ["leaf_ash.png", "leaf_oak.png"], shrub = [Color(.98, .90, 1.10), Color(1.0, 1.1, .85)],
-		stem = [Color(1.02, .68, .54), Color(1.02, .68, .54), Color(.95, .68, .56), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)}}
+		stem = [Color(1.02, .68, .54), Color(1.02, .68, .54), Color(.95, .68, .56), Color(1.0, .86, .70), Color(1.0, .86, .70), Color(.62, .74, .52)], atlas = "billboards_west.png", size_a = Vector3(64.499, 47.993, 22.303), size_b = Vector3(4.908, 4.307, 6.003)},
+	isles = {file = "trees.glb", leaf = ["pine", "pine", "pine", "birch", "birch", "oak"], bark = ["pine", "pine", "pine", "birch", "birch", "oak"], sway = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], girth = [.21, .21, .21, .21, .21, .21], shrub = [Color(2.1, 1.55, .35), Color(1.0, 1.15, .85)], atlas = "billboards.png", size_a = Vector3(15.947, 19.826, 10.798), size_b = Vector3(13.740, 15.298, 13.585)}}
 
 func _plants() -> void:
 	var P := "res://assets/plants/"; var F: Dictionary = FLORA.get(place, FLORA.world); var t := meshes_of(P + F.file); girth = F.girth
@@ -311,11 +313,27 @@ func _plants() -> void:
 	for n in ["cliffa", "cliffb"]:
 		var m: Mesh = cl[n + "0"].duplicate(); m.surface_set_material(0, _rock("res://assets/rocks/" + n, .5, Vector3(.8, .8, .8))); cm.append(m)
 	_layer("cliffs", "cliffs:0", cm, 0, 1500)
+	if info.kinds.has("walls"):
+		var wm := mat("rock", {alb = alb, nra = nra, triplanar = true, moss = .45, tint = Vector3(1.05, 1.03, .98)}); var near: Array[Mesh] = [_dry_wall(true)]; var plain: Array[Mesh] = [_dry_wall(false)]; near[0].surface_set_material(0, wm); plain[0].surface_set_material(0, wm); _layer("walls", "walls:0", plain, 0, 620, false); _layer("walls", "walls:1", near, 0, 60)
 	# billboards for everything further away
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var bb := mat("billboard", {atlas = load(P + F.atlas), near = 193.0, broad = tropic, size_a = F.size_a, size_b = F.size_b}); var buf := _bytes("billboards.bin").to_float32_array(); var idx := _bytes("billboards.idx").to_int32_array()
 	for c in idx.size() - 1:
 		if idx[c + 1] > idx[c]:
 			var o := _multi(q, buf.slice(idx[c] * 16, idx[c + 1] * 16), true); boards.append(o); o.material_override = bb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 26
+
+## Two metres of dry stone wall: courses of loose stones and a row of slabs on edge; or just its bulk for the distance.
+func _dry_wall(full: bool) -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); Island.block(st, Transform3D(), -.5, 1.02 if full else 1.12, Vector2(.96, .27), Vector2(.95, .16)); if not full: return st.commit()
+	var r := RandomNumberGenerator.new(); r.seed = 17
+	for e: float in [-1.0, 1.0]:
+		var y := -.12
+		for c in 6:
+			var hh := r.randf_range(.15, .22); var x := -.98 - r.randf() * .15
+			while x < .92: var w := r.randf_range(.16, .42); var o := Transform3D(Basis(Vector3(0, 0, 1), r.randf_range(-.06, .06)) * Basis(Vector3.UP, r.randf_range(-.12, .12)), Vector3(x + w * .5, y, e * (.25 - .10 * y))); Island.block(st, o, .0, hh * .96, Vector2(w * .49, r.randf_range(.07, .13)), Vector2(w * .44, .06)); x += w
+			y += hh
+	var x := -.96
+	while x < .94: var w := r.randf_range(.07, .13); Island.block(st, Transform3D(Basis(Vector3(0, 0, 1), r.randf_range(-.28, -.08)), Vector3(x + w * .5, .98, 0)), 0, r.randf_range(.24, .36), Vector2(w * .5, .22), Vector2(w * .42, .15)); x += w + .012
+	return st.commit()
 
 func _rock(base: String, moss: float, tint := Vector3.ONE) -> ShaderMaterial:
 	return mat("rock", {tex = load(base + ".jpg"), nrm = load(base + "_n.jpg"), arm = load(base + "_arm.jpg"), moss = moss, tint = tint})
@@ -495,10 +513,11 @@ func collide(at: Vector3, limit := 1000) -> void:
 				var row := mini(z * 64 + j, N - 1) * N + x * 64; d.append_array(heights.slice(row, row + (65 if x < NC - 1 else 64))); if x == NC - 1: d.append(d[-1]) # the last column has no neighbour
 			hm.map_data = d; var c := CollisionShape3D.new(); c.shape = hm; b.add_child(c)
 			for l in layers:
-				if l.name in ["trees:0", "lone:0", "palms:0", "rocks:0", "logs:0"]:
+				if l.name in ["trees:0", "lone:0", "palms:0", "rocks:0", "logs:0", "walls:0"]:
 					for i in range(l.idx[key * l.kinds], l.idx[(key + 1) * l.kinds]):
 						var k := i * 12; var q := l.buf; var t := Transform3D(Vector3(q[k], q[k + 4], q[k + 8]), Vector3(q[k + 1], q[k + 5], q[k + 9]), Vector3(q[k + 2], q[k + 6], q[k + 10]), Vector3(q[k + 3], q[k + 7], q[k + 11]) - o); var s := t.basis.x.length(); var e := CollisionShape3D.new()
-						if l.name == "rocks:0":
+						if l.name == "walls:0": var bs := BoxShape3D.new(); bs.size = Vector3(1.9, 1.5, .5); e.shape = bs; e.transform = Transform3D(t.basis.orthonormalized(), t.origin + Vector3(0, .5, 0))
+						elif l.name == "rocks:0":
 							if s < .3: continue
 							var kind := 0
 							while i >= l.idx[key * 8 + kind + 1]: kind += 1

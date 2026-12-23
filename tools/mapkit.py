@@ -31,7 +31,7 @@ def carve(h, X1, Z1, rivers, lake, lev, wall):
     """rivers: name -> (points, level at the start or None, level at the end or None, widths along it, sway). wall(rd, rw): height of the banks over the water"""
     out = []
     for pts, start, end, wide, amp in rivers:
-        L = spline(pts); t = np.linspace(0, 1, len(L)); s = t * len(L); L = spline((L + np.stack([amp * np.sin(s / 43), amp * np.sin(s / 57 + 1)], 1) * (np.sin(np.pi * t) ** .5)[:, None])[::12])
+        L = spline(pts); t = np.linspace(0, 1, len(L)); s = t * len(L); L = spline((L + np.stack([amp * np.sin(s / 43), amp * np.sin(s / 57 + 1)], 1) * (np.sin(np.pi * t) ** .5)[:, None])[::min(12, max(len(L) // 30, 1))])
         g = nd.minimum_filter1d(sample(nd.gaussian_filter(h, 6), L[:, 0], L[:, 1]), 60) - 1.4
         if start is not None: g[0] = start
         lv = np.minimum.accumulate(g); e = float(g.min()) if end is None else end; lv = nd.gaussian_filter1d(np.maximum(lv, e), 14, mode='nearest'); a = np.linspace(0, 1, len(lv)); f = ss(.93, 1, a); lv = lv * (1 - f) + e * f

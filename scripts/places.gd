@@ -23,6 +23,10 @@ signal erupted(near: bool)
 
 func build() -> void:
 	var ice := world.info.has("geyser"); if ice: var g: Array = world.info.geyser; geyser = Vector3(g[0], g[1], g[2])
+	if World.place == "isles": # low cloud that breaks on the high cliffs
+		for i in 7:
+			var z := -330.0 + i * 125.0; var x := -1900.0; while world.height(x, z) < 60.0 and x < -900.0: x += 8.0
+			var p := _puffs(16, 46.0, Vector3(x - 55.0, 105.0 + 22.0 * sin(i * 2.1), z), 62.0, Vector2(.05, .35), Vector2(38, 95), Color(.93, .95, .97, .13), 2600); (p.process_material as ParticleProcessMaterial).gravity = Vector3(.035, .004, .01)
 	if not world.info.has("volcano"): return
 	var v: Array = world.info.volcano; crater = Vector3(v[0], v[1], v[2])
 	for s: Array in world.info.get("springs", []):
