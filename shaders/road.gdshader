@@ -12,7 +12,7 @@ void fragment() {
 	vec3 c = vec3(.040, .042, .047) * (.62 + 2.2 * l) * mix(.9, 1.35, w) * (1.0 - .16 * wear); float ro = .86 - .12 * wear;
 	float crack = smoothstep(.016, .0, abs(fbm3(p * .55 + 3.0) - .5)) * smoothstep(.45, .6, vnoise(p * .06)); c *= 1.0 - .55 * crack; c = mix(c, vec3(.022, .022, .024), smoothstep(.985, .99, vnoise(floor(p * .11))) * .5);
 	float fw = max(fwidth(x), .001), e = smoothstep(.07 + fw, .07, abs(abs(x) - 3.02)), m = smoothstep(.06 + fw, .06, abs(x)) * step(fract(s / 9.0), .36), chip = smoothstep(.30, .42, vnoise(p * 9.0) * .6 + vnoise(p * 2.0) * .5);
-	c = mix(c, vec3(.60, .60, .57), max(e, m) * mix(chip, .8, smoothstep(12.0, 50.0, d))); c = mix(c, vec3(.11, .10, .085) * (.5 + 2.0 * l), smoothstep(3.1, 3.38, edge) * .8);
+	c = mix(c, vec3(.60, .60, .57), max(e, m) * smoothstep(.55, .35, COLOR.r) * mix(chip, .8, smoothstep(12.0, 50.0, d))); c = mix(c, vec3(.11, .10, .085) * (.5 + 2.0 * l), smoothstep(3.1, 3.38, edge) * .8);
 	float pud = smoothstep(.62, .72, fbm3(p * .22 + 30.0) + wear * .10) * smoothstep(.5, .9, rain_wet); c *= 1.0 - rain_wet * .45; ro = mix(ro, .32, rain_wet); ro = mix(ro, .04, pud);
 	vec3 N = ground_normal(p); float sn = snow_on(vec3(wp.x, min(wp.y, snow_line(p) - 45.0), wp.z), N, w - .5) * (1.0 - wear * .6); c = mix(c, vec3(.78, .82, .88), sn); ro = mix(ro, .8, sn);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + vec3(n.r * 2.0 - 1.0, 0, 1.0 - n.g * 2.0) * .45 * (1.0 - pud) * smoothstep(60.0, 10.0, d)), 0.0)).xyz);

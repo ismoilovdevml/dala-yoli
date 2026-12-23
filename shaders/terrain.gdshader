@@ -48,7 +48,7 @@ void fragment() {
 	float jit = fbm3(p * .35) - .5, slope = 1.0 - N.y;
 	float rock = smoothstep(mix(.20, .43, tropic), mix(.33, .56, tropic), slope + jit * .10);
 	float snow = snow_on(wp, N, jit) * mix(1.0, .55, m.r * (1.0 - smoothstep(280.0, 340.0, wp.y))) * smoothstep(.2, 1.2, wp.y); float ash = smoothstep(.3, .7, m3.r + jit * .5), geo = smoothstep(.12, .38, m3.g + jit * .2); snow *= (1.0 - ash * .92) * (1.0 - geo);
-	float sand = smoothstep(5.0, 2.2, wp.y + jit * 3.0) * max(smoothstep(1500.0, 900.0, -p.x + 1500.0), tropic);
+	float sand = smoothstep(mix(5.0, 6.6, tropic), mix(2.2, 4.4, tropic), wp.y + jit * mix(3.0, 1.2, tropic)) * max(smoothstep(1500.0, 900.0, -p.x + 1500.0), tropic);
 	float peb = smoothstep(.25, .7, m.a + jit * .5) * (1.0 - sand);
 	float tr = smoothstep(.25, .75, m.r + jit * .55);
 	float mud = tr * smoothstep(.35, .7, m.g + jit * .4), dirt = tr - mud; mud *= 1.0 - sand * tropic; dirt *= 1.0 - sand * tropic; if (tropic > .5) m3.g = 0.0;

@@ -371,12 +371,18 @@ func on_road(x: float, z: float) -> bool:
 
 ## Asphalt laid over the bed that gen_world.py prepared, with yellow snow posts along both sides.
 func _roads() -> void:
-	var m := mat("road", {alb = alb, nra = nra}); var post := PackedFloat32Array(); var top := PackedFloat32Array()
+	var m := mat("road", {alb = alb, nra = nra}); var post := PackedFloat32Array(); var top := PackedFloat32Array(); var near := {}
+	for r in int(info.roads): # which road passes where, so that painted lines stop at a crossing
+		var a := _bytes("road%d.bin" % r).to_float32_array()
+		for i in range(0, a.size(), 3):
+			var key := Vector2i(floori(a[i] / 8), floori(a[i + 1] / 8))
+			if not near.has(key): near[key] = []
+			near[key].append(Vector3(a[i], r, a[i + 1]))
 	for r in int(info.roads):
 		var a := _bytes("road%d.bin" % r).to_float32_array(); var n := a.size() / 3; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in n:
 			var p := Vector3(a[i * 3], a[i * 3 + 2], a[i * 3 + 1]); var j := maxi(i - 2, 0); var k := mini(i + 2, n - 1); var d := Vector3(a[k * 3] - a[j * 3], 0, a[k * 3 + 1] - a[j * 3 + 1]).normalized(); var s := Vector3(-d.z, 0, d.x)
-			for c in 7: var u := (c - 3) / 3.0; var q := p + s * u * 3.4; q.y = height(q.x, q.z) + .035; st.set_uv(Vector2(u, i * 2.0)); st.set_normal(Vector3.UP); st.add_vertex(q)
+			for c in 7: var u := (c - 3) / 3.0; var q := p + s * u * 3.4; q.y = height(q.x, q.z) + .035; st.set_color(Color(_crossed(near, q, r), 0, 0)); st.set_uv(Vector2(u, i * 2.0)); st.set_normal(Vector3.UP); st.add_vertex(q)
 			for dx in [-1, 0, 1]: for dz in [-1, 0, 1]: var key := Vector2i(floori(p.x / 4) + dx, floori(p.z / 4) + dz); paved[key] = paved.get(key, []); paved[key].append(p)
 			if i > 0: for c in 6: var q := i * 7 + c; for v: int in [q - 7, q + 1, q - 6, q - 7, q, q + 1]: st.add_index(v)
 			if i % 13 == 6 and not tropic:
@@ -385,6 +391,15 @@ func _roads() -> void:
 	if tropic: return
 	for q: Array in [[post, Vector3(.10, 1.05, .10), Color(.85, .46, .02), 0.0], [top, Vector3(.106, .11, .106), Color(.9, .9, .88), .25]]:
 		var b := BoxMesh.new(); b.size = q[1]; var pm := StandardMaterial3D.new(); pm.albedo_color = q[2]; pm.roughness = .55; pm.emission_enabled = q[3] > 0; pm.emission = q[2]; pm.emission_energy_multiplier = q[3]; var o := _multi(b, q[0]); o.material_override = pm
+
+## 1 where another road covers this point, 0 a little way off.
+func _crossed(near: Dictionary, q: Vector3, own: int) -> float:
+	var best := 1e9; var c := Vector2i(floori(q.x / 8), floori(q.z / 8))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for p: Vector3 in near.get(c + Vector2i(dx, dz), []):
+				if int(p.y) != own: best = minf(best, Vector2(p.x - q.x, p.z - q.z).length())
+	return 1.0 - smoothstep(3.6, 4.6, best)
 
 ## Basalt columns and sea stacks.
 func _columns() -> void:
