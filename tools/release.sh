@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the downloads of a release from the committed files, on a Mac with the Godot 4.8 export templates:
-#   tools/release.sh <new empty folder>
+#   tools/release.sh <new empty folder>          (about 6 GB; one at a time, Godot exports share a temporary folder)
 # Makes dala-yoli-macos.zip, dala-yoli-windows.zip, SHA256SUMS and version.json there. A clean clone is used, so that cars that may not be passed on cannot slip in.
 set -euo pipefail
 OUT="${1:?usage: tools/release.sh <new empty folder>}"; REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,7 +15,7 @@ godot --headless --path . --export-release Windows "$OUT/win/DalaYoli.exe" > "$O
 for p in "${pids[@]}"; do wait "$p" || { grep -hE "ERROR|error" "$OUT"/*.log | sort -u | head -20 >&2; exit 1; }; done
 
 # Mac: a name without an apostrophe for the file; signed again after that, without a paid certificate
-ditto -x -k "$OUT/mac/game.zip" "$OUT/mac/x"; mv "$OUT"/mac/x/*.app "$OUT/mac/Dala Yoli.app"
+ditto -x -k "$OUT/mac/game.zip" "$OUT/mac/x"; rm "$OUT/mac/game.zip"; mv "$OUT"/mac/x/*.app "$OUT/mac/Dala Yoli.app"
 cp -R LICENSE README.md licenses "$OUT/mac/Dala Yoli.app/Contents/Resources/" # credits of the models go with the game
 codesign --force --deep --sign - --preserve-metadata=entitlements "$OUT/mac/Dala Yoli.app"; codesign --verify --deep --strict "$OUT/mac/Dala Yoli.app"
 ditto -c -k --norsrc --keepParent "$OUT/mac/Dala Yoli.app" "$OUT/dala-yoli-macos.zip"

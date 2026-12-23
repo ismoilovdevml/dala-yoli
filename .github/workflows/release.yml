@@ -69,7 +69,8 @@ jobs:
         run: |
           export DALA_BASE="file://$PWD/dl" DALA_DIR="$PWD/apps"; mkdir apps
           sh install.sh
-          ./apps/Dala\ Yoli.app/Contents/MacOS/* --headless --quit-after 300 > log.txt 2>&1 || { cat log.txt; exit 1; }
+          game="$(ls apps/Dala\ Yoli.app/Contents/MacOS/*)"
+          "$game" --headless --quit-after 300 > log.txt 2>&1 || { cat log.txt; exit 1; }
           cat log.txt; if grep -qE "SCRIPT ERROR|Parse Error|Failed to load" log.txt; then exit 1; fi
           sh install.sh; sh install.sh --uninstall; [ -z "$(ls -A apps)" ]
 

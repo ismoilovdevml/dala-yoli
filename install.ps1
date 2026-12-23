@@ -27,7 +27,7 @@
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $zip = Join-Path $tmp $file
         $sums = Join-Path $tmp 'SHA256SUMS'
-        if (-not $env:DALA_FROM) { Write-Host 'Downloading Dala Yoli (about @MB@ MB)...' }
+        if (-not $env:DALA_FROM) { Write-Host 'Downloading Dala Yoli (about 900 MB)...' }
         # curl.exe is part of Windows 10 and 11: much faster than Invoke-WebRequest and it shows the progress
         if ($env:DALA_FROM) {
             Move-Item -LiteralPath (Join-Path $env:DALA_FROM $file) -Destination $zip

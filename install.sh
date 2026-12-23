@@ -35,7 +35,7 @@ main() {
 
 	mkdir -p "$DIR"
 	free=$(df -Pm "$DIR" | awk 'NR == 2 { print $4 }')
-	[ "$free" -ge 2500 ] || fail "2.5 GB of free disk space is needed, there are $free MB."
+	[ "$free" -ge 3000 ] || fail "3 GB of free disk space is needed, there are $free MB."
 
 	# the work folder is next to the target, so that the last step is a plain rename
 	TMP=$(mktemp -d "$DIR/.dala-yoli.XXXXXX")
@@ -46,7 +46,7 @@ main() {
 		mv "$DALA_FROM/$FILE" "$TMP/$FILE"
 		mv "$DALA_FROM/SHA256SUMS" "$TMP/sums"
 	else
-		say "Downloading Dala Yo'li (about @MB@ MB)..."
+		say "Downloading Dala Yo'li (about 900 MB)..."
 		curl -fL --retry 3 --progress-bar -o "$TMP/$FILE" "$BASE/$FILE" || fail "the download did not work. Check the connection and try again."
 		curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS" || fail "the checksums could not be downloaded."
 	fi

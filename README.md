@@ -107,7 +107,8 @@ The game speaks Uzbek, Russian and English (Esc, settings). Esc pauses it.
 
 ## Install
 
-A ready game, no Godot needed: a download of about 600 MB, 0.8 GB on disk. The same command updates it later; saved games stay.
+A ready game, no Godot needed: a download of about 900 MB, 1.5 GB on disk. When a new version is out the game says so and updates
+itself (key U); the same command does it too. Saved games stay.
 
 **Mac** (macOS 13 or newer), in Terminal:
 
