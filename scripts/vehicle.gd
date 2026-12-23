@@ -5,36 +5,42 @@ class_name Vehicle extends RigidBody3D
 
 const SPECS := {
 	"lc300": {title = "Toyota Land Cruiser 300", mass = 2700.0, torque = 650.0, hz = 1.42, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.68, engine = "turbo", nose = 0.52, solid = "r"},
+	"lc300vx": {title = "Toyota Land Cruiser 300 VX.R", mass = 2650.0, torque = 650.0, hz = 1.42, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.04, grip = 1.0, com = 0.68, engine = "turbo", nose = 0.52, solid = "r"},
+	"lc250": {title = "Toyota Land Cruiser 250", mass = 2470.0, torque = 630.0, hz = 1.44, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.04, grip = 1.01, com = 0.67, engine = "turbo", nose = 0.53, solid = "r"},
 	"lc200": {title = "Toyota Land Cruiser 200", mass = 2750.0, torque = 615.0, hz = 1.4, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.05, grip = 1.0, com = 0.68, engine = "diesel", nose = 0.52, solid = "r"},
 	"lc70": {title = "Toyota Land Cruiser 70", mass = 1950.0, torque = 430.0, hz = 1.5, bump = 0.19, droop = 0.27, wheel = 1.05, lift = 0.05, grip = 1.03, com = 0.64, engine = "diesel5", nose = 0.54, solid = "fr"},
 	"tacoma": {title = "Toyota Tacoma TRD", mass = 2150.0, torque = 440.0, hz = 1.42, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.045, grip = 1.02, com = 0.62, engine = "six", nose = 0.57, solid = "r"},
 	"hilux": {title = "Toyota Hilux", mass = 2250.0, torque = 500.0, hz = 1.48, bump = 0.18, droop = 0.24, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.62, engine = "diesel", nose = 0.58, solid = "r"},
 	"runner4": {title = "Toyota 4Runner", mass = 2300.0, torque = 460.0, hz = 1.45, bump = 0.18, droop = 0.25, wheel = 1.05, lift = 0.045, grip = 1.0, com = 0.65, engine = "six", nose = 0.53, solid = "r"},
+	"runner06": {title = "Toyota 4Runner V8", mass = 2150.0, torque = 415.0, hz = 1.42, bump = 0.2, droop = 0.27, wheel = 1.05, lift = 0.05, grip = 1.04, com = 0.67, engine = "crawler", nose = 0.53, solid = "r"},
 	"raptor": {title = "Ford F-150 Raptor", mass = 2850.0, torque = 740.0, hz = 1.3, bump = 0.25, droop = 0.3, wheel = 1.05, lift = 0.027, grip = 1.04, com = 0.66, engine = "turbo", nose = 0.57, solid = "r"},
 	"ranger": {title = "Ford Ranger Raptor", mass = 2450.0, torque = 583.0, hz = 1.34, bump = 0.22, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.03, com = 0.63, engine = "turbo", nose = 0.57, solid = "r"},
 	"bronco": {title = "Ford Bronco", mass = 2350.0, torque = 563.0, hz = 1.36, bump = 0.21, droop = 0.28, wheel = 1.05, lift = 0.036, grip = 1.04, com = 0.64, engine = "turbo", nose = 0.54, solid = "r"},
 	"wrangler": {title = "Jeep Wrangler", mass = 2050.0, torque = 470.0, hz = 1.4, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.62, engine = "six", nose = 0.52, solid = "fr"},
+	"jeep41": {title = "Jeep Wrangler 1941", mass = 1950.0, torque = 470.0, hz = 1.42, bump = 0.21, droop = 0.3, wheel = 1.05, lift = 0.045, grip = 1.06, com = 0.64, engine = "six", nose = 0.52, solid = "fr"},
 	"rubicon": {title = "Jeep Wrangler Rubicon, tuning", mass = 2300.0, torque = 637.0, hz = 1.28, bump = 0.27, droop = 0.36, wheel = 1.2, lift = 0.15, grip = 1.17, com = 0.66, engine = "crawler", nose = 0.53, solid = "fr"},
 	"def110": {title = "Land Rover Defender 110 klassik", mass = 2150.0, torque = 400.0, hz = 1.45, bump = 0.2, droop = 0.3, wheel = 1.05, lift = 0.04, grip = 1.04, com = 0.7, engine = "diesel5", nose = 0.49, solid = "fr"},
 	"defender": {title = "Land Rover Defender", mass = 2550.0, torque = 550.0, hz = 1.38, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.041, grip = 1.0, com = 0.68, engine = "turbo", nose = 0.51, solid = ""},
+	"hummer": {title = "GMC Hummer EV", mass = 4000.0, torque = 1290.0, hz = 1.35, bump = 0.2, droop = 0.26, wheel = 1.05, lift = 0.05, grip = 1.05, com = 0.60, engine = "ev", nose = 0.50, solid = "", cap = 47.5},
 	"rock-crawler": {title = "Qoya zabt etuvchi", mass = 1650.0, torque = 560.0, hz = 1.28, bump = 0.3, droop = 0.36, wheel = 1.0, lift = 0.0, grip = 1.22, com = 0.55, engine = "crawler", nose = 0.5, solid = "fr"},
 	"desert-prerunner": {title = "Cho'l poygachisi", mass = 2150.0, torque = 680.0, hz = 1.3, bump = 0.26, droop = 0.3, wheel = 1.05, lift = 0.059, grip = 1.05, com = 0.6, engine = "race", nose = 0.5, solid = "r"},
 }
 ## Road cars. front: share of the torque that goes to the front wheels; drag: air resistance, N per (m/s)^2; press: downforce, N per (m/s)^2;
 ## stiff: how directly the tyre answers; axle: half track, front and rear axle ahead of the middle, wheel radius, m. Weights and outputs are those of the real cars.
 const SPORTS := {
-	"porsche": {title = "Porsche 911 Carrera S", mass = 1590.0, torque = 530.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.24, com = .50, engine = "flat6", nose = .39, solid = "", front = 0.0, drag = .38, press = .10, stiff = 38.0, brake = 1.25, axle = [.80, 1.20, -1.25, .345]},
-	"mustang": {title = "Ford Mustang GT", mass = 1800.0, torque = 567.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.12, com = .54, engine = "v8", nose = .53, solid = "", front = 0.0, drag = .48, cap = 69.5, press = .02, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
+	"porsche": {title = "Porsche 911 GT3", mass = 1510.0, torque = 470.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.24, com = .50, engine = "gt3", nose = .39, solid = "", front = 0.0, drag = .42, press = .22, stiff = 38.0, brake = 1.25, axle = [.80, 1.20, -1.25, .345]},
+	"mustang": {title = "Ford Mustang Shelby Super Snake", mass = 1850.0, torque = 850.0, hz = 1.8, bump = .085, droop = .095, wheel = 1.0, lift = 0.0, grip = 1.25, com = .56, engine = "v8s", nose = .54, solid = "", front = 0.0, drag = .52, press = .12, stiff = 32.0, brake = 1.15, axle = [.80, 1.36, -1.36, .345]},
+	"cobra": {title = "AC Cobra 427", mass = 1150.0, torque = 650.0, hz = 1.75, bump = .08, droop = .09, wheel = 1.0, lift = 0.0, grip = 1.16, com = .47, engine = "v8old", nose = .48, solid = "", front = 0.0, drag = .45, press = 0.0, stiff = 28.0, brake = 1.05, axle = [.69, 1.24, -1.03, .33], open = true},
 	"challenger": {title = "Dodge Challenger Hellcat", mass = 2020.0, torque = 889.0, hz = 1.7, bump = .09, droop = .10, wheel = 1.0, lift = 0.0, grip = 1.17, com = .56, engine = "v8sc", nose = .56, solid = "", front = 0.0, drag = .56, press = .03, stiff = 30.0, brake = 1.2, axle = [.81, 1.47, -1.48, .355]},
 	"huracan": {title = "Lamborghini Huracán", mass = 1560.0, torque = 600.0, hz = 2.3, bump = .06, droop = .07, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v10", nose = .43, solid = "", front = .32, drag = .47, press = .35, stiff = 42.0, brake = 1.35, axle = [.83, 1.31, -1.31, .345]},
 	"ferrari": {title = "Ferrari 488 Spider", mass = 1595.0, torque = 760.0, hz = 2.2, bump = .065, droop = .075, wheel = 1.0, lift = 0.0, grip = 1.30, com = .45, engine = "v8t", nose = .415, solid = "", front = 0.0, drag = .41, press = .40, stiff = 42.0, brake = 1.35, axle = [.83, 1.32, -1.33, .345]},
-	"m4": {title = "BMW M4 (F82)", mass = 1610.0, torque = 550.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.18, com = .51, engine = "six_m", nose = .52, solid = "", front = 0.0, drag = .44, cap = 69.5, press = .06, stiff = 36.0, brake = 1.25, axle = [.79, 1.40, -1.41, .34]},
+	"m4": {title = "BMW M4 (F82)", mass = 1610.0, torque = 550.0, hz = 2.0, bump = .075, droop = .085, wheel = 1.0, lift = 0.0, grip = 1.25, com = .51, engine = "six_m", nose = .52, solid = "", front = 0.0, drag = .44, cap = 69.5, press = .06, stiff = 36.0, brake = 1.25, axle = [.79, 1.40, -1.41, .34]},
 }
 ## Low road tyres are lost on soft ground.
 const ROAD_TYRE := {mud = .55, sand = .60, snow = .62, packed = .72, grass = .74, forest = .72, dirt = .84, ash = .66, riverbed = .74, gravel = .80, rock = .86}
 static func of(k: String) -> Dictionary: return SPECS[k] if SPECS.has(k) else SPORTS[k]
-## Every car that can be chosen: road cars appear as soon as their model is there.
-static func garage() -> Array: return SPECS.keys() + SPORTS.keys().filter(func(k: String) -> bool: return ResourceLoader.exists("res://assets/cars/%s.glb" % k))
+## Every car that can be chosen: a car appears as soon as its model is there. Some models may not be passed on, so they are not in the repository (see .gitignore).
+static func garage() -> Array: return (SPECS.keys() + SPORTS.keys()).filter(func(k: String) -> bool: return ResourceLoader.exists("res://assets/cars/%s.glb" % k))
 static var last := "lc300" # taken along to a map that has no save yet
 static var last_tunes := {}
 static var SURF := { # grip, rolling resistance, digging drag, roughness amplitude, dust colour
@@ -55,12 +61,17 @@ const ENGINES := {
 	"v8sc": {peak = 3000.0, peak_to = 5700.0, red = 6300.0, low = .72, lag = 0.0, hold = 1.0, shift = .11, up = .95, fly = .26, final = 2.62, gears = [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, .84, .67]},
 	"v10": {peak = 5500.0, peak_to = 7700.0, red = 8500.0, low = .62, lag = 0.0, hold = .9, shift = .05, up = .97, fly = .14, final = 4.10, gears = [3.13, 2.18, 1.63, 1.29, 1.03, .84, .67]},
 	"v8t": {peak = 2900.0, peak_to = 5800.0, red = 8000.0, low = .58, lag = 5.0, hold = .8, shift = .05, up = .97, fly = .15, final = 4.38, gears = [3.08, 2.19, 1.63, 1.29, 1.03, .84, .69]},
-	"six_m": {peak = 1850.0, peak_to = 5500.0, red = 7500.0, low = .60, lag = 4.5, hold = .8, shift = .06, up = .96, fly = .17, final = 3.46, gears = [4.81, 2.59, 1.70, 1.28, 1.0, .84, .67]}}
+	"six_m": {peak = 1850.0, peak_to = 5500.0, red = 7500.0, low = .60, lag = 4.5, hold = .8, shift = .06, up = .96, fly = .17, final = 3.46, gears = [4.81, 2.59, 1.70, 1.28, 1.0, .84, .67]},
+	"gt3": {peak = 6000.0, peak_to = 7600.0, red = 9000.0, low = .62, lag = 0.0, hold = .9, shift = .04, up = .97, fly = .12, final = 4.10, gears = [3.75, 2.38, 1.72, 1.34, 1.11, .96, .84]},
+	"v8s": {peak = 3600.0, peak_to = 6300.0, red = 7500.0, low = .74, lag = 0.0, hold = 1.0, shift = .10, up = .95, fly = .24, final = 3.31, gears = [4.70, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, .85, .69, .64]},
+	"v8old": {peak = 3400.0, peak_to = 5200.0, red = 6600.0, low = .74, lag = 0.0, hold = 1.1, shift = .26, up = .94, fly = .28, final = 3.0, gears = [2.32, 1.69, 1.29, 1.0]},
+	"ev": {peak = 700.0, peak_to = 4600.0, red = 11500.0, low = .95, fade = .56, lag = 0.0, hold = 2.2, shift = .02, fly = .40, final = 10.5, gears = [1.0]}} # one gear; full pull from standstill, then steady power
 ## Depth of the rut a tyre presses into the ground, m. shaders/terrain.gdshader lowers the ground by the same amounts.
 const RUT := {"mud": .11, "snow": .10, "sand": .06, "dirt": .02, "forest": .015, "grass": .012, "riverbed": .02, "ash": .03, "packed": .04}
 
 class Wheel:
 	var node: Node3D
+	var brake: Node3D       # caliper: steers with the wheel, does not spin
 	var rest: Vector3
 	var r: float
 	var front: bool
@@ -155,9 +166,18 @@ var wet := 0.0
 var submerged := 0.0
 var shake := 0.0
 ## Foot of the windscreen (height, forward), measured with tests/hood.gd: the bonnet camera sits there.
-const HOOD := {"rubicon": Vector2(1.31, 0.5), "challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
+const HOOD := {"m4": Vector2(1.04, 1.01), "porsche": Vector2(.92, .97), "mustang": Vector2(.96, .89), "cobra": Vector2(.94, .30), "hummer": Vector2(1.37, 1.20), "jeep41": Vector2(1.34, .63), "lc250": Vector2(1.33, 1.11), "lc300vx": Vector2(1.38, 1.19), "runner06": Vector2(1.35, 1.10), "rubicon": Vector2(1.31, 0.5), "challenger": Vector2(.99, 1.0), "huracan": Vector2(.76, 1.15), "lc300": Vector2(1.38, 1.2), "lc200": Vector2(1.25, 1.2), "lc70": Vector2(1.31, 0.6), "tacoma": Vector2(1.24, 1.4), "hilux": Vector2(1.25, 1.4), "runner4": Vector2(1.21, 1.2), "raptor": Vector2(1.21, 1.5), "ranger": Vector2(1.34, 1.4), "bronco": Vector2(1.38, 1.1), "wrangler": Vector2(1.31, 0.5), "def110": Vector2(1.39, 1.3), "defender": Vector2(1.29, 1.3), "rock-crawler": Vector2(1.2, 0.7), "desert-prerunner": Vector2(1.19, 0.8)}
 ## Skin of the car in front of its lamps: [head and fog lamps, tail lamps], left side, measured with tests/lampz.gd.
 const LAMPS := {
+	"m4": [[Vector3(.72, .66, 2.08), Vector3(.55, .66, 2.15)], [Vector3(.62, .86, -2.17)]],
+	"porsche": [[Vector3(.72, .62, 1.85)], [Vector3(.62, .72, -2.06)]],
+	"mustang": [[Vector3(.74, .66, 2.05)], [Vector3(.66, .78, -2.18)]],
+	"cobra": [[Vector3(.58, .60, 1.89)], [Vector3(.56, .55, -1.94)]],
+	"hummer": [[Vector3(.70, 1.12, 2.33)], [Vector3(.80, 1.00, -2.18)]],
+	"lc250": [[Vector3(.66, 1.00, 2.29)], [Vector3(.74, 1.08, -2.32)]],
+	"lc300vx": [[Vector3(.78, 1.05, 2.27)], [Vector3(.72, 1.20, -2.35)]],
+	"jeep41": [[Vector3(.50, 1.02, 1.81)], [Vector3(.75, 1.00, -1.78)]],
+	"runner06": [[Vector3(.70, 1.02, 2.13)], [Vector3(.80, 1.15, -2.25)]],
 	"rubicon": [[Vector3(.49, 1.03, 1.77), Vector3(.30, 1.08, 2.24), Vector3(.80, 1.34, .65)], [Vector3(.72, 1.07, -1.77)]],
 	"challenger": [[Vector3(.74, .67, 2.29), Vector3(.59, .67, 2.31)], [Vector3(.60, .82, -2.39)]],
 	"huracan": [[Vector3(.67, .53, 1.84)], [Vector3(.66, .73, -2.12)]],
@@ -206,7 +226,8 @@ func setup(k: String) -> void:
 	for n in ["FL", "FR", "RL", "RR"]:
 		var w := Wheel.new(); w.node = scene.find_child("Wheel_" + n, true, false); w.rest = w.node.position; w.front = n[0] == "F"; w.left = n[1] == "L"; w.node.scale = Vector3.ONE * spec.wheel; w.r = w.rest.y * spec.wheel; w.rest.y = w.r
 		if sport and not own: var ax: Array = spec.axle; w.r = ax[3]; w.rest = Vector3(ax[0] * (1.0 if w.left else -1.0) / 1.03, ax[3], ax[1] if w.front else ax[2])
-		w.rest.x *= 1.03; w.node.position = w.rest; wheels.append(w)
+		w.rest.x *= 1.03; w.node.position = w.rest; w.brake = scene.find_child("Brake_" + n, true, false); wheels.append(w)
+		if w.brake: w.brake.position = w.rest
 	center_of_mass = Vector3(0, spec.com - .08, lerpf(wheels[2].rest.z, wheels[0].rest.z, spec.nose))
 	snorkel = scene.find_child("*norkel*", true, false) != null or k in ["rubicon", "hilux", "lc70", "lc200", "defender", "rock-crawler"]
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
@@ -219,7 +240,7 @@ func setup(k: String) -> void:
 			if nm.begins_with("Paint"): q.clearcoat_enabled = true; q.clearcoat = 1.0; q.clearcoat_roughness = .03; q.metallic = .28; q.metallic_specular = .5; q.roughness = .34
 			if nm.begins_with(BODY_PAINT.get(k, "Paint")) and on_body: paint.append([q, q.albedo_color, q.albedo_texture])
 			if not nm in ["Tyre"] and k not in ["rock-crawler", "desert-prerunner"] and on_body: q.cull_mode = BaseMaterial3D.CULL_DISABLED
-			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, .55); q.roughness = .03; q.metallic = .2; glass.append(q)
+			if nm.begins_with("Glass"): q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; q.albedo_color = Color(.015, .02, .022, _tint()); q.roughness = .03; q.metallic = .2; glass.append(q)
 			if on_body and (nm.begins_with("Glass") or nm == Cockpit.PANES.get(k, "") or (k == "bronco" and nm.begins_with("Lens_Clear"))):
 				var rel: Transform3D = global_transform.affine_inverse() * mi.global_transform; var arr: Array = mi.mesh.surface_get_arrays(i); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 				for j in range(0, ids.size(), 3):
@@ -250,6 +271,8 @@ func setup(k: String) -> void:
 	gear_parts = RunningGear.new(); add_child(gear_parts)
 	if not sport: gear_parts.build(self) # low cars hide theirs
 	set_lights(lights_on); _lamps(); repaint()
+
+func _tint() -> float: return .16 if spec.get("open", false) else .55 # only closed cars have dark windows
 
 func repaint() -> void:
 	var c: Variant = COLORS[tune.color][1]; var f: Array = FINISH[tune.finish]
@@ -388,11 +411,11 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		if l.contact and o.contact: var f := (l.s - o.s) * ks * bar; f = clampf(f, -l.load, o.load); l.load += f; o.load -= f
 		var lean := atan2(l.s - o.s, l.rest.x - o.rest.x) if solid else 0.0; l.tilt = lean; o.tilt = lean
 	# ---- drivetrain + tyres, substepped
-	var fly: float = motor.get("fly", .32); var stiff: float = spec.get("stiff", 26.0); var stop: float = spec.get("brake", 1.0); var N := 8; var h := dt / N; var ratio := 0.0
+	var fly: float = motor.get("fly", .32); var stiff: float = spec.get("stiff", 26.0); var stop: float = spec.get("brake", 1.0); var fade: float = motor.get("fade", .38); var N := 8; var h := dt / N; var ratio := 0.0
 	if shift_t > 0: shift_t -= dt
 	var red: float = motor.red; var fin: float = motor.final
 	if gear > 0: ratio = motor.gears[mini(gear, motor.gears.size()) - 1] * fin
-	elif gear < 0: ratio = -3.9 * fin
+	elif gear < 0: ratio = -minf(3.9, motor.gears[0]) * fin
 	if low_range: ratio *= 2.6
 	var Iw := 1.9 * pow(spec.wheel, 2); var acc: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]; var vel: Array[Vector2] = []; var dirs: Array = []
 	for w in wheels:
@@ -411,7 +434,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		thr *= lerpf(1.0, .35, World.ss(1.2, 4.0, sl))
 	var hold: float = motor.hold * (2.2 if low_range else 1.0)
 	for _k in N:
-		var e0 := engine; var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - .38 * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
+		var e0 := engine; var rpm := engine * 9.549; var tq: float = spec.torque * (lerpf(motor.low, 1.0, World.ss(600, motor.peak, rpm)) if rpm < motor.peak_to else 1.0 - fade * pow((rpm - motor.peak_to) / (red - motor.peak_to), 1.6)) * lerpf(.75, 1.0, boost)
 		if rpm > red: tq = 0
 		var te := tq * thr - (18.0 + engine * .13) * hold * (1.0 - thr) + (clampf((85.0 - engine) * 14.0, 0, 260) if engine < 85 else 0.0)
 		var mean := 0.0; for w in wheels: mean += w.w * .5 * (fs if w.front else 1.0 - fs)
@@ -504,7 +527,7 @@ func toggle_winch() -> String:
 
 ## Seen from the driver's seat: clear windows, dashboard on, and trim instead of body paint on the inside of the shell.
 func clear_glass(on: bool) -> void:
-	for q in glass: q.albedo_color.a = .06 if on else .55
+	for q in glass: q.albedo_color.a = .06 if on else _tint()
 	for q in hazes: q.albedo_color.a = .03 if on else .14 # the Bronco has its windscreen in this material
 	if on and cockpit == null: cockpit = Cockpit.new(); add_child(cockpit); cockpit.build(self)
 	if cockpit: cockpit.visible = on
@@ -544,6 +567,7 @@ func _process(dt: float) -> void:
 	for w in wheels:
 		w.spin = fmod(w.spin + w.w * dt, TAU); var y: float = clampf(w.s, -spec.droop, spec.bump); w.node.position = w.node.position.lerp(w.rest + Vector3(0, y - (.015 if aired else 0.0), 0), 1.0 - exp(-dt * 45))
 		var camber := w.tilt if ("f" if w.front else "r") in spec.solid else y * (.25 if w.left else -.25); w.node.basis = (Basis(Vector3.UP, w.turn) * Basis(Vector3(0, 0, 1), camber) * Basis(Vector3(1, 0, 0), w.spin)).scaled(Vector3.ONE * spec.wheel)
+		if w.brake: w.brake.position = w.node.position; w.brake.basis = (Basis(Vector3.UP, w.turn) * Basis(Vector3(0, 0, 1), camber)).scaled(Vector3.ONE * spec.wheel)
 	steering_wheel.rotation.z = -(steer + kick) * 15.0; _rope()
 	var idle := sin(Time.get_ticks_msec() * .001 * engine * .5) * .0012 * clampf(1.6 - engine / 260.0, .15, 1); body.position.y = lerpf(body.position.y, .04 + spec.lift + idle, .5); body.rotation.z = idle * 1.2
 	for o in overlays: o.set_shader_parameter("bands", bands); o.set_shader_parameter("wet", wet); o.set_shader_parameter("color", dirt); o.set_shader_parameter("rim", rim if o.get_meta("wheel") else -1.0)

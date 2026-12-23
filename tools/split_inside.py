@@ -32,7 +32,7 @@ def walk(i, M):
     for p in J["meshes"][nd["mesh"]]["primitives"]:
         if p.get("mode", 4) != 4 or "indices" not in p: continue
         name = J["materials"][p["material"]].get("name", "") if "material" in p else ""; v = read(p["attributes"]["POSITION"]); ix = read(p["indices"]).ravel().astype(int); total += ix.size // 3
-        if "lass" in name or "ens" in name or name.startswith("Paint") or any(w in name for w in OUTER): continue
+        if not name.startswith("In_") and ("lass" in name or "ens" in name or name.startswith("Paint") or any(w in name for w in OUTER)): continue
         w = v @ W[:3, :3].T + W[:3, 3]; _, key = np.unique(np.round(w, 4), axis=0, return_inverse=True); key = key.ravel(); t = key[ix].reshape(-1, 3); m = key.max() + 1
         _, lab = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (m, m)), False); tl = lab[t[:, 0]]; k = lab.max() + 1
         lo = np.full((k, 3), 1e9); hi = -lo; np.minimum.at(lo, lab[key], w); np.maximum.at(hi, lab[key], w)
@@ -43,6 +43,7 @@ def walk(i, M):
         flat = np.ptp(c[:, :, 1], 1) < .12 # old floors at the height of the cushions, old seats
         f |= flat & (wide < .82) & (mid[:, 1] > SEAT) & (mid[:, 1] < LOW - .04) & (mid[:, 2] > SCREEN - 2.2) & (mid[:, 2] < SCREEN)
         f |= small & (wide < .66) & (mid[:, 1] > SEAT) & (mid[:, 1] < TOP - .20) & (mid[:, 2] > SCREEN - 2.0) & (mid[:, 2] < SCREEN - .9)
+        if name.startswith("In_"): f[:] = True # the builder knows that this is cabin
         if not f.any(): continue
         moved += int(f.sum()); print("KM   ", nd.get("name"), name, int(f.sum()), "of", len(f)); tri = ix.reshape(-1, 3)
         if dry: continue

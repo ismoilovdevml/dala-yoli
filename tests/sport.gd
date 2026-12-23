@@ -1,13 +1,13 @@
 extends Node
 ## Road cars side by side on an endless flat asphalt pad high above the map: acceleration, top speed, braking, cornering and drifting.
 ## PART=line|turn|drift, ONLY=a,b picks cars. Run headless with --fixed-fps 120.
-const REAL := {"porsche": [3.7, 308], "mustang": [4.5, 250], "challenger": [3.9, 320], "huracan": [3.2, 325], "ferrari": [3.0, 330], "m4": [4.1, 250], "lc300": [6.8, 210]}
+const REAL := {"porsche": [3.9, 318], "mustang": [3.6, 320], "cobra": [4.3, 265], "hummer": [3.7, 170], "challenger": [3.9, 320], "huracan": [3.2, 325], "ferrari": [3.0, 330], "m4": [4.1, 250], "lc300": [6.8, 210]}
 var g: Node
 var cars: Array[Vehicle] = []
 func _ready() -> void:
 	g.weather.day_minutes = 1e9; g.weather.flow = false; g.weather.kind = 0; g.weather.jump(); g.car.auto_input = true; g.car.freeze = true
 	var pad := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(9000, 20, 18000); cs.shape = bx; pad.add_child(cs); pad.position = Vector3(0, 1490, 5000); g.add_child(pad)
-	var only := OS.get_environment("ONLY").split(",", false); var ids: Array = Vehicle.SPORTS.keys() + ["lc300"]
+	var only := OS.get_environment("ONLY").split(",", false); var ids: Array = Vehicle.SPORTS.keys() + ["lc300", "hummer"]
 	for k: String in ids:
 		if only.size() > 0 and not k in only: continue
 		var c := Vehicle.new(); c.world = g.world; c.weather = g.weather; c.auto_input = true; c.ground = "asphalt"; g.add_child(c); c.setup(k); cars.append(c)

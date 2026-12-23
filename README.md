@@ -213,10 +213,14 @@ The code is under the [MIT licence](LICENSE). **Assets keep their own licences:*
 | [Ranger Raptor](https://sketchfab.com/3d-models/ford-ranger-raptor-fffd6f07668a467095718c5e062348e2) | haraldina, Sketchfab | CC BY 4.0 |
 | [Bronco](https://sketchfab.com/3d-models/2021-ford-bronco-wildtrak-0876db48ce354f3a81f6cbd307b0324e) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Wrangler, also the base of the tuned Rubicon](https://sketchfab.com/3d-models/jeep-wrangler-3d-model-531f120594d946be8cd9d87b5095f856) | Suyog modak, Sketchfab | CC BY 4.0 |
+| [4Runner V8 ("Toyota OffRoad")](https://sketchfab.com/3d-models/toyota-offroad-0f896bd1ebe9486984ec6468bea4eb11) | Sadiq khan, Sketchfab | CC BY 4.0 |
 | [Defender 2021](https://sketchfab.com/3d-models/2021-land-rover-defender-110-26f042fcf1594890a529bfb41f0fae0d) | David_Holiday, Sketchfab | CC BY 4.0 |
 | [Defender 110 classic](https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f) | meeww, Sketchfab | CC BY 4.0 |
 | [Dodge Challenger ("( FREE ) Dodge Challenger SRT")](https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa) | [SDC PERFORMANCE](https://sketchfab.com/3Duae), Sketchfab | CC BY 4.0 |
 | [Lamborghini Huracán ("Huracan Black-Panther")](https://sketchfab.com/3d-models/huracan-black-panthertm-f61f211f21c442e68fb4a1fc0cc0d6ea) | [SDC PERFORMANCE](https://sketchfab.com/3Duae), Sketchfab | CC BY 4.0 |
+
+The code also knows some cars whose models are not in this repository, because their licences do not allow passing them on. They
+show up in the garage only where the model file is present; `tools/build_full.py` prepares one from a download of your own.
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) models were changed: rescaled, repainted and fitted
 with wheels and gear. Terrain, plants, engine, wiper and tree-fall sounds and music were generated for this project.

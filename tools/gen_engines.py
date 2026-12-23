@@ -1,5 +1,5 @@
 """Synthesizes the voice of every engine: three loops each (low, middle, high revs) from the firing order, the exhaust and the intake.
-  python gen_engines.py <audio dir>. scripts/sound.gd blends the loops; the revs they are made for are in REVS there."""
+  python gen_engines.py <audio dir> [names]. scripts/sound.gd blends the loops; the revs they are made for are in REVS there."""
 import sys, wave
 import numpy as np
 SR = 32000; OUT = sys.argv[1]
@@ -17,7 +17,19 @@ V = {
     'v10': dict(cyl=10, revs=(1500, 4200, 7800), bank=[1, .84, 1.02, .82, 1, .86, 1.04, .8, .98, .85], pipe=[(190, 70), (560, 200), (2600, 1100)], dark=.62, knock=0, whine=(7.3, .03), hiss=.05),
     'v8t': dict(cyl=8, revs=(1400, 3800, 7200), bank=[1, .93, 1.02, .92, .99, .95, 1.03, .9], pipe=[(170, 60), (520, 190), (2300, 1000)], dark=.68, knock=0, whine=(6.1, .03), hiss=.12),
     'six_m': dict(cyl=6, revs=(1200, 3400, 6500), bank=[1, .92, 1.03, .95, .98, .9], pipe=[(135, 50), (420, 150), (1800, 800)], dark=.76, knock=0, whine=(0, 0), hiss=.14)}
+V |= {
+    'gt3': dict(cyl=6, revs=(1400, 4200, 8000), bank=[1, .86, 1.04, .84, .99, .88], pipe=[(175, 65), (610, 210), (2700, 1100)], dark=.60, knock=0, whine=(6.4, .04), hiss=.07),
+    'v8s': dict(cyl=8, revs=(1100, 3200, 6500), bank=[1, .50, .92, 1.13, .46, 1.07, .55, .99], pipe=[(80, 33), (225, 85), (1250, 700)], dark=.78, knock=0, whine=(9.2, .11), hiss=.05),
+    'v8old': dict(cyl=8, revs=(1000, 2900, 5700), bank=[1, .40, .88, 1.18, .38, 1.10, .46, 1.02], pipe=[(65, 28), (180, 70), (850, 520)], dark=.86, knock=0, whine=(0, 0), hiss=.07),
+    'ev': dict(cyl=0, revs=(1500, 4500, 9000), hiss=.05)}
+def hum(n, q, rpm, k): # an electric drive: the teeth of the reduction gear and the poles of the motor, no pulses
+    turns = int(round(2.0 * rpm / 60)); N = int(round(turns * 60 / rpm * SR)); r = np.random.default_rng(sum(map(ord, n)) + k); t = np.arange(N) / N; y = np.zeros(N)
+    for o, l in ((4, .8), (8, .55), (11, 1.0), (22, .30), (33, .12), (48, .05)): y += l * np.sin(2 * np.pi * o * turns * t + .5 * np.sin(2 * np.pi * turns * t) + r.uniform(0, 6)) * (rpm * o / 60 < 9000)
+    f = np.fft.rfftfreq(N, 1 / SR); air = np.fft.irfft(np.fft.rfft(r.normal(0, 1, N)) * np.exp(-((np.log(f + 1) - np.log(700 + 500 * k)) / .8) ** 2), N); return y / np.abs(y).max() + air / np.abs(air).max() * q['hiss'] * 3
+def save(n, k, y):
+    y = y - y.mean(); y *= .17 / np.sqrt((y ** 2).mean()); y = np.clip(y, -.98, .98); s = wave.open(f'{OUT}/eng_{n}_{k}.wav', 'wb'); s.setnchannels(1); s.setsampwidth(2); s.setframerate(SR); s.writeframes((y * 32767).astype('<i2').tobytes()); s.close(); return y
 def voice(n, q, rpm, k):
+    if q['cyl'] == 0: y = save(n, k, hum(n, q, rpm, k) * .8); return round(len(y) / SR, 2), round(float(np.abs(y[0] - y[-1])), 3)
     turns = int(round(2.0 * rpm / 60 / 2)) * 2; N = int(round(turns * 60 / rpm * SR)); f0 = SR / N; r = np.random.default_rng(abs(hash(n)) % 1000 + k) if False else np.random.default_rng(sum(map(ord, n)) + k); t = np.arange(N) / N
     # combustion pulses: every cycle a little different, so that it breathes instead of buzzing
     x = np.zeros(N); cyc = turns // 2; c = q['cyl']; w = SR * 60 / rpm * 2 / c * (.16 if q['knock'] == 0 else .10)
@@ -34,7 +46,8 @@ def voice(n, q, rpm, k):
         y += z * q['knock'] * [1.5, 1.1, .7][k]
     o, l = q['whine']
     if l: h = round(o * turns); y += l * (.5 + .5 * k) * (np.sin(2 * np.pi * h * t + .6 * np.sin(2 * np.pi * turns * t)) + .35 * np.sin(4 * np.pi * h * t))
-    y -= y.mean(); y *= .17 / np.sqrt((y ** 2).mean()); y = np.clip(y, -.98, .98); s = wave.open(f'{OUT}/eng_{n}_{k}.wav', 'wb'); s.setnchannels(1); s.setsampwidth(2); s.setframerate(SR); s.writeframes((y * 32767).astype('<i2').tobytes()); s.close()
+    y = save(n, k, y)
     Y = np.abs(np.fft.rfft(y)) ** 2; return round(N / SR, 2), int((Y * f).sum() / Y.sum()), round(float(np.abs(y[0] - y[-1])), 3)
-for n, q in V.items(): print('KM', n, [voice(n, q, rpm, k) for k, rpm in enumerate(q['revs'])])
+for n, q in V.items():
+    if len(sys.argv) < 3 or n in sys.argv[2:]: print('KM', n, [voice(n, q, rpm, k) for k, rpm in enumerate(q['revs'])])
 print('REVS = {' + ', '.join('"%s": %s' % (n, [float(x) for x in q['revs']]) for n, q in V.items()) + '}')

@@ -3,7 +3,8 @@ class_name Sound extends Node
 ## Nature is recorded (tools/gen_sounds.py), the engine's upper range and the music are synthesized (tools/gen_media.py).
 var car: Vehicle
 ## Revs each engine loop was made for (tools/gen_engines.py).
-const REVS := {"diesel": [900.0, 1900.0, 3400.0], "diesel5": [800.0, 1700.0, 3200.0], "turbo": [1100.0, 2600.0, 4800.0], "six": [1100.0, 2600.0, 4800.0], "crawler": [1000.0, 2500.0, 5000.0], "race": [1300.0, 3300.0, 6200.0], "flat6": [1300.0, 3400.0, 6500.0], "v8": [1100.0, 3200.0, 6300.0], "v8sc": [1000.0, 2800.0, 5500.0], "v10": [1500.0, 4200.0, 7800.0], "v8t": [1400.0, 3800.0, 7200.0], "six_m": [1200.0, 3400.0, 6500.0]}
+const REVS := {"diesel": [900.0, 1900.0, 3400.0], "diesel5": [800.0, 1700.0, 3200.0], "turbo": [1100.0, 2600.0, 4800.0], "six": [1100.0, 2600.0, 4800.0], "crawler": [1000.0, 2500.0, 5000.0], "race": [1300.0, 3300.0, 6200.0], "flat6": [1300.0, 3400.0, 6500.0], "v8": [1100.0, 3200.0, 6300.0], "v8sc": [1000.0, 2800.0, 5500.0], "v10": [1500.0, 4200.0, 7800.0], "v8t": [1400.0, 3800.0, 7200.0], "six_m": [1200.0, 3400.0, 6500.0],
+	"gt3": [1400.0, 4200.0, 8000.0], "v8s": [1100.0, 3200.0, 6500.0], "v8old": [1000.0, 2900.0, 5700.0], "ev": [1500.0, 4500.0, 9000.0]}
 var voice := ""
 
 ## Every engine has a voice of its own.
@@ -70,7 +71,7 @@ func _process(dt: float) -> void:
 	wiping = wp
 	hit_t -= dt; clock += dt; var rpm := car.engine * 9.549; var pull := .35 + .65 * car.throttle; var R: Array = REVS[car.spec.engine]; var lo := 1.0 - World.ss(R[0] * 1.15, R[1] * .93, rpm); var hi := World.ss(R[1] * 1.12, R[2] * .92, rpm); var mid := (1.0 - lo) * (1.0 - hi)
 	if voice != car.spec.engine: _tune_in()
-	var run := World.ss(260, 620, rpm); _vol("idle", run * sqrt(1.0 - World.ss(1500, 2900, rpm)) * (.08 if car.sport else .26) * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", run * sqrt(lo) * .42 * pull, rpm / float(R[0])); _vol("engine_mid", sqrt(mid) * .85 * pull, rpm / float(R[1])); _vol("engine_high", sqrt(hi) * .85 * pull, rpm / float(R[2]))
+	var run := World.ss(260, 620, rpm); _vol("idle", run * sqrt(1.0 - World.ss(1500, 2900, rpm)) * (0.0 if voice == "ev" else .08 if car.sport else .26) * (.6 + .4 * car.throttle), rpm / 850.0); _vol("engine_low", run * sqrt(lo) * .42 * pull, rpm / float(R[0])); _vol("engine_mid", sqrt(mid) * .85 * pull, rpm / float(R[1])); _vol("engine_high", sqrt(hi) * .85 * pull, rpm / float(R[2]))
 	var av := absf(car.speed); var g := 0.0; var m := 0.0; var sn := 0.0; var sk := 0.0; var wt := 0.0
 	for w in car.wheels:
 		wt += w.water * .25

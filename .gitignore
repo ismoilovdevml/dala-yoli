@@ -2,3 +2,12 @@
 build/
 .DS_Store
 __pycache__/
+# Cars that may be used here but not passed on (non-commercial or no-redistribution licences, parts of other games)
+assets/cars/m4*
+assets/cars/porsche*
+assets/cars/mustang*
+assets/cars/cobra*
+assets/cars/lc250*
+assets/cars/lc300vx*
+assets/cars/jeep41*
+assets/cars/hummer*
