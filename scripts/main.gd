@@ -16,6 +16,8 @@ var places := Places.new()
 var found := {}
 var target := ""
 var played := 0.0
+var driven_m := 0.0        # metres driven on this journey
+var level := 1             # graphics preset
 var mode := 0              # 0 chase, 1 near chase, 2 bonnet, 3 wheel, 4 cinematic
 var orbit := Vector2.ZERO
 var orbit_t := 0.0
@@ -31,14 +33,15 @@ var probe_lit := -99.0
 var probe := ReflectionProbe.new() # trees, sky and ground mirrored in the paint
 
 func _ready() -> void:
+	Lang.start()
 	World.place = OS.get_environment("PLACE") if OS.has_environment("PLACE") else "world"
 	if not OS.has_environment("OFFROAD_TEST") and FileAccess.file_exists(HERE): World.place = FileAccess.get_file_as_string(HERE).strip_edges()
 	if World.chosen != "": World.place = World.chosen
 	if not World.PLACES.has(World.place): World.place = "world"
 	if World.place != "world": SAVE = "user://save_%s.json" % World.place
 	Vehicle.earth(World.tropic); _keys(); add_child(world); world.build(); add_child(weather); weather.build(); weather.ground = world.height; weather.world = world; car.world = world; car.weather = weather; car.process_physics_priority = -1; add_child(car)
-	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(0 if OS.has_feature("web") else 1)
-	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(0 if World.tropic else 18); fauna.world = world; fauna.car = car; fauna.weather = weather; fauna.sound = sound; fauna.fx = fx; add_child(fauna); fauna.build(); fauna.met.connect(func(t: String, m: String) -> void: hud.toast(t, m)); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
+	cam.fov = 62; cam.far = 15000; cam.near = .07; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; _load(); set_quality(int(Lang.kept.get("quality", 0 if OS.has_feature("web") else 1)))
+	fx.car = car; fx.weather = weather; fx.world = world; add_child(fx); fx.build(); sound.car = car; sound.weather = weather; sound.world = world; add_child(sound); sound.build(); sound.music_on = Lang.kept.get("music", sound.music_on); places.world = world; places.weather = weather; places.sound = sound; places.car = car; add_child(places); places.build(); life.world = world; life.car = car; life.weather = weather; life.sound = sound; add_child(life); life.build(0 if World.tropic else 18); fauna.world = world; fauna.car = car; fauna.weather = weather; fauna.sound = sound; fauna.fx = fx; add_child(fauna); fauna.build(); fauna.met.connect(func(t: String, m: String) -> void: hud.toast(t, m)); nav.world = world; add_child(nav); nav.build(); hud.game = self; add_child(hud); hud.build()
 	hud.pick_car.connect(func(k: String) -> void: var y := heading(); var p := car.global_position; car.setup(k); car.clear_glass(mode == 5); car.place(p, y); hud.toast(Vehicle.SPECS[k].title, "")); weather.season_came.connect(func(i: int) -> void: hud.toast(["Bahor keldi", "Yoz keldi", "Kuz keldi", "Qish keldi"][i], "")); hud.set_season.connect(func(i: int) -> void: if not World.tropic: weather.season = i; weather.jump()); hud.set_weather.connect(func(i: int) -> void: weather.kind = i); hud.set_hour.connect(func(h: float) -> void: weather.hour = h); hud.quality.connect(set_quality); hud.music.connect(func(_x: bool) -> void: sound.music_on = not sound.music_on); hud.travel.connect(func(k: String) -> void: hud.toggle_map(); go(k))
 	car.hit.connect(func(k: float, _what: String) -> void: jolt = minf(jolt + k * .05, .35); _rumble(clampf(k * .2, 0, 1), .15))
 	probe.size = Vector3(60, 40, 60); probe.max_distance = 260; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 1; probe.reflection_mask = 2; probe.enable_shadows = false; probe.mesh_lod_threshold = 8; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -57,6 +60,8 @@ func _keys() -> void:
 		if pad.has(k): var j := InputEventJoypadMotion.new(); j.axis = pad[k][0]; j.axis_value = pad[k][1]; InputMap.action_add_event(k, j)
 		if pb.has(k): var j := InputEventJoypadButton.new(); j.button_index = pb[k]; InputMap.action_add_event(k, j)
 
+func _exit_tree() -> void: get_tree().paused = false
+
 ## Leaves for the other map. Each map keeps its own journey; the car and its tuning come along.
 func move_to(k: String) -> void:
 	save(); World.chosen = k; if not OS.has_environment("OFFROAD_TEST"): _note(k)
@@ -73,6 +78,7 @@ func _note(k: String) -> void:
 func heading() -> float: return atan2(car.global_basis.z.x, car.global_basis.z.z)
 
 func set_quality(i: int) -> void:
+	level = i
 	var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if RenderingServer.get_current_rendering_driver_name() == "metal" else Viewport.SCALING_3D_MODE_BILINEAR if OS.has_feature("web") else Viewport.SCALING_3D_MODE_FSR2; var win := get_window()
 	# Retina panels have ~6 million pixels. The two faster presets draw a 1920-wide picture that the display enlarges; the best one fills every pixel.
 	win.content_scale_size = Vector2i(1920, 1080); win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if i == 2 else Window.CONTENT_SCALE_MODE_VIEWPORT
@@ -92,7 +98,7 @@ func _load() -> void:
 	if d is Dictionary and Vehicle.SPECS.has(d.get("car", "")):
 		car.tunes = d.get("tunes", {}); car.setup(d.car); for k: String in d.found: found[k] = true
 		weather.hour = d.hour; weather.season = 1 if World.tropic else int(d.season); weather.kind = int(d.kind); weather.flow = d.get("flow", false); var p := Vector3(d.pos[0], 0, d.pos[1]); world.collide(p); car.place(p, d.yaw)
-		saved = d
+		saved = d; driven_m = d.get("metres", 0.0)
 	else: car.tunes = Vehicle.last_tunes; car.setup(Vehicle.last); var s := world.poi("start"); world.collide(s); car.place(s, .9)
 
 ## Puts the car back on the nearest trail, facing along it.
@@ -107,7 +113,7 @@ func to_trail() -> void:
 
 func save() -> void:
 	if OS.has_environment("OFFROAD_TEST"): return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
+	var f := FileAccess.open(SAVE, FileAccess.WRITE); if f: f.store_string(JSON.stringify({car = car.kind, tunes = car.tunes, found = found.keys(), metres = driven_m, tour = nav.tour, seen = nav.seen.keys(), driven = nav.driven.keys(), points = nav.graph.get_point_count(), hour = weather.hour, season = weather.season, kind = weather.kind, flow = weather.flow, pos = [car.global_position.x, car.global_position.z], yaw = heading()}))
 
 func quit_game() -> void: save(); get_tree().quit()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
@@ -139,7 +145,7 @@ func new_tour(places: Array = Hud.NAMES.keys()) -> void: nav.make_tour(_here(), 
 ## The whole journey again from nothing: 0 places found, the car on the road just before the first one. Car, tuning and weather stay.
 func restart() -> void:
 	for id: int in nav.driven: nav.graph.set_point_weight_scale(id, 1.0)
-	nav.driven.clear(); found.clear(); saved = {}; var s := world.poi("start"); var a := Vector2(s.x, s.z); nav.make_tour(a, Hud.NAMES.keys())
+	nav.driven.clear(); driven_m = 0.0; found.clear(); saved = {}; var s := world.poi("start"); var a := Vector2(s.x, s.z); nav.make_tour(a, Hud.NAMES.keys())
 	var b := Vector2(world.info.poi[nav.tour[1]][0], world.info.poi[nav.tour[1]][2]); var best := -1.0; var at := a
 	for id in nav.graph.get_point_ids(): # come from the side away from the second stop, so that nobody has to turn round
 		var q := nav.graph.get_point_position(id); var d := q.distance_to(a)
@@ -147,7 +153,7 @@ func restart() -> void:
 		var l := nav._length(nav._way(q, b)); if l > best: best = l; at = q
 	var way := nav.graph.get_point_path(nav.graph.get_closest_point(at), nav.graph.get_closest_point(a), true); var f := (way[mini(3, way.size() - 1)] - at) if way.size() > 1 else a - at
 	var p := Vector3(at.x, 0, at.y); world.stream(p, 1 << 30); world.collide(p); car.place(p, atan2(f.x, f.y)); stuck = 0.0; _snap(); nav.clear(); _next(); save()
-	hud.toast("Yangi sayohat", "0 / %d — birinchi manzil: %s" % [nav.tour.size(), Hud.NAMES[nav.tour[0]]])
+	hud.toast("Yangi sayohat", Lang.t("0 / %d, birinchi manzil: %s") % [nav.tour.size(), Lang.t(Hud.NAMES[nav.tour[0]])])
 
 func guide(k: String, by_player := true) -> void: var p: Array = world.info.poi[k]; nav.set_goal(Vector2(p[0], p[2]), k, by_player, Vector2(car.global_position.x, car.global_position.z))
 
@@ -164,8 +170,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("engine"):
 		car.toggle_engine()
 		if car.crank > 0: sound.once("starter", .30)
-		hud.toast("Dvigatel yondi" if car.crank > 0 else "Dvigatel o'chirildi", "" if car.crank > 0 else "Tabiat ovozini tinglang.  Z — yoqish")
-	elif e.is_action_pressed("park"): car.parked = not car.parked; sound.once("clunk", .3); hud.toast("Ruchnoy tortildi" if car.parked else "Ruchnoy tushirildi", "X — tushirish" if car.parked else "")
+		hud.toast("Dvigatel yondi" if car.crank > 0 else "Dvigatel o'chirildi", "" if car.crank > 0 else "Tabiat ovozini tinglang.  Z: yoqish")
+	elif e.is_action_pressed("park"): car.parked = not car.parked; sound.once("clunk", .3); hud.toast("Ruchnoy tortildi" if car.parked else "Ruchnoy tushirildi", "X: tushirish" if car.parked else "")
 	elif e.is_action_pressed("cam"): mode = (mode + 1) % 6; car.clear_glass(mode == 5); cine = Vector3.ZERO
 	elif e.is_action_pressed("light"): car.set_lights(not car.lights_on)
 	elif e.is_action_pressed("low"):
@@ -175,7 +181,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("tyres"):
 		if absf(car.speed) < 3: car.aired = not car.aired; hud.toast("Shina: 15 PSI" if car.aired else "Shina: 35 PSI", "Qum, qor va loyda yaxshi tishlaydi" if car.aired else "Qattiq yo'l uchun")
 		else: hud.toast("Avval to'xtang", "Shina bosimi faqat turganda o'zgaradi")
-	elif e.is_action_pressed("winch"): var w := car.toggle_winch(); sound.once("clunk", .4); hud.toast("Lebyodka" if w != "" else "Lebyodka yechildi", "Tortyapti: %s" % w if w != "" else "")
+	elif e.is_action_pressed("winch"): var w := car.toggle_winch(); sound.once("clunk", .4); hud.toast("Lebyodka" if w != "" else "Lebyodka yechildi", Lang.t("Tortyapti: %s") % Lang.t(w) if w != "" else "")
 	elif e.is_action_pressed("wash"): car.screen.wash()
 	elif e.is_action_pressed("hide"): hud.root.visible = not hud.root.visible
 	elif e.is_action_pressed("fps"): hud.fps.visible = not hud.fps.visible
@@ -189,7 +195,7 @@ func _border(p: Vector3) -> void:
 	if out < 0: at_border = at_border and out > -40.0; return
 	var n := Vector3(signf(p.x), 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z)); var v := car.linear_velocity.dot(n)
 	if v > 1.0: car.apply_central_force(-n * (v - 1.0) * car.mass * clampf(out / 20.0, 0, 1) * 1.6)
-	if out > 20.0 and not at_border: at_border = true; hud.toast("Xarita chegarasi", "Bu yog'i faqat manzara. M — xarita, R — yo'lga qaytish")
+	if out > 20.0 and not at_border: at_border = true; hud.toast("Xarita chegarasi", "Bu yog'i faqat manzara. M: xarita, R: yo'lga qaytish")
 
 func _wall() -> void:
 	var b := StaticBody3D.new(); b.collision_layer = 128; b.collision_mask = 0; car.collision_mask |= 128; add_child(b)
@@ -201,11 +207,12 @@ func _physics_process(dt: float) -> void:
 	if not car.auto_input:
 		if hud.menu.visible or hud.garage.visible: car.drive(0, .4 if car.speed > 1 else 0.0, 0, 1)
 		else: car.drive(Input.get_action_strength("gas"), Input.get_action_strength("brake"), Input.get_axis("right", "left"), Input.get_action_strength("hand"))
+	if absf(car.speed) > .3: driven_m += absf(car.speed) * dt
 	stuck = stuck + dt if car.throttle > .5 and absf(car.speed) < .6 and not hud.menu.visible and not car.auto_input else maxf(stuck - dt * 2.0, 0.0)
-	if stuck > .7 and (car.parked or not car.ignition): stuck = -4.0; hud.toast("Dvigatel o'chiq" if not car.ignition else "Ruchnoy tortilgan", "Z — yoqish" if not car.ignition else "X — tushirish")
-	elif stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F — lebyodka bilan tortish     R — yo'lga qaytish")
+	if stuck > .7 and (car.parked or not car.ignition): stuck = -4.0; hud.toast("Dvigatel o'chiq" if not car.ignition else "Ruchnoy tortilgan", "Z: yoqish" if not car.ignition else "X: tushirish")
+	elif stuck > 2.5: stuck = -6.0; hud.toast("Tiqilib qoldingizmi?", "F: lebyodka bilan tortish     R: yo'lga qaytish")
 	if car.shake > 3.0: _rumble(clampf(car.shake * .06, 0, .7), .05)
-	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq — mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
+	if world.lava(car.global_position.x, car.global_position.z) and car.global_position.y < world.height(car.global_position.x, car.global_position.z) + 1.6: hud.toast("Lava!", "Juda issiq, mashina yo'lga qaytarildi"); sound.once("splash1", .5, .6); to_trail()
 	jolt = move_toward(jolt, 0, dt * .6); var p := car.global_position
 	_border(p)
 	if maxf(absf(p.x), absf(p.z)) > 2047 or p.y < -9: go("start" if found.is_empty() else found.keys()[-1])
@@ -217,7 +224,7 @@ func _physics_process(dt: float) -> void:
 			var first := not found.has(k); var stop := not nav.seen.has(k); found[k] = true; nav.seen[k] = true
 			if not first and not stop: continue
 			var end := nav.next_stop() == ""
-			hud.toast(Hud.NAMES[k], "Sayohat yakunlandi: hamma joyni ko'rdingiz!" if end else "%s — %d / %d" % ["Yangi joy topildi" if first else "Manzilga yetdingiz", nav.seen.size(), nav.tour.size()]); sound.once("discover", .5, 1.0); save()
+			hud.toast(Hud.NAMES[k], "Sayohat yakunlandi: hamma joyni ko'rdingiz!" if end else Lang.t("Yangi joy topildi: %d / %d" if first else "Manzilga yetdingiz: %d / %d") % [nav.seen.size(), nav.tour.size()]); sound.once("discover", .5, 1.0); save()
 		_next()
 
 func _process(dt: float) -> void:

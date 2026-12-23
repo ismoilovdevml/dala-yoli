@@ -231,4 +231,6 @@ func _light(sd: Vector3) -> void:
 	sky_mat.set_shader_parameter("cloud_light", _through(2600, 0, sd) * 20.0 * smoothstep(-.09, .02, sd.y) + Vector3(.02, .028, .045) * smoothstep(0.0, -.12, sd.y))
 	var z := Vector3(.10, .22, .52) * smoothstep(-.14, .55, sd.y) * 1.6 + Vector3(.0050, .0085, .0170) * night; sky_mat.set_shader_parameter("zenith", z)
 
-func label() -> String: return "%02d:%02d  ·  %s  ·  %s" % [int(hour), int(fmod(hour, 1.0) * 60), "Tropik" if World.tropic else SEASONS[season], ("Qor" if season == 3 and kind in [2, 3] else KINDS[kind]) + ("  ·  o'zi yuradi" if flow else "")]
+func time_text() -> String: return "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60)]
+func about() -> String: return "%s, %s" % [Lang.t("Tropik" if World.tropic else SEASONS[season]), Lang.t("Qor" if season == 3 and kind in [2, 3] else KINDS[kind]).to_lower()]
+func label() -> String: return time_text() + "  " + about()
